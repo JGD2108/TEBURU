@@ -159,6 +159,14 @@ export function v5EnabledForOperators(options: unknown) {
   return safeAnalyzerOptions(options).includes('menu-import-v5-text');
 }
 
+export function canDeleteMenuImport(status: string | undefined, isAuthorizedAdmin: boolean) {
+  return isAuthorizedAdmin && status !== undefined && status !== 'processing';
+}
+
+export function menuImportDeletionConfirmation(name: string) {
+  return `¿Eliminar el job de Gemini “${name}”? Se borrarán el PDF, borradores y datos del análisis. El menú publicado y el historial de pedidos no cambiarán. Esta acción no se puede deshacer.`;
+}
+
 export function finalizeImportBody(authorization: Pick<UploadAuthorization, 'id' | 'token'>) {
   return { authorizationId: authorization.id, token: authorization.token, analyzerVersion: 'menu-import-v5-text' as const };
 }
@@ -336,7 +344,7 @@ async function uploadPdfWithSupabase(authorization: UploadAuthorization, file: F
   onProgress(100);
 }
 
-export default function MenuImportPanel({ onPublished }: { onPublished?: () => void | Promise<void> }) {
+export default function MenuImportPanel({ onPublished, canManageImports = true }: { onPublished?: () => void | Promise<void>; canManageImports?: boolean }) {
   const [imports, setImports] = useState<ImportJob[]>([]);
   const [selected, setSelected] = useState<ImportJob | null>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -480,9 +488,9 @@ export default function MenuImportPanel({ onPublished }: { onPublished?: () => v
   }
 
   async function deleteImport() {
-    if (!selected || ['processing', 'published'].includes(selected.status)) return;
+    if (!selected || !canDeleteMenuImport(selected.status, canManageImports)) return;
     const name = selected.file_name || selected.source_filename || 'este borrador';
-    if (!window.confirm(`¿Eliminar “${name}”? Esta acción no se puede deshacer.`)) return;
+    if (!window.confirm(menuImportDeletionConfirmation(name))) return;
     const deletedId = selected.id;
     setDeleting(true); setMessage(null);
     try {
@@ -567,7 +575,7 @@ export default function MenuImportPanel({ onPublished }: { onPublished?: () => v
   const showSourceGeometry = shouldShowSourceGeometry(lineage?.analyzerVersion);
   const nativeProvenance = selected && textOnlyV5 ? provenanceFor(selected) : undefined;
   const canReplay = selected ? ['pending', 'failed'].includes(selected.status) : false;
-  const canDelete = selected ? !['processing', 'published'].includes(selected.status) : false;
+  const canDelete = canDeleteMenuImport(selected?.status, canManageImports);
   const reviewableItems = [...validItems, ...reviewItems];
   const categoryOrder = categories.map((category) => categoryPath({ category_id: category.id } as DraftItem, categories));
   const categoryGroups = groupProjectedItems(reviewableItems, (item) => categoryPath(item, categories), categoryOrder);
@@ -600,7 +608,7 @@ export default function MenuImportPanel({ onPublished }: { onPublished?: () => v
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button className="btn-secondary" type="button" onClick={openSource}><FileText size={16} /> Ver PDF original</button>
           {canReplay && <button className="btn-secondary" type="button" disabled={submitting || deleting} onClick={retryImport}>Iniciar o reintentar análisis</button>}
-          {canDelete && <button className="btn-secondary" type="button" disabled={submitting || deleting} onClick={deleteImport} aria-label="Eliminar importación"><Trash2 size={16} /> {deleting ? 'Eliminando...' : 'Eliminar importación'}</button>}
+          {canDelete && <button className="btn-secondary" type="button" disabled={submitting || deleting} onClick={deleteImport} aria-label="Eliminar job de Gemini" style={{ color: 'var(--danger)', borderColor: 'rgba(255, 71, 87, .55)' }}><Trash2 size={16} /> {deleting ? 'Eliminando job...' : 'Eliminar job de Gemini'}</button>}
         </div>
       </div>
       {lineage && (lineage.executionId || lineage.sourceHash || lineage.analyzerVersion) && <div aria-label="Linaje del análisis" style={{ padding: 12, borderRadius: 6, background: 'var(--bg-base)', display: 'grid', gap: 4 }}>

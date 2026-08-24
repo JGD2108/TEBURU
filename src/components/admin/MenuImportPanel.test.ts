@@ -1,8 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { bulkApprovalSummaryText, categoryFilterLayout, draftVersionSnapshot, finalizeImportBody, formatPrice, providerDecisionPresentation, refreshPublishedViews, safeAnalyzerOptions, v5EnabledForOperators } from './MenuImportPanel';
+import { readFile } from 'node:fs/promises';
+import { bulkApprovalSummaryText, canDeleteMenuImport, categoryFilterLayout, draftVersionSnapshot, finalizeImportBody, formatPrice, menuImportDeletionConfirmation, providerDecisionPresentation, refreshPublishedViews, safeAnalyzerOptions, v5EnabledForOperators } from './MenuImportPanel';
 import { groupProjectedItems } from './menu-import-projection';
 
 describe('MenuImportPanel V5 operator flow', () => {
+  it('only exposes deletion to an authorized projected admin outside processing jobs', () => {
+    expect(canDeleteMenuImport('needs_review', true)).toBe(true);
+    expect(canDeleteMenuImport('published', true)).toBe(true);
+    expect(canDeleteMenuImport('processing', true)).toBe(false);
+    expect(canDeleteMenuImport('needs_review', false)).toBe(false);
+  });
+
+  it('names the import and warns that its artifacts cannot be recovered', () => {
+    expect(menuImportDeletionConfirmation('carta-agosto.pdf')).toContain('carta-agosto.pdf');
+    expect(menuImportDeletionConfirmation('carta-agosto.pdf')).toContain('no se puede deshacer');
+    expect(menuImportDeletionConfirmation('carta-agosto.pdf')).toContain('PDF, borradores y datos del análisis');
+  });
+
+  it('refreshes the import list after success and retains the entry with an actionable error on failure', async () => {
+    const source = await readFile('src/components/admin/MenuImportPanel.tsx', 'utf8');
+    expect(source).toContain("{ method: 'DELETE' }");
+    expect(source).toContain('if (!window.confirm(menuImportDeletionConfirmation(name))) return;');
+    expect(source).toContain('setImports((current) => current.filter((job) => job.id !== deletedId))');
+    expect(source).toContain('await loadImports(false)');
+    expect(source).toContain("setMessage(error instanceof Error ? error.message : 'No se pudo eliminar la importación.')");
+  });
   it('does not infer V5 availability from a visual default', () => {
     expect(safeAnalyzerOptions(undefined)).toEqual([]);
     expect(v5EnabledForOperators(undefined)).toBe(false);

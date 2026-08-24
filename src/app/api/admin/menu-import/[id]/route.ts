@@ -4,6 +4,21 @@ import { getPoolClient, query } from '@/lib/db';
 import { logger } from '@/lib/logger';
 import { menuImportBucket, menuImportStorage } from '@/lib/menu-import-storage';
 
+const deletableImportStatuses = new Set(['pending', 'needs_review', 'failed', 'published']);
+const MAX_AUDIT_FAILURE_LENGTH = 200;
+
+/** Storage paths are opaque object keys, never URL paths. Keep cleanup in the job's tenant subtree. */
+function isOwnedImportStoragePath(path: unknown, restaurantId: string): path is string {
+  if (typeof path !== 'string' || !path.startsWith(`restaurants/${restaurantId}/`)) return false;
+  const segments = path.split('/');
+  return segments.length >= 3 && !segments.some((segment) => !segment || segment === '.' || segment === '..');
+}
+
+function boundedFailure(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error ?? 'unknown');
+  return message.replace(/[\r\n\t]+/g, ' ').slice(0, MAX_AUDIT_FAILURE_LENGTH);
+}
+
 export async function GET(request: Request, context: RouteContext<'/api/admin/menu-import/[id]'>) {
   try {
     const staff = await requireRole(request, 'admin');
@@ -48,37 +63,60 @@ export async function DELETE(request: Request, context: RouteContext<'/api/admin
   const staff = await requireRole(request, 'admin');
   if (isAuthorizationFailure(staff)) return jsonAuthorizationError(request, staff.status);
   const { id } = await context.params;
-  const client = await getPoolClient();
   let paths: string[] = [];
+  let client: Awaited<ReturnType<typeof getPoolClient>> | undefined;
   try {
+    client = await getPoolClient();
     await client.query('BEGIN');
     const locked = await client.query<{ status: string; source_storage_path: string }>(
       'SELECT status, source_storage_path FROM menu_import_jobs WHERE id = $1 AND restaurant_id = $2 FOR UPDATE', [id, staff.restaurantId]);
     const job = locked.rows[0];
-    if (!job) { await client.query('ROLLBACK'); return jsonError(request, 'IMPORT_UPLOAD_NOT_FOUND', 'Importación no encontrada.', 404); }
-    if (job.status === 'processing' || job.status === 'published') {
+    if (!job) {
       await client.query('ROLLBACK');
+      logger.info('menu_import.delete_audit', { importId: id, restaurantId: staff.restaurantId, actorId: staff.userId, outcome: 'not_found' });
+      return jsonError(request, 'IMPORT_UPLOAD_NOT_FOUND', 'Importación no encontrada.', 404);
+    }
+    if (!deletableImportStatuses.has(job.status)) {
+      await client.query('ROLLBACK');
+      logger.info('menu_import.delete_audit', { importId: id, restaurantId: staff.restaurantId, actorId: staff.userId, outcome: 'protected_status', status: job.status });
       return jsonError(request, 'INVALID_REQUEST', 'La importación no puede eliminarse en su estado actual.', 409);
     }
     const suggestions = await client.query<{ storage_path: string }>(
       'SELECT storage_path FROM menu_import_image_suggestions WHERE import_job_id = $1 AND restaurant_id = $2', [id, staff.restaurantId]);
-    const prefix = `restaurants/${staff.restaurantId}/`;
-    paths = [job.source_storage_path, ...suggestions.rows.map(({ storage_path }) => storage_path)].filter((path) => path.startsWith(prefix));
+    paths = [job.source_storage_path, ...suggestions.rows.map(({ storage_path }) => storage_path)]
+      .filter((path) => isOwnedImportStoragePath(path, staff.restaurantId));
     await client.query('DELETE FROM menu_import_upload_authorizations WHERE import_job_id = $1 AND restaurant_id = $2', [id, staff.restaurantId]);
     const deleted = await client.query('DELETE FROM menu_import_jobs WHERE id = $1 AND restaurant_id = $2', [id, staff.restaurantId]);
     if (!deleted.rowCount) throw new Error('Menu import disappeared while deleting');
     await client.query('COMMIT');
   } catch (error) {
-    await client.query('ROLLBACK').catch(() => undefined);
-    logger.error('menu_import.delete_failed', error, { importId: id, restaurantId: staff.restaurantId });
+    try { await client?.query('ROLLBACK'); } catch { /* rollback is best effort after a failed transaction */ }
+    logger.warn('menu_import.delete_audit', {
+      importId: id, restaurantId: staff.restaurantId, actorId: staff.userId,
+      outcome: 'database_failure', failure: boundedFailure(error),
+    });
     return jsonError(request, 'INTERNAL_ERROR', 'No se pudo eliminar la importación.', 500);
-  } finally { client.release(); }
+  } finally { client?.release(); }
 
   // The committed database deletion is authoritative; private object cleanup is best effort.
   const storage = menuImportStorage();
   if (storage && paths.length) {
-    const removal = await storage.storage.from(menuImportBucket).remove([...new Set(paths)]);
-    if (removal.error) logger.warn('menu_import.delete_storage_cleanup_failed', { importId: id, restaurantId: staff.restaurantId, pathCount: paths.length });
+    try {
+      const removal = await storage.storage.from(menuImportBucket).remove([...new Set(paths)]);
+      if (removal.error) throw removal.error;
+    } catch (error) {
+      logger.warn('menu_import.delete_audit', {
+        importId: id, restaurantId: staff.restaurantId, actorId: staff.userId,
+        outcome: 'storage_cleanup_failed', pathCount: paths.length, failure: boundedFailure(error),
+      });
+    }
   }
+  logger.info('menu_import.delete_audit', {
+    importId: id,
+    restaurantId: staff.restaurantId,
+    actorId: staff.userId,
+    outcome: 'deleted', actorRole: staff.role, isPlatformAdmin: staff.isPlatformAdmin,
+    storagePathCount: paths.length,
+  });
   return jsonSuccess(request, { deleted: true, id });
 }

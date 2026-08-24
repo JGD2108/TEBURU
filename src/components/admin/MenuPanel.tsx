@@ -8,7 +8,7 @@ function formatMenuPrice(value: unknown) {
   return Number.isFinite(amount) ? `$${amount.toFixed(2)}` : 'Precio no disponible';
 }
 
-export default function MenuPanel() {
+export default function MenuPanel({ canManageImports = true }: { canManageImports?: boolean }) {
   const [items, setItems] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -172,7 +172,7 @@ export default function MenuPanel() {
       </section>
 
       <div style={{ marginBottom: '24px' }}>
-        <MenuImportPanel onPublished={loadData} />
+        <MenuImportPanel onPublished={loadData} canManageImports={canManageImports} />
       </div>
 
       {showForm && (

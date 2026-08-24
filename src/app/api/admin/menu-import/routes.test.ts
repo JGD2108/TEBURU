@@ -247,6 +247,156 @@ describe('PDF menu import APIs', () => {
     expect(remove).toHaveBeenCalledWith(['restaurants/restaurant-a/pending/menu.pdf', 'restaurants/restaurant-a/assets/item.webp']);
   });
 
+  it.each([
+    ['unauthenticated', new Response(null, { status: 401 })],
+    ['mesero', new Response(null, { status: 403 })],
+  ])('rejects DELETE for %s before opening a transaction', async (_label, denial) => {
+    requireRole.mockResolvedValueOnce(denial);
+
+    const response = await deleteImport(new Request('http://localhost', { method: 'DELETE' }), context());
+
+    expect(response.status).toBe(denial.status);
+    expect(getPoolClient).not.toHaveBeenCalled();
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it('accepts a selected-restaurant platform administrator', async () => {
+    const client = { query: vi.fn(), release: vi.fn() };
+    getPoolClient.mockResolvedValue(client);
+    requireRole.mockResolvedValueOnce({ ...staff, userId: 'platform-1', restaurantId: 'restaurant-b', isPlatformAdmin: true });
+    client.query
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ status: 'failed', source_storage_path: 'restaurants/restaurant-b/sources/menu.pdf' }] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rowCount: 1, rows: [] })
+      .mockResolvedValueOnce({ rows: [] });
+    menuImportStorage.mockReturnValue(null);
+
+    const response = await deleteImport(new Request('http://localhost', { method: 'DELETE', headers: { 'x-restaurant-id': 'restaurant-b' } }), context());
+
+    expect(response.status).toBe(200);
+    expect(client.query.mock.calls[1][1]).toEqual(['import-a', 'restaurant-b']);
+  });
+
+  it('rejects a cross-tenant DELETE as not found and leaves storage untouched', async () => {
+    const client = { query: vi.fn(), release: vi.fn() };
+    getPoolClient.mockResolvedValue(client);
+    client.query
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] });
+
+    const response = await deleteImport(new Request('http://localhost', { method: 'DELETE' }), context('other-tenant-import'));
+
+    expect(response.status).toBe(404);
+    expect(client.query).toHaveBeenCalledWith('ROLLBACK');
+    expect(menuImportStorage).not.toHaveBeenCalled();
+  });
+
+  it('makes a repeated delete a safe not-found replay without a second job delete', async () => {
+    const client = { query: vi.fn(), release: vi.fn() };
+    getPoolClient.mockResolvedValue(client);
+    client.query
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ status: 'failed', source_storage_path: 'restaurants/restaurant-a/source.pdf' }] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rowCount: 1, rows: [] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] });
+    menuImportStorage.mockReturnValue(null);
+
+    const first = await deleteImport(new Request('http://localhost', { method: 'DELETE' }), context());
+    const second = await deleteImport(new Request('http://localhost', { method: 'DELETE' }), context());
+
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(404);
+    expect(client.query.mock.calls.filter(([sql]) => String(sql).includes('DELETE FROM menu_import_jobs'))).toHaveLength(1);
+  });
+
+  it('rolls back deletion when the authoritative job delete fails', async () => {
+    const client = { query: vi.fn(), release: vi.fn() };
+    getPoolClient.mockResolvedValue(client);
+    client.query
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ status: 'needs_review', source_storage_path: 'restaurants/restaurant-a/source.pdf' }] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockRejectedValueOnce(new Error('constraint failure'))
+      .mockResolvedValueOnce({ rows: [] });
+
+    const response = await deleteImport(new Request('http://localhost', { method: 'DELETE' }), context());
+
+    expect(response.status).toBe(500);
+    expect(client.query).toHaveBeenCalledWith('ROLLBACK');
+    expect(client.query).not.toHaveBeenCalledWith('COMMIT');
+    expect(menuImportStorage).not.toHaveBeenCalled();
+  });
+
+  it('keeps a committed deletion successful when storage cleanup fails', async () => {
+    const client = { query: vi.fn(), release: vi.fn() };
+    getPoolClient.mockResolvedValue(client);
+    client.query
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ status: 'failed', source_storage_path: 'restaurants/restaurant-a/source.pdf' }] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rowCount: 1, rows: [] })
+      .mockResolvedValueOnce({ rows: [] });
+    const remove = vi.fn().mockResolvedValue({ error: new Error('storage unavailable') });
+    menuImportStorage.mockReturnValue({ storage: { from: vi.fn().mockReturnValue({ remove }) } });
+
+    const response = await deleteImport(new Request('http://localhost', { method: 'DELETE' }), context());
+
+    expect(response.status).toBe(200);
+    expect(client.query).toHaveBeenCalledWith('COMMIT');
+    expect(remove).toHaveBeenCalledWith(['restaurants/restaurant-a/source.pdf']);
+  });
+
+  it('does not clean traversal or cross-tenant storage keys after commit', async () => {
+    const client = { query: vi.fn(), release: vi.fn() };
+    getPoolClient.mockResolvedValue(client);
+    client.query
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ status: 'failed', source_storage_path: 'restaurants/restaurant-a/../restaurant-b/source.pdf' }] })
+      .mockResolvedValueOnce({ rows: [
+        { storage_path: 'restaurants/restaurant-a/assets/ok.webp' },
+        { storage_path: 'restaurants/restaurant-a/assets/../../other.webp' },
+        { storage_path: 'restaurants/restaurant-b/assets/no.webp' },
+      ] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rowCount: 1, rows: [] })
+      .mockResolvedValueOnce({ rows: [] });
+    const remove = vi.fn().mockResolvedValue({ error: null });
+    menuImportStorage.mockReturnValue({ storage: { from: vi.fn().mockReturnValue({ remove }) } });
+
+    const response = await deleteImport(new Request('http://localhost', { method: 'DELETE' }), context());
+
+    expect(response.status).toBe(200);
+    expect(remove).toHaveBeenCalledWith(['restaurants/restaurant-a/assets/ok.webp']);
+  });
+
+  it('keeps deletion successful when storage cleanup throws after commit', async () => {
+    const client = { query: vi.fn(), release: vi.fn() };
+    getPoolClient.mockResolvedValue(client);
+    client.query
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ status: 'failed', source_storage_path: 'restaurants/restaurant-a/source.pdf' }] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rowCount: 1, rows: [] })
+      .mockResolvedValueOnce({ rows: [] });
+    const remove = vi.fn().mockRejectedValue(new Error('storage timeout'));
+    menuImportStorage.mockReturnValue({ storage: { from: vi.fn().mockReturnValue({ remove }) } });
+
+    const response = await deleteImport(new Request('http://localhost', { method: 'DELETE' }), context());
+
+    expect(response.status).toBe(200);
+    expect(client.query).toHaveBeenCalledWith('COMMIT');
+  });
+
   it('rejects deletion while an import is processing', async () => {
     const client = { query: vi.fn(), release: vi.fn() };
     getPoolClient.mockResolvedValue(client);
@@ -257,6 +407,23 @@ describe('PDF menu import APIs', () => {
     const response = await deleteImport(new Request('http://localhost', { method: 'DELETE' }), context());
     expect(response.status).toBe(409);
     expect(client.query.mock.calls.some(([sql]) => String(sql).includes('DELETE FROM menu_import_jobs'))).toBe(false);
+  });
+
+  it('allows deleting a published import without deleting published menu data', async () => {
+    const client = { query: vi.fn(), release: vi.fn() };
+    getPoolClient.mockResolvedValue(client);
+    client.query
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ status: 'published', source_storage_path: 'restaurants/restaurant-a/pending/menu.pdf' }] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rowCount: 1, rows: [] })
+      .mockResolvedValueOnce({ rows: [] });
+    menuImportStorage.mockReturnValue(null);
+
+    const response = await deleteImport(new Request('http://localhost', { method: 'DELETE' }), context());
+    expect(response.status).toBe(200);
+    expect(client.query.mock.calls.some(([sql]) => String(sql).includes('DELETE FROM menu_items'))).toBe(false);
   });
 
   it('replays a pending scoped import through the server dispatcher', async () => {

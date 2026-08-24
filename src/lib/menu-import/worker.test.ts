@@ -57,6 +57,17 @@ describe('menu import execution ownership', () => {
     expect(client.query.mock.calls.some(([sql]) => String(sql).includes('INSERT INTO menu_import_draft_'))).toBe(false);
   });
 
+  it('rolls back without persisting drafts when the job disappears after analysis starts', async () => {
+    const client = clientWith(
+      { rows: [job] }, { rows: [] }, { rows: [] }, { rows: [] }, { rows: [] }, { rows: [] },
+    );
+
+    await expect(processMenuImportExecution(executionId, async () => new Uint8Array([1]), provider)).resolves.toBe('stale');
+
+    expect(client.query).toHaveBeenCalledWith('ROLLBACK');
+    expect(client.query.mock.calls.some(([sql]) => String(sql).includes('INSERT INTO menu_import_draft_'))).toBe(false);
+  });
+
   it('schedules a bounded retry while retaining the same job and execution lineage', async () => {
     const client = clientWith({ rows: [job] }, { rows: [] }, { rows: [] }, { rows: [] }, { rows: [] }, { rows: [] });
 

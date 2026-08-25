@@ -13,13 +13,13 @@ export async function PATCH(request: Request) {
   const staff = await requireRole(request, 'admin');
   if (isAuthorizationFailure(staff)) return staff;
   const body = await request.json();
-  if (typeof body.id !== 'string' || typeof body.name !== 'string' || !body.name.trim()) {
+  if (typeof body.id !== 'string' || typeof body.name !== 'string' || !body.name.trim() || !Number.isInteger(body.reservation_early_open_minutes) || body.reservation_early_open_minutes < 0 || body.reservation_early_open_minutes > 180 || !Number.isInteger(body.reservation_no_show_minutes) || body.reservation_no_show_minutes < 1 || body.reservation_no_show_minutes > 360) {
     return NextResponse.json({ error: 'Ajustes inválidos' }, { status: 400 });
   }
   const { rows } = await query(
-    `UPDATE restaurant_settings SET name = $1, logo_url = $2, primary_color = $3, updated_at = now()
-     WHERE id = $4 AND restaurant_id = $5 RETURNING *`,
-    [body.name.trim(), body.logo_url || null, body.primary_color || null, body.id, staff.restaurantId]
+    `UPDATE restaurant_settings SET name = $1, logo_url = $2, primary_color = $3, reservation_early_open_minutes = $4, reservation_no_show_minutes = $5, updated_at = now()
+     WHERE id = $6 AND restaurant_id = $7 RETURNING *`,
+    [body.name.trim(), body.logo_url || null, body.primary_color || null, body.reservation_early_open_minutes, body.reservation_no_show_minutes, body.id, staff.restaurantId]
   );
   return rows[0]
     ? NextResponse.json({ data: rows[0] })

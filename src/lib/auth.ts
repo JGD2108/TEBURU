@@ -73,6 +73,21 @@ export async function requirePlatformAdmin(request: Request): Promise<StaffSessi
   return { userId: user.id, name: user.email ?? 'Administrador de plataforma', role: 'admin', restaurantId: '', isPlatformAdmin: true };
 }
 
+/**
+ * Platform-only operations must name their tenant explicitly.  Falling back to
+ * a platform user's staff restaurant would make a destructive request depend
+ * on an incidental staff record instead of the restaurant selected in the UI.
+ */
+export async function requirePlatformRestaurantScope(request: Request): Promise<StaffSession | NextResponse> {
+  const platform = await requirePlatformAdmin(request);
+  if (platform instanceof NextResponse) return platform;
+  const restaurantId = request.headers.get('x-restaurant-id');
+  if (!restaurantId) return NextResponse.json({ error: 'Selecciona un restaurante antes de continuar.' }, { status: 400 });
+  const restaurant = await query<{ id: string }>("SELECT id FROM restaurants WHERE id = $1 AND status = 'active'", [restaurantId]);
+  if (!restaurant.rows[0]) return NextResponse.json({ error: 'Restaurante no disponible' }, { status: 404 });
+  return { ...platform, restaurantId: restaurant.rows[0].id };
+}
+
 export async function requireRole(request: Request, ...roles: StaffRole[]): Promise<StaffSession | NextResponse> {
   const staff = await requireStaff(request);
   if (staff instanceof NextResponse) return staff;

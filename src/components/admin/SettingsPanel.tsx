@@ -1,11 +1,13 @@
 import { useState, useEffect } from 'react';
 import { staffFetch } from '@/lib/api-client';
-import { Save } from 'lucide-react';
+import { AlertTriangle, Save } from 'lucide-react';
 
-export default function SettingsPanel() {
-  const [settings, setSettings] = useState({ id: '', name: '', logo_url: '', primary_color: '' });
+export default function SettingsPanel({ isPlatformAdmin = false }: { isPlatformAdmin?: boolean }) {
+  const [settings, setSettings] = useState({ id: '', name: '', logo_url: '', primary_color: '', reservation_early_open_minutes: 15, reservation_no_show_minutes: 30 });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const [resetResult, setResetResult] = useState<string | null>(null);
 
   const loadSettings = async () => {
     setLoading(true);
@@ -102,27 +104,41 @@ export default function SettingsPanel() {
 
       </form>
 
+      <section style={{ marginTop: '32px', padding: '24px', background: 'var(--bg-surface)', border: '1px solid var(--border-color)', borderRadius: 8, maxWidth: 600 }}>
+        <h3 style={{ marginTop: 0 }}>Ventana de reservas</h3>
+        <p style={{ color: 'var(--text-muted)', fontSize: '.9rem' }}>Define cuándo puede llegar un cliente y cuándo una reserva se considera no presentada.</p>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+          <label>Anticipación para abrir (minutos)<input type="number" min="0" max="180" value={settings.reservation_early_open_minutes} onChange={e => setSettings({ ...settings, reservation_early_open_minutes: Number(e.target.value) })} style={{ width: '100%', padding: 10, marginTop: 6, background: 'var(--bg-base)', color: 'white', border: '1px solid var(--border-color)', borderRadius: 6 }} /></label>
+          <label>Tolerancia por llegada (minutos)<input type="number" min="1" max="360" value={settings.reservation_no_show_minutes} onChange={e => setSettings({ ...settings, reservation_no_show_minutes: Number(e.target.value) })} style={{ width: '100%', padding: 10, marginTop: 6, background: 'var(--bg-base)', color: 'white', border: '1px solid var(--border-color)', borderRadius: 6 }} /></label>
+        </div>
+      </section>
+
       {/* Danger Zone */}
-      <div style={{ marginTop: '40px', padding: '32px', border: '1px solid #ff4757', borderRadius: '8px', background: 'rgba(255, 71, 87, 0.05)', maxWidth: '600px' }}>
-        <h3 style={{ color: '#ff4757', fontSize: '1.2rem', marginBottom: '8px' }}>Zona de Peligro: Pruebas en Caliente</h3>
+      {isPlatformAdmin && <div style={{ marginTop: '40px', padding: '32px', border: '1px solid #ff4757', borderRadius: '8px', background: 'rgba(255, 71, 87, 0.05)', maxWidth: '600px' }}>
+        <h3 style={{ color: '#ff4757', fontSize: '1.2rem', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: 8 }}><AlertTriangle size={20}/> Reset operativo de plataforma</h3>
         <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: '24px' }}>
-          Utiliza este botón para purgar todos los datos de prueba (Pedidos, Clientes y Sesiones). 
-          Tus Platillos, Mesas y Staff (empleados) se mantendrán intactos para que puedas seguir probando fluidamente.
+          Afecta únicamente al restaurante seleccionado: <strong>{settings.name || 'restaurante actual'}</strong>. Elimina sesiones, pedidos, clientes, cuentas, asignaciones, llamados, notificaciones, reservas e historial operativo. Conserva menú, mesas, grupos, staff, ajustes y QR.
         </p>
+        {resetResult && <p role="status" style={{ color: '#8ff2b2', marginBottom: 16 }}>{resetResult}</p>}
         <button 
           type="button"
           onClick={async () => {
-            if (confirm("¿Estás seguro de que quieres eliminar todos los pedidos y liberar todas las mesas?")) {
-              const res = await staffFetch('/api/reset-test-data', { method: 'POST' });
-              if (res.ok) alert("¡Limpieza completada! El restaurante está como nuevo.");
-              else alert("Error al limpiar la base de datos.");
+            if (confirm(`Confirma el reset operativo de ${settings.name || 'este restaurante'}. Esta acción no se puede deshacer.`)) {
+              setResetting(true); setResetResult(null);
+              try {
+                const res = await staffFetch('/api/reset-test-data', { method: 'POST' });
+                const payload = await res.json().catch(() => ({}));
+                if (res.ok) setResetResult(payload.message || 'Reset completado. Las mesas están disponibles y la estructura del restaurante se conservó.');
+                else setResetResult(payload.error || 'No se pudo completar el reset. No se aplicaron cambios parciales.');
+              } finally { setResetting(false); }
             }
           }}
-          style={{ background: '#ff4757', color: 'white', border: 'none', padding: '12px 24px', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}
+          disabled={resetting}
+          style={{ background: '#ff4757', color: 'white', border: 'none', padding: '12px 24px', borderRadius: '6px', cursor: resetting ? 'wait' : 'pointer', fontWeight: 'bold' }}
         >
-          Limpiar Sesiones y Pedidos (Reset)
+          {resetting ? 'Restableciendo…' : 'Restablecer operación del restaurante'}
         </button>
-      </div>
+      </div>}
 
     </div>
   );

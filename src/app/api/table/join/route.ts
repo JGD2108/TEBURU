@@ -1,8 +1,13 @@
 import { NextResponse } from 'next/server';
+import { createHash } from 'node:crypto';
 import { getPoolClient, query } from '@/lib/db';
+import { recordInvalidTableAccessAttempt } from '@/lib/table-operations';
 import { guestTokenLifetimeSeconds, newGuestToken, setGuestCookie } from '@/lib/guest-session';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const maxInvalidAttempts = 5;
+function fingerprint(request: Request) { return createHash('sha256').update(`${process.env.TABLE_ACCESS_RATE_LIMIT_SALT ?? 'table-access'}:${request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown'}:${request.headers.get('user-agent') ?? ''}`).digest('hex'); }
+function privateFailure() { return NextResponse.json({ error: 'No se pudo validar el acceso a la mesa.' }, { status: 403 }); }
 
 export async function POST(request: Request) {
   let client;
@@ -11,22 +16,26 @@ export async function POST(request: Request) {
     if (!uuid.test(tableId) || typeof code !== 'string' || !/^\d{6}$/.test(code) || typeof name !== 'string' || !name.trim()) {
       return NextResponse.json({ error: 'Datos de acceso inválidos' }, { status: 400 });
     }
-    const tableResult = await query<{ id: string; restaurant_id: string; access_code: string | null; current_session_id: string | null; status: string }>(
-      `SELECT t.id, t.restaurant_id, t.access_code, t.current_session_id, t.status
+    const tableResult = await query<{ id: string; restaurant_id: string; current_session_id: string | null; status: string }>(
+      `SELECT t.id, t.restaurant_id, t.current_session_id, t.status
        FROM tables t JOIN restaurants r ON r.id = t.restaurant_id WHERE t.id = $1 AND r.status = 'active'`, [tableId]
     );
     const table = tableResult.rows[0];
-    if (!table) return NextResponse.json({ error: 'Mesa no encontrada' }, { status: 404 });
-    if (table.status !== 'occupied' || !table.current_session_id || table.access_code !== code) {
-      return NextResponse.json({ error: 'PIN incorrecto o la mesa no está habilitada' }, { status: 403 });
-    }
-
     client = await getPoolClient();
     await client.query('BEGIN');
+    if (!table || table.status !== 'occupied' || !table.current_session_id) {
+      await recordInvalidTableAccessAttempt(client, { restaurantId: table?.restaurant_id ?? null, tableId: table?.id ?? null, kind: 'session_join', fingerprint: fingerprint(request) });
+      await client.query('COMMIT');
+      return privateFailure();
+    }
     const activeSession = await client.query(
-      `SELECT id FROM sessions WHERE id = $1 AND status = 'active' FOR UPDATE`, [table.current_session_id]
+      `SELECT id FROM sessions WHERE id = $1 AND restaurant_id = $2 AND status = 'active' AND session_credential_revoked_at IS NULL AND session_credential_hash = $3 FOR UPDATE`, [table.current_session_id, table.restaurant_id, createHash('sha256').update(code).digest('hex')]
     );
-    if (!activeSession.rowCount) throw new Error('SESSION_CLOSED');
+    if (!activeSession.rowCount) {
+      const attempts = await recordInvalidTableAccessAttempt(client, { restaurantId: table.restaurant_id, tableId: table.id, kind: 'session_join', fingerprint: fingerprint(request) });
+      await client.query('COMMIT');
+      return attempts > maxInvalidAttempts ? NextResponse.json({ error: 'Demasiados intentos. Inténtalo más tarde.' }, { status: 429 }) : privateFailure();
+    }
     const guest = await client.query(
       `INSERT INTO session_users (restaurant_id, session_id, name) VALUES ($1, $2, $3) RETURNING id`,
       [table.restaurant_id, table.current_session_id, name.trim().slice(0, 100)]

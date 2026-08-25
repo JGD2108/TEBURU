@@ -206,13 +206,6 @@ export default function TablesManagerPanel() {
                 </select>
               </div>
 
-              {table.status === 'occupied' && table.access_code && (
-                <div style={{ marginTop: '16px', padding: '12px', borderRadius: '8px', background: 'rgba(255,255,255,0.05)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Código de activación</span>
-                  <strong style={{ fontSize: '1.2rem', letterSpacing: '3px', color: 'var(--primary)' }}>{table.access_code}</strong>
-                </div>
-              )}
-
               {table.status === 'available' && (
                 <div style={{ display: 'flex', gap: '10px', marginTop: '14px', alignItems: 'center' }}>
                   <label style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}><input type="checkbox" checked={selectedToActivate.includes(table.id)} onChange={() => toggleActivation(table.id)} /> Combinar</label>

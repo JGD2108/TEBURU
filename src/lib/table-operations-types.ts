@@ -4,7 +4,8 @@ export const tableOperationNames = [
 ] as const;
 export type TableOperationName = (typeof tableOperationNames)[number];
 
-export type ReservationStatus = 'pending' | 'confirmed' | 'cancelled' | 'completed';
+export type ReservationStatus = 'pending' | 'confirmed' | 'arrived' | 'cancelled' | 'completed' | 'no_show';
+export type ReservationAction = 'confirm' | 'arrive' | 'cancel' | 'no_show' | 'release' | 'reschedule';
 export type TableOperationAction = 'assign' | 'unassign' | 'open' | 'regenerate_code' | 'close' | 'force_close';
 
 export type ReservationInput = {
@@ -29,7 +30,7 @@ export type TableOperationInput = {
 
 export class TableOperationError extends Error {
   constructor(
-    public readonly code: 'INVALID_INPUT' | 'TABLE_NOT_FOUND' | 'FORBIDDEN' | 'INVALID_WAITER' | 'GROUP_CONFLICT' | 'TABLE_UNAVAILABLE' | 'RESERVATION_ACTIVE' | 'PENDING_ITEMS' | 'FORCE_CLOSE_APPROVAL_REQUIRED' | 'SESSION_NOT_FOUND' | 'RESERVATION_CONFLICT' | 'RESERVATION_NOT_FOUND',
+    public readonly code: 'INVALID_INPUT' | 'TABLE_NOT_FOUND' | 'FORBIDDEN' | 'INVALID_WAITER' | 'GROUP_CONFLICT' | 'TABLE_UNAVAILABLE' | 'RESERVATION_ACTIVE' | 'PENDING_ITEMS' | 'FORCE_CLOSE_APPROVAL_REQUIRED' | 'SESSION_NOT_FOUND' | 'RESERVATION_CONFLICT' | 'RESERVATION_NOT_FOUND' | 'RESERVATION_STATE_INVALID' | 'ACCESS_RATE_LIMITED',
     message?: string,
   ) {
     super(message ?? code);

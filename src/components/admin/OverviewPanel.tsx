@@ -1,152 +1,26 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { staffFetch } from '@/lib/api-client';
-import { Users, AlertCircle, BellRing, UserCheck } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
+
+type Metrics = { tables_total: number; tables_occupied: number; active_orders: number; attention_tables: number; active_waiters: number };
 
 export default function OverviewPanel() {
-  const [tables, setTables] = useState<any[]>([]);
-  const [waiters, setWaiters] = useState<any[]>([]);
-  const [orders, setOrders] = useState<any[]>([]);
+  const [metrics, setMetrics] = useState<Metrics | null>(null);
   const [loading, setLoading] = useState(true);
-
-  const loadData = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
-    const response = await staffFetch('/api/admin/overview');
-    const payload = await response.json();
-    if (response.ok) {
-      setTables(payload.tables);
-      setWaiters(payload.waiters);
-      setOrders(payload.orders);
-    }
-    setLoading(false);
-  };
-
-  useEffect(() => {
-    loadData();
-    // Suscripción básica en tiempo real opcional, por ahora polling manual o reload
-    const interval = setInterval(loadData, 15000); // Polling cada 15 seg
-    return () => clearInterval(interval);
+    try {
+      const response = await staffFetch('/api/admin/overview');
+      if (response.ok) setMetrics((await response.json()).metrics ?? null);
+    } finally { setLoading(false); }
   }, []);
-
-  const handleAssignWaiter = async (tableId: string, waiterId: string) => {
-    await staffFetch('/api/admin/overview', {
-      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ table_id: tableId, assigned_waiter_id: waiterId || null }),
-    });
-    loadData();
-  };
-
-  const handleCallWaiter = async (tableId: string, currentState: boolean) => {
-    await staffFetch('/api/admin/overview', {
-      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ table_id: tableId, needs_attention: !currentState }),
-    });
-    loadData();
-  };
-
-  if (loading && tables.length === 0) return <div>Cargando centro de control...</div>;
-
-  const occupiedTables = tables.filter(t => t.status === 'occupied').length;
-  const occupancyRate = tables.length > 0 ? Math.round((occupiedTables / tables.length) * 100) : 0;
-
-  return (
-    <div className="animate-fade-up">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>
-        <div>
-          <h2 style={{ fontSize: '2rem', marginBottom: '8px' }}>Centro de Control en Vivo</h2>
-          <p style={{ color: 'var(--text-muted)' }}>Monitorea el estado del piso y los pedidos en tiempo real.</p>
-        </div>
-        <button className="btn-secondary" onClick={loadData}>Actualizar Datos</button>
-      </div>
-
-      {/* KPIs */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '20px', marginBottom: '32px' }}>
-        <div style={{ background: 'var(--bg-surface-elevated)', padding: '24px', borderRadius: '12px', border: '1px solid var(--border-color)', borderLeft: '4px solid var(--primary)' }}>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: '8px' }}>Ocupación Actual</p>
-          <h3 style={{ fontSize: '2rem', margin: 0 }}>{occupancyRate}%</h3>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem', marginTop: '4px' }}>{occupiedTables} de {tables.length} mesas</p>
-        </div>
-        <div style={{ background: 'var(--bg-surface-elevated)', padding: '24px', borderRadius: '12px', border: '1px solid var(--border-color)', borderLeft: '4px solid #2ed573' }}>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: '8px' }}>Pedidos en Proceso</p>
-          <h3 style={{ fontSize: '2rem', margin: 0 }}>{orders.length}</h3>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem', marginTop: '4px' }}>En cocina o pendientes</p>
-        </div>
-        <div style={{ background: 'var(--bg-surface-elevated)', padding: '24px', borderRadius: '12px', border: '1px solid var(--border-color)', borderLeft: '4px solid #ffa502' }}>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: '8px' }}>Mesas Necesitan Atención</p>
-          <h3 style={{ fontSize: '2rem', margin: 0 }}>{tables.filter(t => t.needs_attention).length}</h3>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem', marginTop: '4px' }}>Llamados activos</p>
-        </div>
-      </div>
-
-      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '24px' }}>
-        {/* Monitoreo de Mesas */}
-        <div style={{ background: 'var(--bg-surface)', borderRadius: '12px', border: '1px solid var(--border-color)', padding: '24px' }}>
-          <h3 style={{ fontSize: '1.2rem', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Users size={20} color="var(--primary)" /> Staff en Piso
-          </h3>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            {tables.length === 0 ? <p style={{ color: 'var(--text-muted)' }}>No hay mesas creadas.</p> : null}
-            {tables.map(table => (
-              <div key={table.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px', background: 'var(--bg-base)', borderRadius: '8px', border: table.needs_attention ? '1px solid #ffa502' : '1px solid var(--border-color)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-                  <div style={{ width: '40px', height: '40px', borderRadius: '8px', background: table.status === 'occupied' ? 'rgba(255,71,87,0.1)' : 'rgba(255,255,255,0.05)', color: table.status === 'occupied' ? 'var(--primary)' : 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold' }}>
-                    {table.table_number}
-                  </div>
-                  <div>
-                    <p style={{ fontWeight: 600, fontSize: '1rem', margin: 0 }}>Mesa {table.table_number}</p>
-                    <p style={{ fontSize: '0.8rem', color: table.status === 'occupied' ? 'var(--primary)' : 'var(--text-muted)', margin: 0 }}>
-                      {table.status === 'occupied' ? 'Ocupada' : 'Disponible'}
-                    </p>
-                  </div>
-                </div>
-                
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <select 
-                    value={table.assigned_waiter_id || ''} 
-                    onChange={e => handleAssignWaiter(table.id, e.target.value)}
-                    style={{ padding: '8px', borderRadius: '6px', background: 'var(--bg-surface)', border: '1px solid var(--border-color)', color: 'white', minWidth: '150px' }}
-                  >
-                    <option value="">Sin asignar</option>
-                    {waiters.map(w => <option key={w.user_id} value={w.user_id}>{w.name}</option>)}
-                  </select>
-
-                  <button 
-                    onClick={() => handleCallWaiter(table.id, table.needs_attention)}
-                    title="Mandar Mesero"
-                    style={{ background: table.needs_attention ? '#ffa502' : 'var(--bg-surface)', color: table.needs_attention ? '#000' : 'var(--text-main)', border: '1px solid var(--border-color)', padding: '8px 12px', borderRadius: '6px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', transition: 'all 0.2s' }}
-                  >
-                    {table.needs_attention ? <AlertCircle size={16} /> : <BellRing size={16} />}
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Live Orders Feed */}
-        <div style={{ background: 'var(--bg-surface)', borderRadius: '12px', border: '1px solid var(--border-color)', padding: '24px' }}>
-          <h3 style={{ fontSize: '1.2rem', marginBottom: '16px' }}>Pedidos en Proceso</h3>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            {orders.length === 0 ? <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>No hay pedidos activos ahora mismo.</p> : null}
-            {orders.map(order => {
-              const tableNum = order.session?.tables?.table_number || '?';
-              return (
-                <div key={order.id} style={{ padding: '16px', background: 'var(--bg-base)', borderRadius: '8px', borderLeft: order.status === 'preparing' ? '3px solid #ffa502' : '3px solid var(--primary)' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-                    <span style={{ fontWeight: 'bold' }}>Mesa {tableNum}</span>
-                    <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', background: 'rgba(255,255,255,0.1)', padding: '2px 8px', borderRadius: '4px' }}>{order.status === 'preparing' ? 'En preparación' : 'Pendiente'}</span>
-                  </div>
-                  <ul style={{ margin: 0, paddingLeft: '20px', fontSize: '0.9rem', color: 'var(--text-muted)' }}>
-                    {order.items?.map((item: any, idx: number) => (
-                      <li key={idx}>{item.quantity}x {item.item_name ?? item.menu_items?.name ?? 'Platillo sin nombre'}</li>
-                    ))}
-                  </ul>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-      </div>
-    </div>
-  );
+  useEffect(() => { void load(); const timer = window.setInterval(() => void load(), 15000); return () => window.clearInterval(timer); }, [load]);
+  if (loading && !metrics) return <div>Cargando métricas...</div>;
+  const cards = [
+    ['Ocupación actual', `${metrics?.tables_occupied ?? 0} / ${metrics?.tables_total ?? 0}`, 'Mesas ocupadas'],
+    ['Pedidos activos', metrics?.active_orders ?? 0, 'En preparación o pendientes'],
+    ['Mesas con atención', metrics?.attention_tables ?? 0, 'Llamados activos'],
+    ['Meseros activos', metrics?.active_waiters ?? 0, 'Personal disponible'],
+  ];
+  return <div className="animate-fade-up"><header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'end', marginBottom: 32 }}><div><p className="eyebrow">Indicadores</p><h2 style={{ fontSize: '2rem', margin: 0 }}>Resumen General</h2><p style={{ color: 'var(--text-muted)' }}>Vista rápida del restaurante. Gestiona el detalle en Operación y Reservas.</p></div><button className="btn-secondary" onClick={() => void load()}><RefreshCw size={17}/> Actualizar</button></header><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))', gap: 18 }}>{cards.map(([label, value, detail]) => <article key={String(label)} className="glass-panel" style={{ padding: 24, borderLeft: '4px solid var(--primary)' }}><p style={{ color: 'var(--text-muted)', margin: 0 }}>{label}</p><strong style={{ display: 'block', fontSize: '2.2rem', margin: '10px 0 5px' }}>{value}</strong><small style={{ color: 'var(--text-muted)' }}>{detail}</small></article>)}</div></div>;
 }

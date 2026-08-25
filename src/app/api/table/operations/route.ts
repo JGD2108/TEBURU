@@ -5,7 +5,7 @@ import { assignGroup, closeGroup, openTables, parseUuid, parseUuidList, regenera
 import { TableOperationError, type TableOperationInput } from '@/lib/table-operations-types';
 
 const messages: Record<TableOperationError['code'], string> = {
-  INVALID_INPUT: 'Datos de operación inválidos.', TABLE_NOT_FOUND: 'Mesa no encontrada.', FORBIDDEN: 'No tienes permiso para operar esta mesa.', INVALID_WAITER: 'El mesero no pertenece al restaurante.', GROUP_CONFLICT: 'La operación debe incluir un grupo compatible.', TABLE_UNAVAILABLE: 'La mesa no está disponible.', RESERVATION_ACTIVE: 'La mesa está reservada en este horario.', PENDING_ITEMS: 'Hay platos pendientes de entrega.', FORCE_CLOSE_APPROVAL_REQUIRED: 'Aprueba cada plato pendiente e indica el motivo.', SESSION_NOT_FOUND: 'No hay una sesión activa.', RESERVATION_CONFLICT: 'La reserva se cruza con una existente.', RESERVATION_NOT_FOUND: 'Reserva no encontrada.',
+  INVALID_INPUT: 'Datos de operación inválidos.', TABLE_NOT_FOUND: 'Mesa no encontrada.', FORBIDDEN: 'No tienes permiso para operar esta mesa.', INVALID_WAITER: 'El mesero no pertenece al restaurante.', GROUP_CONFLICT: 'La operación debe incluir un grupo compatible.', TABLE_UNAVAILABLE: 'La mesa no está disponible.', RESERVATION_ACTIVE: 'La mesa está reservada en este horario.', PENDING_ITEMS: 'Hay platos pendientes de entrega.', FORCE_CLOSE_APPROVAL_REQUIRED: 'Aprueba cada plato pendiente e indica el motivo.', SESSION_NOT_FOUND: 'No hay una sesión activa.', RESERVATION_CONFLICT: 'La reserva se cruza con una existente.', RESERVATION_NOT_FOUND: 'Reserva no encontrada.', RESERVATION_STATE_INVALID: 'La reserva no permite esa transición.', ACCESS_RATE_LIMITED: 'Demasiados intentos. Inténtalo más tarde.',
 };
 
 function failure(error: unknown) {

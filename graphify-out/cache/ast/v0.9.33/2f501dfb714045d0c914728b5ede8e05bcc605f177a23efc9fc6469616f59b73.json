@@ -1,0 +1,1 @@
+{"nodes": [{"id": "$graphify-root$_supabase_migrations_20260825230519_add_reservation_session_credentials_sql", "label": "20260825230519_add_reservation_session_credentials.sql", "file_type": "code", "source_file": "supabase/migrations/20260825230519_add_reservation_session_credentials.sql", "source_location": null}], "edges": []}

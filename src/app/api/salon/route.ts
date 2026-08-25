@@ -8,7 +8,7 @@ export async function GET(request: Request) {
   if (isAuthorizationFailure(staff)) return staff;
   try {
     const { rows } = await query(`
-      SELECT t.id, t.table_number, t.capacity, t.status, t.access_code, t.needs_attention,
+      SELECT t.id, t.table_number, t.capacity, t.status, t.needs_attention,
         t.current_session_id, t.assigned_waiter_id,
         CASE WHEN assigned_waiter.user_id IS NULL THEN NULL ELSE json_build_object(
           'user_id', assigned_waiter.user_id,

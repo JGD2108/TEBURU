@@ -135,7 +135,7 @@ export default function AdminDashboard() {
         {staffData?.role === 'admin' && activeTab === 'overview' && <OverviewPanel />}
         {staffData?.role === 'admin' && activeTab === 'menu' && <MenuPanel canManageImports={staffData.role === 'admin'} />}
         {staffData?.role === 'admin' && activeTab === 'staff' && <StaffPanel />}
-        {staffData?.role === 'admin' && activeTab === 'settings' && <SettingsPanel />}
+        {staffData?.role === 'admin' && activeTab === 'settings' && <SettingsPanel isPlatformAdmin={staffData.isPlatformAdmin} />}
         {staffData?.role === 'admin' && activeTab === 'admin_tables' && <TablesManagerPanel />}
         {staffData?.role === 'admin' && activeTab === 'tables' && <WaiterPanel />}
         {staffData?.role === 'admin' && activeTab === 'operations' && <TableOperationsPanel />}

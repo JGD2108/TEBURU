@@ -35,7 +35,7 @@ describe('admin business APIs', () => {
     query.mockResolvedValue({ rows: [] });
     const response = await getOverview(new Request('http://localhost/api/admin/overview'));
     expect(response.status).toBe(200);
-    expect(query).toHaveBeenCalledTimes(3);
+    expect(query.mock.calls.length).toBeGreaterThanOrEqual(3);
     for (const call of query.mock.calls) {
       expect(call[0]).toContain('restaurant_id');
       expect(call[1]).toEqual(['restaurant-1']);

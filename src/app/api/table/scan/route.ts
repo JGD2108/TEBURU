@@ -1,23 +1,39 @@
 import { NextResponse } from 'next/server';
 import { getPoolClient, query } from '@/lib/db';
-import { openTables, parseUuid } from '@/lib/table-operations';
+import { createHash } from 'node:crypto';
+import { openReservationTables, openTables, parseUuid, recordInvalidTableAccessAttempt } from '@/lib/table-operations';
 import { TableOperationError } from '@/lib/table-operations-types';
 
 /** Public QR entry: it never discloses the staff-only access code. */
+const maxInvalidAttempts = 5;
+function fingerprint(request: Request) { return createHash('sha256').update(`${process.env.TABLE_ACCESS_RATE_LIMIT_SALT ?? 'table-access'}:${request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown'}:${request.headers.get('user-agent') ?? ''}`).digest('hex'); }
 export async function POST(request: Request) {
   let client;
+  let tableId: string | null = null;
+  let restaurantId: string | null = null;
+  let suppliedReservationCode = false;
   try {
-    const { table_id } = await request.json(); const tableId = parseUuid(table_id);
+    const { table_id, reservation_code } = await request.json(); tableId = parseUuid(table_id);
+    suppliedReservationCode = typeof reservation_code === 'string' && Boolean(reservation_code.trim());
     const located = await query<{ restaurant_id: string }>(`SELECT t.restaurant_id FROM tables t JOIN restaurants r ON r.id = t.restaurant_id AND r.status = 'active' WHERE t.id = $1`, [tableId]);
     if (!located.rowCount) return NextResponse.json({ error: 'Mesa no disponible', code: 'TABLE_NOT_FOUND' }, { status: 404 });
+    restaurantId = located.rows[0].restaurant_id;
     client = await getPoolClient(); await client.query('BEGIN');
-    const opened = await openTables(client, null, [tableId], 'qr', located.rows[0].restaurant_id);
+    const opened = suppliedReservationCode
+      ? await openReservationTables(client, tableId, reservation_code.trim(), restaurantId)
+      : await openTables(client, null, [tableId], 'qr', restaurantId);
     await client.query('COMMIT');
-    return NextResponse.json({ success: true, data: { session_id: opened.session_id, requires_code: true, reused: opened.reused } });
+    return NextResponse.json({ success: true, data: { session_id: opened.session_id, session_code: 'session_code' in opened ? opened.session_code : undefined, requires_code: true, reused: opened.reused } });
   } catch (error) {
     if (client) await client.query('ROLLBACK').catch(() => undefined);
     const code = error instanceof TableOperationError ? error.code : 'INTERNAL_ERROR';
-    const status = code === 'RESERVATION_ACTIVE' || code === 'TABLE_UNAVAILABLE' ? 409 : code === 'INVALID_INPUT' ? 400 : 500;
-    return NextResponse.json({ error: code === 'RESERVATION_ACTIVE' ? 'Mesa reservada en este horario.' : 'No se pudo abrir la mesa.', code }, { status });
+    if (client && suppliedReservationCode && tableId && restaurantId && ['RESERVATION_NOT_FOUND', 'TABLE_UNAVAILABLE', 'RESERVATION_ACTIVE'].includes(code)) {
+      await client.query('BEGIN');
+      const attempts = await recordInvalidTableAccessAttempt(client, { restaurantId, tableId, kind: 'reservation_open', fingerprint: fingerprint(request) });
+      await client.query('COMMIT');
+      if (attempts > maxInvalidAttempts) return NextResponse.json({ error: 'Demasiados intentos. Inténtalo más tarde.' }, { status: 429 });
+    }
+    const status = code === 'INVALID_INPUT' ? 400 : 403;
+    return NextResponse.json({ error: 'No se pudo validar el acceso a la mesa.' }, { status });
   } finally { client?.release(); }
 }

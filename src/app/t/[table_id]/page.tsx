@@ -18,6 +18,7 @@ export default function TableLogin() {
   const [isLoading, setIsLoading] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
   const [error, setError] = useState('');
+  const [reservationRequired, setReservationRequired] = useState(false);
 
   const [restaurantLogo, setRestaurantLogo] = useState<string | null>(null);
   const [restaurantName, setRestaurantName] = useState<string>('Cargando...');
@@ -32,11 +33,15 @@ export default function TableLogin() {
       }
       // Escanear el QR abre o recupera la sesión de la mesa de forma idempotente.
       // El código sigue siendo obligatorio para entrar al menú.
-      await fetch('/api/table/scan', {
+      const scanResponse = await fetch('/api/table/scan', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ table_id }),
       }).catch(() => undefined);
+      if (scanResponse?.status === 409) {
+        const scanResult = await scanResponse.json().catch(() => ({}));
+        setReservationRequired(scanResult.code === 'RESERVATION_ACTIVE');
+      }
       const [settingsResponse, sessionResponse] = await Promise.all([
         fetch(`/api/public/settings?table_id=${encodeURIComponent(table_id)}`),
         fetch(`/api/table/session?table_id=${encodeURIComponent(table_id)}`),
@@ -72,6 +77,17 @@ export default function TableLogin() {
     }
     
     try {
+      if (reservationRequired) {
+        // A reservation credential validates arrival for this QR/table only.
+        // It must never be reused as a session credential at /api/table/join.
+        const scan = await fetch('/api/table/scan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ table_id, reservation_code: code, name }) });
+        if (!scan.ok) {
+          const scanData = await scan.json().catch(() => ({}));
+          throw new Error(scanData.error || 'No se pudo validar la reserva.');
+        }
+        router.push(`/t/${table_id}/menu`);
+        return;
+      }
       const res = await fetch('/api/table/join', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -86,7 +102,7 @@ export default function TableLogin() {
         setError(data.error || 'Código incorrecto. Verifica con tu mesero.');
       }
     } catch (err) {
-      setError('Error de conexión. Intenta de nuevo.');
+      setError(err instanceof Error ? err.message : 'Error de conexión. Intenta de nuevo.');
     } finally {
       setIsLoading(false);
     }
@@ -124,13 +140,13 @@ export default function TableLogin() {
             </button>
             
             <div className={styles.headerForm}>
-              <h2>Unirse a la Mesa</h2>
+              <h2>{reservationRequired ? 'Validar reserva' : 'Unirse a la Mesa'}</h2>
               <p className={styles.tableRef}>Mesa Ref: <strong>{table_id.slice(0, 4).toUpperCase()}</strong></p>
             </div>
 
             <form onSubmit={handleJoin} className={styles.form}>
               <div className={styles.inputGroup}>
-                <label htmlFor="code">Código de acceso</label>
+                <label htmlFor="code">{reservationRequired ? 'Código exclusivo de reserva' : 'Código de acceso'}</label>
                 <input 
                   type="text" 
                   id="code"
@@ -142,7 +158,7 @@ export default function TableLogin() {
                   className={styles.input}
                   autoComplete="off"
                 />
-                <span className={styles.hint}>Dile a un mesero que te dé el código de la mesa</span>
+                <span className={styles.hint}>{reservationRequired ? 'Úsalo solo para validar tu llegada en esta mesa; no es un código de sesión.' : 'Dile a un mesero que te dé el código de sesión de la mesa'}</span>
               </div>
 
               <div className={styles.inputGroup}>

@@ -165,7 +165,7 @@ export default function WaiterPanel() {
                     {table.active_orders.map((order: any) => (
                       <li key={order.order_id} style={{ background: 'rgba(255,255,255,0.03)', padding: '8px', borderRadius: '6px', fontSize: '0.85rem' }}>
                         <span style={{ color: 'var(--primary)', fontWeight: 'bold' }}>{order.customer_name}: </span>
-                        {order.items?.map((item: any) => `${item.quantity}x ${item.menu_item}`).join(', ')}
+                        {order.items?.map((item: any) => `${item.quantity}x ${item.item_name ?? item.menu_item ?? 'Platillo sin nombre'}`).join(', ')}
                         <br/>
                         <span style={{ fontSize: '0.75rem', color: order.status === 'pending' ? '#ffa502' : order.status === 'preparing' ? '#2ed573' : 'var(--text-muted)' }}>
                           Estado: {order.status}

@@ -358,7 +358,7 @@ export default function TableMenu() {
               </div>
               <div className={styles.cartItemRowStatic}>
                 <div className={styles.cartItemText}>
-                  <span className={styles.cartItemName}>{order.qty}x {order.item}</span>
+                  <span className={styles.cartItemName}>{order.qty}x {order.item_name ?? order.item ?? 'Platillo sin nombre'}</span>
                   {order.notes && <span className={styles.cartItemNotes}>{order.notes}</span>}
                 </div>
                 <span className={styles.cartItemPrice}>${(order.price * order.qty).toFixed(2)}</span>
@@ -393,7 +393,7 @@ export default function TableMenu() {
             {mySentOrders.map((order, idx) => (
               <div key={idx} className={styles.cartItemRowStatic}>
                 <div className={styles.cartItemText}>
-                  <span className={styles.cartItemName}>{order.qty}x {order.item}</span>
+                  <span className={styles.cartItemName}>{order.qty}x {order.item_name ?? order.item ?? 'Platillo sin nombre'}</span>
                   {order.notes && <span className={styles.cartItemNotes}>{order.notes}</span>}
                 </div>
                 <span className={styles.cartItemPrice}>${(order.price * order.qty).toFixed(2)}</span>
@@ -552,7 +552,7 @@ export default function TableMenu() {
           <div className={`${styles.cartContainer} animate-fade-up`}>
             <h2 className={styles.sectionTitle}>Tu mesa</h2>
             <p className={styles.sectionSubtitle}>Revisa lo pedido por el grupo o solicita ayuda.</p>
-            <div className={styles.tableOrdersList}>{tableOrders.map((order, index) => <div key={index} className={styles.tableOrderCard}><div className={styles.tableOrderHeader}><UserCircle2 size={18}/><strong>{order.user}</strong><span className={styles.statusBadge}>{{ pending: 'Recibido', preparing: 'En preparación', ready: 'Listo', delivered: 'Entregado', cancelled: 'Cancelado' }[order.item_status as string] ?? order.status}</span></div><div>{order.qty}x {order.item}</div></div>)}</div>
+            <div className={styles.tableOrdersList}>{tableOrders.map((order, index) => <div key={index} className={styles.tableOrderCard}><div className={styles.tableOrderHeader}><UserCircle2 size={18}/><strong>{order.user}</strong><span className={styles.statusBadge}>{{ pending: 'Recibido', preparing: 'En preparación', ready: 'Listo', delivered: 'Entregado', cancelled: 'Cancelado' }[order.item_status as string] ?? order.status}</span></div><div>{order.qty}x {order.item_name ?? order.item ?? 'Platillo sin nombre'}</div></div>)}</div>
             <button className="btn-primary" style={{ width: '100%', marginTop: '24px' }} onClick={() => void callWaiter()}><Bell size={18}/> Llamar al mesero</button>
             {attentionMessage && <p className={styles.sectionSubtitle} style={{ marginTop: '12px' }}>{attentionMessage}</p>}
           </div>

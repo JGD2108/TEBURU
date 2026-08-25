@@ -90,13 +90,13 @@
     "semantic_hash": "70f97b9ce7326a971d970a2e6f08d0b4"
   },
   "src/app/api/history/route.ts": {
-    "mtime": 1786466758.3415792,
-    "ast_hash": "82ebe66c85050b10688aad71afd5a6ed",
+    "mtime": 1787676974.0264707,
+    "ast_hash": "85447e3cb0f7258eef0947a513b9bfce",
     "semantic_hash": ""
   },
   "src/app/api/kds/route.ts": {
-    "mtime": 1786466789.5850334,
-    "ast_hash": "e4b75254cd6d33ba7eedce03b1014460",
+    "mtime": 1787676974.028476,
+    "ast_hash": "666df9169ca0c4a0e98e8c743e7c769c",
     "semantic_hash": ""
   },
   "src/app/api/kds/update/route.ts": {
@@ -105,8 +105,8 @@
     "semantic_hash": ""
   },
   "src/app/api/order/create/route.ts": {
-    "mtime": 1786461835.5035167,
-    "ast_hash": "430c5e2df5825109d32c3fc85d747ff8",
+    "mtime": 1787676974.020468,
+    "ast_hash": "d651470ce8a6d0c4d807a33c3ac8483f",
     "semantic_hash": ""
   },
   "src/app/api/reset-test-data/route.ts": {
@@ -115,8 +115,8 @@
     "semantic_hash": ""
   },
   "src/app/api/salon/route.ts": {
-    "mtime": 1786466758.3395748,
-    "ast_hash": "c8a35b5b54c14ce50b1ee990c1dc3c6a",
+    "mtime": 1787676974.0244727,
+    "ast_hash": "7c7abc57f423d0ce77aba018cb69e418",
     "semantic_hash": ""
   },
   "src/app/api/staff/route.ts": {
@@ -155,8 +155,8 @@
     "semantic_hash": ""
   },
   "src/app/t/[table_id]/menu/page.tsx": {
-    "mtime": 1787353519.776253,
-    "ast_hash": "2fee184c7fab00cd3e70a13278bb8266",
+    "mtime": 1787676916.0060613,
+    "ast_hash": "8c7a04e7cb69e32660ce455073a21153",
     "semantic_hash": ""
   },
   "src/app/t/[table_id]/page.tsx": {
@@ -170,13 +170,13 @@
     "semantic_hash": ""
   },
   "src/components/admin/HistoryPanel.tsx": {
-    "mtime": 1786050906.6584694,
-    "ast_hash": "3ec4c3d75d0e01eb36925e656b62f087",
+    "mtime": 1787676892.1885717,
+    "ast_hash": "67d6149f83ab0764e14addd14ec72764",
     "semantic_hash": ""
   },
   "src/components/admin/KitchenPanel.tsx": {
-    "mtime": 1786056368.87766,
-    "ast_hash": "e63eedd636858ff76194d8e3c58c2f0d",
+    "mtime": 1787676916.0030594,
+    "ast_hash": "a2f4ae8996cf78684003ea1a492048b1",
     "semantic_hash": ""
   },
   "src/components/admin/MenuPanel.tsx": {
@@ -185,8 +185,8 @@
     "semantic_hash": ""
   },
   "src/components/admin/OverviewPanel.tsx": {
-    "mtime": 1786056253.1070552,
-    "ast_hash": "95e9975ec2159482a30ca775bed8ba85",
+    "mtime": 1787676892.189571,
+    "ast_hash": "54d14414ebda9f625855534e1ccd72ff",
     "semantic_hash": ""
   },
   "src/components/admin/SettingsPanel.tsx": {
@@ -205,8 +205,8 @@
     "semantic_hash": ""
   },
   "src/components/admin/WaiterPanel.tsx": {
-    "mtime": 1786473394.0649538,
-    "ast_hash": "a709681a532cb667d20b4c901e85724f",
+    "mtime": 1787676892.186572,
+    "ast_hash": "901d29bd3ca1d9375af7e615e483109e",
     "semantic_hash": ""
   },
   "src/lib/db.ts": {
@@ -225,8 +225,8 @@
     "semantic_hash": ""
   },
   "src/types/database.types.ts": {
-    "mtime": 1786466999.861067,
-    "ast_hash": "e4094b0c78a88d7f0b97d24f0a2a9a71",
+    "mtime": 1787676974.032997,
+    "ast_hash": "09909a493a2bf87fa656d01d2237fd1b",
     "semantic_hash": ""
   },
   "tsconfig.json": {
@@ -305,8 +305,8 @@
     "semantic_hash": ""
   },
   "scripts/verify-migrations.mjs": {
-    "mtime": 1786461807.2998126,
-    "ast_hash": "4062c756921f5b592d9309074f47dcc5",
+    "mtime": 1787677092.8184657,
+    "ast_hash": "ed2882d4d2b2ac01d2b5af865086af37",
     "semantic_hash": ""
   },
   "supabase/migrations/202608050000_initial_schema.sql": {
@@ -405,8 +405,8 @@
     "semantic_hash": ""
   },
   "src/app/api/table/orders/route.ts": {
-    "mtime": 1786466895.8638873,
-    "ast_hash": "07103f7da1aa3e5ad4f525d6ac998510",
+    "mtime": 1787676974.0224714,
+    "ast_hash": "4fdebfbeb368073b0d1c115a9badba99",
     "semantic_hash": ""
   },
   "src/app/api/table/session/route.test.ts": {
@@ -440,8 +440,8 @@
     "semantic_hash": ""
   },
   "src/app/api/admin/overview/route.ts": {
-    "mtime": 1786466758.334571,
-    "ast_hash": "3e6a048cf2f1021d6f4891101d1e90d7",
+    "mtime": 1787676974.0304713,
+    "ast_hash": "66d0159d6739d0ac0b92480ec616cd53",
     "semantic_hash": ""
   },
   "src/app/api/admin/routes.test.ts": {
@@ -1264,31 +1264,6 @@
     "ast_hash": "c8059c764469c9823710f5f22e327059",
     "semantic_hash": ""
   },
-  "openspec/changes/delete-gemini-import-jobs/.openspec.yaml": {
-    "mtime": 1787602994.7927785,
-    "ast_hash": "8dfaa8cd20c69c4d7e4c6084bf72e5ff",
-    "semantic_hash": ""
-  },
-  "openspec/changes/delete-gemini-import-jobs/design.md": {
-    "mtime": 1787603087.8938968,
-    "ast_hash": "7f0de2d6b19b2ff2be81471780cdb55f",
-    "semantic_hash": ""
-  },
-  "openspec/changes/delete-gemini-import-jobs/proposal.md": {
-    "mtime": 1787603022.606655,
-    "ast_hash": "770361d05d7bec86fe1b68fab6a3b304",
-    "semantic_hash": ""
-  },
-  "openspec/changes/delete-gemini-import-jobs/specs/gemini-import-job-lifecycle/spec.md": {
-    "mtime": 1787603077.3262403,
-    "ast_hash": "ba099c53bcad9a880677f4dabd403130",
-    "semantic_hash": ""
-  },
-  "openspec/changes/delete-gemini-import-jobs/tasks.md": {
-    "mtime": 1787604157.9927573,
-    "ast_hash": "d861895e7ba621d9012fe278ffc9a820",
-    "semantic_hash": ""
-  },
   "openspec/specs/menu-import-full-document-evaluation/spec.md": {
     "mtime": 1787602560.8245695,
     "ast_hash": "5cf4e4a46abc7496fcc8d33e3e4b106d",
@@ -1297,6 +1272,86 @@
   "openspec/specs/menu-import-v5-assisted-approval-ui/spec.md": {
     "mtime": 1787602563.7823763,
     "ast_hash": "3f4fd86ad7ae5339d4908aca148b6b3b",
+    "semantic_hash": ""
+  },
+  "supabase/migrations/20260825165510_add_order_item_name_snapshot.sql": {
+    "mtime": 1787676974.0154605,
+    "ast_hash": "11dddc3eccc84afee89663611d393cbd",
+    "semantic_hash": ""
+  },
+  "openspec/changes/archive/2026-08-24-delete-gemini-import-jobs/.openspec.yaml": {
+    "mtime": 1787602994.7927785,
+    "ast_hash": "8dfaa8cd20c69c4d7e4c6084bf72e5ff",
+    "semantic_hash": ""
+  },
+  "openspec/changes/archive/2026-08-24-delete-gemini-import-jobs/design.md": {
+    "mtime": 1787603087.8938968,
+    "ast_hash": "7f0de2d6b19b2ff2be81471780cdb55f",
+    "semantic_hash": ""
+  },
+  "openspec/changes/archive/2026-08-24-delete-gemini-import-jobs/proposal.md": {
+    "mtime": 1787603022.606655,
+    "ast_hash": "770361d05d7bec86fe1b68fab6a3b304",
+    "semantic_hash": ""
+  },
+  "openspec/changes/archive/2026-08-24-delete-gemini-import-jobs/specs/gemini-import-job-lifecycle/spec.md": {
+    "mtime": 1787603077.3262403,
+    "ast_hash": "ba099c53bcad9a880677f4dabd403130",
+    "semantic_hash": ""
+  },
+  "openspec/changes/archive/2026-08-24-delete-gemini-import-jobs/tasks.md": {
+    "mtime": 1787604540.300846,
+    "ast_hash": "a45465af8e2faf85e6aea3ff34f25300",
+    "semantic_hash": ""
+  },
+  "openspec/changes/fix-order-item-names-and-kitchen-sync/.openspec.yaml": {
+    "mtime": 1787676636.97155,
+    "ast_hash": "62f93a8e4a213a14ebe022185c03dfb2",
+    "semantic_hash": ""
+  },
+  "openspec/changes/fix-order-item-names-and-kitchen-sync/design.md": {
+    "mtime": 1787676693.1514,
+    "ast_hash": "7b8c8877cc23e8dce129cd3eae072693",
+    "semantic_hash": ""
+  },
+  "openspec/changes/fix-order-item-names-and-kitchen-sync/proposal.md": {
+    "mtime": 1787676653.9828606,
+    "ast_hash": "5691599e15584ddb05b68912717fc8a0",
+    "semantic_hash": ""
+  },
+  "openspec/changes/fix-order-item-names-and-kitchen-sync/specs/order-item-display-and-kitchen-sync/spec.md": {
+    "mtime": 1787676693.1473975,
+    "ast_hash": "6f0f251285b826ad36c28545e3cb993d",
+    "semantic_hash": ""
+  },
+  "openspec/changes/fix-order-item-names-and-kitchen-sync/tasks.md": {
+    "mtime": 1787677348.831324,
+    "ast_hash": "e222d99bf576777de298c5ec7d583eed",
+    "semantic_hash": ""
+  },
+  "openspec/specs/gemini-import-job-lifecycle/spec.md": {
+    "mtime": 1787604562.1314752,
+    "ast_hash": "f6b485b7bebde871c066270141b81a97",
+    "semantic_hash": ""
+  },
+  "src/app/api/order/create/route.test.ts": {
+    "mtime": 1787677243.3114066,
+    "ast_hash": "65f316ac5cadd560ce0c31d5dced5a32",
+    "semantic_hash": ""
+  },
+  "src/app/api/order/read-routes.test.ts": {
+    "mtime": 1787677243.3144112,
+    "ast_hash": "8984d243c79ae245150e9e02048abad3",
+    "semantic_hash": ""
+  },
+  "src/lib/order-items.ts": {
+    "mtime": 1787677043.2542078,
+    "ast_hash": "2b5f194f34f2092ec6000340339395c4",
+    "semantic_hash": ""
+  },
+  "src/components/admin/KitchenPanel.test.ts": {
+    "mtime": 1787677243.3214107,
+    "ast_hash": "ea2aee20b68571d9d8aeaf5412ebb5a3",
     "semantic_hash": ""
   }
 }

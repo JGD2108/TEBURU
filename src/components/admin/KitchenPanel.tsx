@@ -18,7 +18,7 @@ type Priority = 'normal' | 'high' | 'urgent';
 type KitchenItem = {
   item_id: string; order_id: string; quantity: number; notes: string | null;
   status: KitchenStatus; priority: Priority; version: number; created_at: string;
-  table_number: number; customer_name: string; menu_item: string; stations: Station[];
+  table_number: number; customer_name: string; item_name: string; stations: Station[];
 };
 type ConnectionState = 'connecting' | 'live' | 'offline';
 
@@ -97,7 +97,8 @@ export default function KitchenPanel() {
 
   useEffect(() => {
     void refresh();
-    const poll = window.setInterval(() => void loadItems().catch(() => undefined), 60000);
+    // Realtime is the primary channel; this is the single bounded fallback poll.
+    const poll = window.setInterval(() => void loadItems().catch(() => undefined), 10000);
     const timer = window.setInterval(() => setNow(Date.now()), 30000);
     return () => { window.clearInterval(poll); window.clearInterval(timer); };
   }, [loadItems, refresh]);
@@ -239,9 +240,10 @@ export default function KitchenPanel() {
                   return (
                     <article key={item.item_id} className={`${styles.ticket} ${slaClass}`}>
                       <div className={styles.ticketTop}><div><span>Mesa {item.table_number}</span><small>{item.customer_name}</small></div><span className={styles.timer}><Clock3 size={14} />{minutes} min</span></div>
-                      <div className={styles.dish}><b>{item.quantity}×</b><h4>{item.menu_item}</h4></div>
+                      <div className={styles.dish}><b>{item.quantity}×</b><h4>{item.item_name || 'Platillo sin nombre'}</h4></div>
                       <button className={styles.priority} data-priority={item.priority} disabled={updating === item.item_id} onClick={() => void changePriority(item)}><Zap size={13} />{priorityLabels[item.priority]}</button>
                       <div className={styles.stationTags}>{item.stations.length ? item.stations.map((entry) => <span key={entry.id} style={{ borderColor: entry.color }}><i style={{ background: entry.color }} />{entry.name}</span>) : <span className={styles.unassigned}>Sin estación asignada</span>}</div>
+                      <small>Estado: {lane.label}</small>
                       {item.notes && <p className={styles.notes}><AlertTriangle size={15} />{item.notes}</p>}
                       <div className={styles.actions}>
                         {item.status === 'pending' && <button disabled={updating === item.item_id} onClick={() => void transition(item, 'preparing')}><ChefHat size={18} />Iniciar</button>}

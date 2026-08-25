@@ -137,7 +137,7 @@ export default function OverviewPanel() {
                   </div>
                   <ul style={{ margin: 0, paddingLeft: '20px', fontSize: '0.9rem', color: 'var(--text-muted)' }}>
                     {order.items?.map((item: any, idx: number) => (
-                      <li key={idx}>{item.quantity}x {item.menu_items?.name}</li>
+                      <li key={idx}>{item.quantity}x {item.item_name ?? item.menu_items?.name ?? 'Platillo sin nombre'}</li>
                     ))}
                   </ul>
                 </div>

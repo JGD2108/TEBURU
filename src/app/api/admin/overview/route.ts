@@ -12,10 +12,16 @@ export async function GET(request: Request) {
     query(`SELECT user_id, name FROM staff WHERE role = 'waiter' AND restaurant_id = $1 ORDER BY name`, [staff.restaurantId]),
     query(`SELECT o.id, o.status, o.created_at,
       json_build_object('tables', json_build_object('table_number', t.table_number)) AS session,
-      COALESCE(json_agg(json_build_object('quantity', oi.quantity, 'menu_items', json_build_object('name', mi.name)))
+      COALESCE(json_agg(json_build_object(
+        'quantity', oi.quantity,
+        'item_name', COALESCE(NULLIF(oi.item_name, ''), mi.name),
+        'menu_items', json_build_object('name', COALESCE(NULLIF(oi.item_name, ''), mi.name))
+      ))
         FILTER (WHERE oi.id IS NOT NULL), '[]') AS items
-      FROM orders o JOIN sessions se ON se.id = o.session_id JOIN tables t ON t.id = se.table_id
-      LEFT JOIN order_items oi ON oi.order_id = o.id LEFT JOIN menu_items mi ON mi.id = oi.menu_item_id
+      FROM orders o JOIN sessions se ON se.id = o.session_id AND se.restaurant_id = o.restaurant_id
+      JOIN tables t ON t.id = se.table_id AND t.restaurant_id = o.restaurant_id
+      LEFT JOIN order_items oi ON oi.order_id = o.id AND oi.restaurant_id = o.restaurant_id
+      LEFT JOIN menu_items mi ON mi.id = oi.menu_item_id AND mi.restaurant_id = o.restaurant_id
       WHERE o.status IN ('pending', 'preparing') AND o.restaurant_id = $1
       GROUP BY o.id, t.table_number ORDER BY o.created_at DESC`, [staff.restaurantId]),
   ]);

@@ -29,7 +29,9 @@ export async function GET(request: Request) {
       `SELECT oi.id AS item_id, oi.order_id, oi.quantity, oi.notes,
               oi.kitchen_status AS status, oi.priority, oi.version,
               oi.started_at, oi.ready_at, o.created_at,
-              t.table_number, su.name AS customer_name, mi.name AS menu_item,
+              t.table_number, su.name AS customer_name,
+              COALESCE(NULLIF(oi.item_name, ''), mi.name) AS item_name,
+              COALESCE(NULLIF(oi.item_name, ''), mi.name) AS menu_item,
               COALESCE(
                 json_agg(json_build_object(
                   'id', ois.station_id,
@@ -42,17 +44,17 @@ export async function GET(request: Request) {
                 '[]'::json
               ) AS stations
        FROM order_items oi
-       JOIN orders o ON o.id = oi.order_id
-       JOIN sessions s ON s.id = o.session_id
-       JOIN tables t ON t.id = s.table_id
-       JOIN session_users su ON su.id = o.user_id
-       JOIN menu_items mi ON mi.id = oi.menu_item_id
+       JOIN orders o ON o.id = oi.order_id AND o.restaurant_id = oi.restaurant_id
+       JOIN sessions s ON s.id = o.session_id AND s.restaurant_id = oi.restaurant_id
+       JOIN tables t ON t.id = s.table_id AND t.restaurant_id = oi.restaurant_id
+       JOIN session_users su ON su.id = o.user_id AND su.restaurant_id = oi.restaurant_id
+       LEFT JOIN menu_items mi ON mi.id = oi.menu_item_id AND mi.restaurant_id = oi.restaurant_id
        LEFT JOIN order_item_stations ois ON ois.order_item_id = oi.id
        WHERE oi.kitchen_status IN ('pending', 'preparing', 'ready')
          AND o.status NOT IN ('delivered', 'cancelled')
          AND oi.restaurant_id = $1 AND o.restaurant_id = $1
          ${stationFilter}
-       GROUP BY oi.id, o.id, t.table_number, su.name, mi.name
+       GROUP BY oi.id, o.id, t.table_number, su.name, oi.item_name, mi.name
        ORDER BY CASE oi.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 ELSE 2 END,
                 o.created_at, oi.id`,
       params

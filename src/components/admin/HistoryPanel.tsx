@@ -90,7 +90,7 @@ export default function HistoryPanel() {
                           <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                             {order.items?.map((item: any, i: number) => (
                               <li key={i} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
-                                <span>{item.quantity}x {item.menu_item}</span>
+                                <span>{item.quantity}x {item.item_name ?? item.menu_item ?? 'Platillo sin nombre'}</span>
                                 <span style={{ color: 'var(--text-muted)' }}>${(item.quantity * item.price).toFixed(2)}</span>
                               </li>
                             ))}

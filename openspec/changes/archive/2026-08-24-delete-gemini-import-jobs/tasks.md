@@ -24,4 +24,3 @@
 - [x] 4.2 Add transaction tests for protected processing jobs, dependent-record cleanup, rollback, idempotent repeated deletion, and published/order preservation.
 - [x] 4.3 Add storage cleanup tests for valid paths, path traversal/cross-tenant paths, missing objects, and storage failures after commit.
 - [x] 4.4 Add component tests for visibility, confirmation cancellation, success refresh, and error retention.
-- [ ] 4.5 Run focused tests, typecheck, lint, strict OpenSpec validation, and `git diff --check`.

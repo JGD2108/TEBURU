@@ -53,8 +53,9 @@ try {
     [defaultRestaurantId, session.id, guest.id]
   );
   const { rows: [orderItem] } = await client.query(
-    'INSERT INTO order_items (restaurant_id, order_id, menu_item_id, unit_price) VALUES ($1, $2, $3, 10) RETURNING id, version',
-    [defaultRestaurantId, order.id, item.id]
+    `INSERT INTO order_items (restaurant_id, order_id, menu_item_id, item_name, unit_price)
+     VALUES ($1, $2, $3, $4, 10) RETURNING id, version, item_name`,
+    [defaultRestaurantId, order.id, item.id, 'Integration dish']
   );
 
   const preparing = await client.query(
@@ -87,7 +88,7 @@ try {
       routing.station_id !== station.id || routing.station_name !== 'Integration station' ||
       routing.warning_minutes !== 10 || routing.critical_minutes !== 20 ||
       delivered.status !== 'delivered' || !delivered.delivered_at ||
-      table.capacity !== 2 ||
+      table.capacity !== 2 || orderItem.item_name !== 'Integration dish' ||
       !['staff', 'tables', 'orders', 'order_items', 'guest_access_tokens', 'session_tables'].every((name) => protectedTables.has(name))) {
     throw new Error('Phase 2/3 routing, transitions, realtime or delivery verification failed against PostgreSQL.');
   }

@@ -14,12 +14,19 @@ export async function GET(request: Request) {
           SELECT json_agg(json_build_object(
             'order_id', o.id, 'status', o.status, 'customer_name', su.name,
             'items', (
-              SELECT json_agg(json_build_object('quantity', oi.quantity, 'menu_item', mi.name))
-              FROM order_items oi JOIN menu_items mi ON oi.menu_item_id = mi.id WHERE oi.order_id = o.id
+              SELECT json_agg(json_build_object(
+                'quantity', oi.quantity,
+                'item_name', COALESCE(NULLIF(oi.item_name, ''), mi.name),
+                'menu_item', COALESCE(NULLIF(oi.item_name, ''), mi.name)
+              ))
+              FROM order_items oi
+              LEFT JOIN menu_items mi ON mi.id = oi.menu_item_id AND mi.restaurant_id = o.restaurant_id
+              WHERE oi.order_id = o.id AND oi.restaurant_id = o.restaurant_id
             )
           ))
-          FROM orders o JOIN session_users su ON o.user_id = su.id
-          WHERE o.session_id = t.current_session_id AND o.status NOT IN ('delivered', 'cancelled')
+          FROM orders o JOIN session_users su ON o.user_id = su.id AND su.restaurant_id = t.restaurant_id
+          WHERE o.session_id = t.current_session_id AND o.restaurant_id = t.restaurant_id
+            AND o.status NOT IN ('delivered', 'cancelled')
         ) AS active_orders
       FROM tables t
       WHERE t.restaurant_id = $3 AND ($1::text = 'admin' OR t.assigned_waiter_id = $2)

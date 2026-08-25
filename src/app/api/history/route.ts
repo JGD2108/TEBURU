@@ -17,7 +17,7 @@ export async function GET(request: Request) {
           (SELECT SUM(oi.quantity * oi.unit_price) 
            FROM orders o 
            JOIN order_items oi ON o.id = oi.order_id 
-           WHERE o.session_id = s.id), 0
+           WHERE o.session_id = s.id AND o.restaurant_id = s.restaurant_id), 0
         ) as total_spent,
         (
           SELECT json_agg(json_build_object(
@@ -25,21 +25,22 @@ export async function GET(request: Request) {
             'items', (
               SELECT json_agg(json_build_object(
                 'quantity', oi.quantity,
-                'menu_item', mi.name,
+                'item_name', COALESCE(NULLIF(oi.item_name, ''), mi.name),
+                'menu_item', COALESCE(NULLIF(oi.item_name, ''), mi.name),
                 'price', oi.unit_price
               ))
               FROM order_items oi
-              JOIN menu_items mi ON oi.menu_item_id = mi.id
-              WHERE oi.order_id = o.id
+              LEFT JOIN menu_items mi ON mi.id = oi.menu_item_id AND mi.restaurant_id = o.restaurant_id
+              WHERE oi.order_id = o.id AND oi.restaurant_id = o.restaurant_id
             )
           ))
           FROM orders o
-          JOIN session_users su ON o.user_id = su.id
-          WHERE o.session_id = s.id
+          JOIN session_users su ON o.user_id = su.id AND su.restaurant_id = s.restaurant_id
+          WHERE o.session_id = s.id AND o.restaurant_id = s.restaurant_id
         ) as orders_detail
       FROM sessions s
-      JOIN tables t ON s.table_id = t.id
-      LEFT JOIN staff st ON s.waiter_id = st.user_id
+      JOIN tables t ON s.table_id = t.id AND t.restaurant_id = s.restaurant_id
+      LEFT JOIN staff st ON s.waiter_id = st.user_id AND st.restaurant_id = s.restaurant_id
       WHERE s.status = 'closed' AND s.restaurant_id = $1
       ORDER BY s.ended_at DESC
       LIMIT 100;

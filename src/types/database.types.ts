@@ -131,6 +131,7 @@ export interface Database {
           id: string
           order_id: string
           menu_item_id: string
+          item_name: string
           quantity: number
           unit_price: number
           notes: string | null

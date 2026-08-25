@@ -1,12 +1,14 @@
 import { NextResponse } from 'next/server';
 import { getPoolClient } from '@/lib/db';
 import { isGuestFailure, requireGuestSession } from '@/lib/guest-session';
+import { parseOrderItems } from '@/lib/order-items';
 
 export async function POST(request: Request) {
   let client;
   try {
-    const { items } = await request.json();
-    if (!Array.isArray(items) || items.length === 0 || items.length > 30) {
+    const { items: rawItems } = await request.json();
+    const items = parseOrderItems(rawItems);
+    if (!items) {
       return NextResponse.json({ error: 'El carrito no es válido' }, { status: 400 });
     }
     const guest = await requireGuestSession(request);
@@ -22,17 +24,18 @@ export async function POST(request: Request) {
     );
 
     for (const item of items) {
-      if (typeof item?.menu_item_id !== 'string' || !Number.isInteger(item.qty) || item.qty < 1 || item.qty > 20) {
-        throw new Error('INVALID_ITEM');
-      }
-      const menuItem = await client.query<{ price: string }>(
-        'SELECT price FROM menu_items WHERE id = $1 AND restaurant_id = $2 AND is_available = true', [item.menu_item_id, session.rows[0].restaurant_id]
+      const menuItem = await client.query<{ price: string; name: string }>(
+        `SELECT price, name
+         FROM menu_items
+         WHERE id = $1 AND restaurant_id = $2 AND is_available = true
+           AND char_length(btrim(name)) > 0`,
+        [item.menu_item_id, session.rows[0].restaurant_id]
       );
       if (!menuItem.rows[0]) throw new Error('Un artículo ya no está disponible');
       await client.query(
-        `INSERT INTO order_items (restaurant_id, order_id, menu_item_id, quantity, notes, unit_price)
-         VALUES ($1, $2, $3, $4, $5, $6)`,
-        [session.rows[0].restaurant_id, orderRes.rows[0].id, item.menu_item_id, item.qty, typeof item.notes === 'string' ? item.notes.slice(0, 500) : '', menuItem.rows[0].price]
+        `INSERT INTO order_items (restaurant_id, order_id, menu_item_id, item_name, quantity, notes, unit_price)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [session.rows[0].restaurant_id, orderRes.rows[0].id, item.menu_item_id, menuItem.rows[0].name, item.qty, item.notes, menuItem.rows[0].price]
       );
     }
     await client.query('COMMIT');

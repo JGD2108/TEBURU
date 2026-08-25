@@ -26,4 +26,23 @@ describe('KitchenPanel synchronization contract', () => {
     expect(source).toContain("window.addEventListener('online', onOnline)");
     expect(source).toContain('void supabase.removeChannel(channel)');
   });
+
+  it('keeps the board item-scoped with received, preparing, and ready lanes', () => {
+    expect(source).toContain("status: 'pending', label: 'Pedido recibido'");
+    expect(source).toContain("status: 'preparing', label: 'En preparación'");
+    expect(source).toContain("status: 'ready', label: 'Listos'");
+    expect(source).toContain("visibleItems.filter((item) => item.status === lane.status)");
+    expect(source).toContain("key={item.item_id}");
+  });
+
+  it('exposes the operational fields required on each ticket', () => {
+    expect(source).toContain('{item.table_number}');
+    expect(source).toContain('{item.customer_name}');
+    expect(source).toContain('{item.quantity}×');
+    expect(source).toContain('{item.notes &&');
+    expect(source).toContain('priorityLabels[item.priority]');
+    expect(source).toContain('{item.stations.length');
+    expect(source).toContain('{minutes} min');
+    expect(source).toContain('Listo para retirar');
+  });
 });

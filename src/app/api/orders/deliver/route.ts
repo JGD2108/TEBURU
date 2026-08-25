@@ -42,9 +42,10 @@ export async function POST(request: Request) {
       throw new Error('FORBIDDEN_ORDER');
     }
     await client.query(`UPDATE orders SET status = 'delivered' WHERE id = $1 AND restaurant_id = $2`, [order_id, staff.restaurantId]);
-    await client.query(
+    const deliveredItems = await client.query<{ id: string }>(
       `UPDATE order_items SET delivered_at = now()
-       WHERE order_id = $1 AND kitchen_status = 'ready' AND restaurant_id = $2`,
+       WHERE order_id = $1 AND kitchen_status = 'ready' AND restaurant_id = $2
+       RETURNING id`,
       [order_id, staff.restaurantId]
     );
     await client.query(
@@ -53,7 +54,9 @@ export async function POST(request: Request) {
       [order_id, staff.userId]
     );
     await client.query('COMMIT');
-    return NextResponse.json({ success: true });
+    // Consumers can remove exactly these in-memory alerts while leaving ready
+    // items belonging to other orders untouched.
+    return NextResponse.json({ success: true, delivered_order_item_ids: deliveredItems.rows.map((item) => item.id) });
   } catch (error) {
     if (client) await client.query('ROLLBACK').catch(() => undefined);
     if (error instanceof Error && error.message === 'ORDER_NOT_READY') {

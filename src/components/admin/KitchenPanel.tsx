@@ -23,7 +23,7 @@ type KitchenItem = {
 type ConnectionState = 'connecting' | 'live' | 'offline';
 
 const lanes: { status: KitchenStatus; label: string; hint: string; next?: 'preparing' | 'ready'; bulk: string }[] = [
-  { status: 'pending', label: 'Nuevos', hint: 'Esperando inicio', next: 'preparing', bulk: 'Iniciar todos' },
+  { status: 'pending', label: 'Pedido recibido', hint: 'Esperando inicio', next: 'preparing', bulk: 'Iniciar todos' },
   { status: 'preparing', label: 'En preparación', hint: 'Trabajo activo', next: 'ready', bulk: 'Terminar todos' },
   { status: 'ready', label: 'Listos', hint: 'Esperando retiro', bulk: '' },
 ];
@@ -34,6 +34,7 @@ export default function KitchenPanel() {
   const [items, setItems] = useState<KitchenItem[]>([]);
   const [stations, setStations] = useState<Station[]>([]);
   const [station, setStation] = useState('all');
+  const [tableFilter, setTableFilter] = useState('all');
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -199,7 +200,11 @@ export default function KitchenPanel() {
     if (enabled) beep();
   };
 
-  const counts = useMemo(() => Object.fromEntries(lanes.map((lane) => [lane.status, items.filter((item) => item.status === lane.status).length])), [items]);
+  const tableNumbers = useMemo(() => [...new Set(items.map((item) => item.table_number))].sort((a, b) => a - b), [items]);
+  const visibleItems = useMemo(() => items
+    .filter((item) => tableFilter === 'all' || item.table_number === Number(tableFilter))
+    .sort((a, b) => ({ urgent: 0, high: 1, normal: 2 }[a.priority] - { urgent: 0, high: 1, normal: 2 }[b.priority]) || new Date(a.created_at).getTime() - new Date(b.created_at).getTime()), [items, tableFilter]);
+  const counts = useMemo(() => Object.fromEntries(lanes.map((lane) => [lane.status, visibleItems.filter((item) => item.status === lane.status).length])), [visibleItems]);
   const elapsed = (createdAt: string) => Math.max(0, Math.floor((now - new Date(createdAt).getTime()) / 60000));
   const thresholds = (item: KitchenItem) => ({
     warning: item.stations.length ? Math.min(...item.stations.map((entry) => entry.warning_minutes)) : 10,
@@ -221,6 +226,13 @@ export default function KitchenPanel() {
         <button className={station === 'all' ? styles.filterActive : styles.filter} onClick={() => setStation('all')}>Toda la cocina</button>
         {stations.map((entry) => <button key={entry.id} className={station === entry.id ? styles.filterActive : styles.filter} onClick={() => setStation(entry.id)}><span className={styles.dot} style={{ background: entry.color }} />{entry.name}</button>)}
         <button className={station === 'unassigned' ? styles.filterActive : styles.filter} onClick={() => setStation('unassigned')}>Sin estación</button>
+        <label className={styles.filter} style={{ marginLeft: 'auto' }}>
+          Mesa
+          <select value={tableFilter} onChange={(event) => setTableFilter(event.target.value)} aria-label="Filtrar por mesa" style={{ color: 'inherit', background: 'transparent', border: 0, font: 'inherit' }}>
+            <option value="all">Todas</option>
+            {tableNumbers.map((tableNumber) => <option key={tableNumber} value={tableNumber}>Mesa {tableNumber}</option>)}
+          </select>
+        </label>
       </div>
 
       {error && <div className={styles.error}><AlertTriangle size={17} />{error}</div>}
@@ -233,7 +245,7 @@ export default function KitchenPanel() {
                 <div className={styles.laneTools}>{lane.next && Boolean(counts[lane.status]) && <button disabled={updating !== null} onClick={() => void bulkTransition(lane.status, lane.next!)}>{lane.bulk}</button>}<strong>{counts[lane.status] ?? 0}</strong></div>
               </header>
               <div className={styles.stack}>
-                {items.filter((item) => item.status === lane.status).map((item) => {
+                {items.filter((item) => item.status === lane.status && (tableFilter === 'all' || item.table_number === Number(tableFilter))).sort((a, b) => ({ urgent: 0, high: 1, normal: 2 }[a.priority] - { urgent: 0, high: 1, normal: 2 }[b.priority]) || new Date(a.created_at).getTime() - new Date(b.created_at).getTime()).map((item) => {
                   const minutes = elapsed(item.created_at);
                   const sla = thresholds(item);
                   const slaClass = minutes >= sla.critical ? styles.ticketLate : minutes >= sla.warning ? styles.ticketWarning : '';
@@ -254,7 +266,7 @@ export default function KitchenPanel() {
                     </article>
                   );
                 })}
-                {!items.some((item) => item.status === lane.status) && <div className={styles.empty}>Sin platillos en este carril</div>}
+                {!items.some((item) => item.status === lane.status && (tableFilter === 'all' || item.table_number === Number(tableFilter))) && <div className={styles.empty}>Sin platillos en este carril{tableFilter === 'all' ? '' : ' para esta mesa'}</div>}
               </div>
             </section>
           ))}

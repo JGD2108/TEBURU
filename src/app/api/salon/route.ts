@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 import { isAuthorizationFailure, requireRole } from '@/lib/auth';
+import { canReceiveReadyItemAlert, type ReadyItemAlert } from '@/lib/ready-item-alerts';
 
 export async function GET(request: Request) {
   const staff = await requireRole(request, 'admin', 'waiter');
@@ -15,34 +16,78 @@ export async function GET(request: Request) {
         ) END AS assigned_waiter,
         COALESCE(t.assigned_waiter_id = $1, false) AS is_assigned_to_current_staff,
         ARRAY(SELECT grouped.table_number FROM tables grouped WHERE grouped.current_session_id = t.current_session_id AND grouped.restaurant_id = t.restaurant_id ORDER BY grouped.table_number) AS group_table_numbers,
-        (
-          SELECT json_agg(json_build_object(
-            'order_id', o.id, 'status', o.status, 'customer_name', su.name,
-            'items', (
-              SELECT json_agg(json_build_object(
-                'quantity', oi.quantity,
-                'item_name', COALESCE(NULLIF(oi.item_name, ''), mi.name),
-                'menu_item', COALESCE(NULLIF(oi.item_name, ''), mi.name),
-                'notes', oi.notes,
-                'status', oi.kitchen_status
-              ))
-              FROM order_items oi
-              LEFT JOIN menu_items mi ON mi.id = oi.menu_item_id AND mi.restaurant_id = o.restaurant_id
-              WHERE oi.order_id = o.id AND oi.restaurant_id = o.restaurant_id
-            )
-          ))
-          FROM orders o JOIN session_users su ON o.user_id = su.id AND su.restaurant_id = t.restaurant_id
-          WHERE o.session_id = t.current_session_id AND o.restaurant_id = t.restaurant_id
-            AND o.status NOT IN ('delivered', 'cancelled')
-        ) AS active_orders
+        CASE
+          -- A waiter may discover an unassigned/foreign table, but detailed
+          -- tickets remain private until the table is assigned to that waiter.
+          -- Administrators retain the operational overview for the restaurant.
+          WHEN $3 = 'admin' OR t.assigned_waiter_id = $1 THEN COALESCE((
+            SELECT json_agg(json_build_object(
+              'order_id', o.id, 'status', o.status, 'customer_name', su.name,
+              'items', (
+                SELECT json_agg(json_build_object(
+                  'order_item_id', oi.id,
+                  'quantity', oi.quantity,
+                  'item_name', COALESCE(NULLIF(oi.item_name, ''), mi.name),
+                  'menu_item', COALESCE(NULLIF(oi.item_name, ''), mi.name),
+                  'notes', oi.notes,
+                  'status', oi.kitchen_status
+                ))
+                FROM order_items oi
+                LEFT JOIN menu_items mi ON mi.id = oi.menu_item_id AND mi.restaurant_id = o.restaurant_id
+                WHERE oi.order_id = o.id AND oi.restaurant_id = o.restaurant_id
+              )
+            ))
+            FROM orders o JOIN session_users su ON o.user_id = su.id AND su.restaurant_id = t.restaurant_id
+            WHERE o.session_id = t.current_session_id AND o.restaurant_id = t.restaurant_id
+              AND o.status NOT IN ('delivered', 'cancelled')
+          ), '[]'::json)
+          ELSE '[]'::json
+        END AS active_orders
       FROM tables t
       LEFT JOIN staff assigned_waiter
         ON assigned_waiter.user_id = t.assigned_waiter_id
        AND assigned_waiter.restaurant_id = t.restaurant_id
       WHERE t.restaurant_id = $2
       ORDER BY t.table_number ASC;
-    `, [staff.userId, staff.restaurantId]);
-    return NextResponse.json({ success: true, data: rows });
+    `, [staff.userId, staff.restaurantId, staff.role]);
+    const { rows: readyItemRows } = await query<ReadyItemAlert>(`
+      SELECT
+        oi.id AS order_item_id,
+        o.id AS order_id,
+        responsible_table.table_number,
+        COALESCE(NULLIF(oi.item_name, ''), mi.name) AS item_name,
+        COALESCE(responsible_table.assigned_waiter_id, s.waiter_id) AS waiter_id,
+        oi.ready_at
+      FROM order_items oi
+      JOIN orders o
+        ON o.id = oi.order_id AND o.restaurant_id = oi.restaurant_id
+      JOIN sessions s
+        ON s.id = o.session_id AND s.restaurant_id = o.restaurant_id
+      JOIN LATERAL (
+        -- A grouped session can span tables. Project one stable table label,
+        -- while resolving ownership from its current table/session assignment.
+        SELECT t.table_number, t.assigned_waiter_id
+        FROM tables t
+        WHERE t.current_session_id = o.session_id
+          AND t.restaurant_id = o.restaurant_id
+        ORDER BY t.table_number ASC
+        LIMIT 1
+      ) responsible_table ON true
+      LEFT JOIN menu_items mi
+        ON mi.id = oi.menu_item_id AND mi.restaurant_id = oi.restaurant_id
+      WHERE oi.restaurant_id = $2
+        AND oi.kitchen_status = 'ready'
+        AND oi.delivered_at IS NULL
+        AND o.status NOT IN ('delivered', 'cancelled')
+        AND COALESCE(responsible_table.assigned_waiter_id, s.waiter_id) IS NOT NULL
+        AND ($3 = 'admin' OR COALESCE(responsible_table.assigned_waiter_id, s.waiter_id) = $1)
+      ORDER BY oi.ready_at ASC NULLS LAST, responsible_table.table_number ASC, oi.id ASC;
+    `, [staff.userId, staff.restaurantId, staff.role]);
+
+    // The SQL filter is the authorization boundary. This extra typed guard
+    // keeps the contract safe if the projection changes in a later query edit.
+    const ready_item_alerts = readyItemRows.filter((alert) => canReceiveReadyItemAlert(staff, alert));
+    return NextResponse.json({ success: true, data: rows, ready_item_alerts });
   } catch (error: unknown) {
     console.error('Salon API error:', error);
     return NextResponse.json({ error: 'No se pudo cargar el salón' }, { status: 500 });

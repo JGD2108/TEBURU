@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { staffFetch } from '@/lib/api-client';
 import { supabase } from '@/lib/supabase';
-import { AlertCircle, CheckCircle2, ChevronDown, ChevronRight, Key, PackageCheck, QrCode, RefreshCw, UserPlus } from 'lucide-react';
+import { AlertCircle, BellRing, CheckCircle2, ChevronDown, ChevronRight, Key, PackageCheck, QrCode, RefreshCw, UserPlus, X } from 'lucide-react';
 
 type TableRecord = {
   id: string; table_number: number; capacity?: number; status: string; access_code?: string | null;
@@ -9,8 +9,10 @@ type TableRecord = {
   assigned_waiter?: { name?: string | null; email?: string | null } | null; assigned_to_me?: boolean; is_owned?: boolean; is_assigned_to_current_staff?: boolean;
   group_table_numbers?: number[]; active_orders?: OrderRecord[];
 };
-type OrderItem = { quantity?: number; item_name?: string | null; menu_item?: string | null; notes?: string | null; special_instructions?: string | null };
+type OrderItem = { id?: string; item_id?: string; order_item_id?: string; quantity?: number; item_name?: string | null; menu_item?: string | null; notes?: string | null; special_instructions?: string | null; status?: string | null; kitchen_status?: string | null };
 type OrderRecord = { order_id: string; customer_name?: string | null; status?: string | null; notes?: string | null; items?: OrderItem[] };
+type ReadyAlert = { order_item_id: string; order_id: string; table_number: number; item_name: string; waiter_id: string; ready_at: string | null };
+type SalonPayload = { data?: TableRecord[]; ready_item_alerts?: ReadyAlert[]; error?: string };
 
 const selfAssignEndpoint = '/api/table/assign';
 const orderStatusLabel = (status?: string | null) => ({ pending: 'Pendiente', preparing: 'En preparación', ready: 'Listo para entregar', delivered: 'Entregado', cancelled: 'Cancelado' }[status ?? ''] ?? status ?? 'Sin estado');
@@ -23,25 +25,49 @@ export default function WaiterPanel() {
   const [openTableIds, setOpenTableIds] = useState<string[]>([]);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [assigningTableId, setAssigningTableId] = useState<string | null>(null);
+  const [readyAlerts, setReadyAlerts] = useState<ReadyAlert[]>([]);
+  const [alertsOpen, setAlertsOpen] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const seenReadyItemIds = useRef(new Set<string>());
 
-  const loadTables = async () => {
+  const isOwnedByMe = useCallback((table: TableRecord) => table.is_assigned_to_current_staff === true || table.assigned_to_me === true || table.is_owned === true || (Boolean(currentUserId) && table.assigned_waiter_id === currentUserId), [currentUserId]);
+
+  const loadTables = useCallback(async () => {
     setLoading(true);
     try {
       const [res, billsRes] = await Promise.all([staffFetch('/api/salon'), staffFetch('/api/bill-splits')]);
-      const payload = await res.json();
-      if (res.ok && Array.isArray(payload.data)) setTables(payload.data);
+      const payload = await res.json() as SalonPayload;
+      if (!res.ok) throw new Error(payload.error || 'No se pudo actualizar el salón');
+      if (Array.isArray(payload.data)) { setTables(payload.data); setSyncError(null); }
+      const alertsByOrderItemId = new Map((payload.ready_item_alerts ?? []).map((alert) => [alert.order_item_id, alert]));
+      const nextAlerts = [...alertsByOrderItemId.values()];
+      if (nextAlerts.some((alert) => !seenReadyItemIds.current.has(alert.order_item_id))) setAlertsOpen(true);
+      seenReadyItemIds.current = new Set(nextAlerts.map((alert) => alert.order_item_id));
+      setReadyAlerts(nextAlerts);
       if (billsRes.ok) setBillSplits((await billsRes.json()).data ?? []);
-    } catch (err) { console.error(err); } finally { setLoading(false); }
-  };
+    } catch (err) { setSyncError(err instanceof Error ? err.message : 'No se pudo sincronizar el salón'); } finally { setLoading(false); }
+  }, []);
 
   useEffect(() => {
     void supabase.auth.getSession().then(({ data }) => setCurrentUserId(data.session?.user.id ?? null));
     void loadTables();
     const interval = setInterval(() => void loadTables(), 10000);
     return () => clearInterval(interval);
-  }, []);
+  }, [loadTables]);
 
-  const isOwnedByMe = (table: TableRecord) => table.is_assigned_to_current_staff === true || table.assigned_to_me === true || table.is_owned === true || (Boolean(currentUserId) && table.assigned_waiter_id === currentUserId);
+  useEffect(() => {
+    let refreshTimer: number | undefined;
+    const refreshFromRealtime = () => {
+      window.clearTimeout(refreshTimer);
+      refreshTimer = window.setTimeout(() => void loadTables(), 250);
+    };
+    const channel = supabase.channel('teburu-waiter-ready-items')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'order_items' }, refreshFromRealtime)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, refreshFromRealtime)
+      .subscribe();
+    return () => { window.clearTimeout(refreshTimer); void supabase.removeChannel(channel); };
+  }, [loadTables]);
+
   const assignmentLabel = (table: TableRecord) => !table.assigned_waiter_id ? 'Sin asignar' : isOwnedByMe(table) ? 'Asignada a mí' : `Asignada a ${table.assigned_waiter_name || table.assigned_waiter?.name || table.assigned_waiter?.email || 'otro mesero'}`;
 
   const assignTable = async (tableId: string) => {
@@ -81,7 +107,12 @@ export default function WaiterPanel() {
   const deliverOrder = async (orderId: string) => {
     try {
       const res = await staffFetch('/api/orders/deliver', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ order_id: orderId }) });
-      const payload = await res.json(); if (!res.ok) throw new Error(payload.error || 'No se pudo confirmar la entrega'); await loadTables();
+      const payload = await res.json() as { error?: string; delivered_order_item_ids?: string[] };
+      if (!res.ok) throw new Error(payload.error || 'No se pudo confirmar la entrega');
+      const deliveredItemIds = new Set(payload.delivered_order_item_ids ?? []);
+      setReadyAlerts((current) => current.filter((alert) => !deliveredItemIds.has(alert.order_item_id)));
+      deliveredItemIds.forEach((id) => seenReadyItemIds.current.delete(id));
+      await loadTables();
     } catch (err) { window.alert(err instanceof Error ? err.message : 'No se pudo confirmar la entrega'); }
   };
   const updateBillSplit = async (id: string, status: 'acknowledged' | 'completed' | 'cancelled') => {
@@ -91,7 +122,9 @@ export default function WaiterPanel() {
 
   if (loading && tables.length === 0) return <div>Cargando salón...</div>;
   return <div className="animate-fade-up">
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}><div><h2 style={{ fontSize: '2rem', marginBottom: '8px' }}>Salón y Mesas</h2><p style={{ color: 'var(--text-muted)' }}>Consulta todo el salón y toma únicamente las mesas sin responsable.</p></div><button className="btn-secondary" onClick={() => void loadTables()} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><RefreshCw size={18} /> Actualizar</button></div>
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: '20px' }}><div><h2 style={{ fontSize: '2rem', marginBottom: '8px' }}>Salón y Mesas</h2><p style={{ color: 'var(--text-muted)' }}>Consulta todo el salón y toma únicamente las mesas sin responsable.</p></div><div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}><button className="btn-secondary" onClick={() => setAlertsOpen((open) => !open)} aria-expanded={alertsOpen} aria-label={`${readyAlerts.length} alertas de platos listos`} style={{ display: 'flex', alignItems: 'center', gap: '8px', borderColor: readyAlerts.length ? '#2ed573' : undefined, color: readyAlerts.length ? '#2ed573' : undefined }}><BellRing size={18} /> Listos <strong style={{ background: readyAlerts.length ? '#2ed573' : 'rgba(255,255,255,.12)', color: readyAlerts.length ? '#102217' : 'inherit', borderRadius: '999px', minWidth: '22px', textAlign: 'center' }}>{readyAlerts.length}</strong></button><button className="btn-secondary" onClick={() => void loadTables()} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><RefreshCw size={18} /> Actualizar</button></div></div>
+    {syncError && <div role="status" style={{ marginBottom: '12px', padding: '10px 12px', borderRadius: '8px', color: '#ffd083', background: 'rgba(255,165,2,.1)', border: '1px solid #ffa502' }}>La sincronización se reintentará automáticamente: {syncError}</div>}
+    {alertsOpen && <section aria-label="Alertas de platos listos" style={{ marginBottom: '24px', padding: '16px', borderRadius: '12px', border: '1px solid #2ed573', background: 'rgba(46,213,115,.08)' }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', alignItems: 'center', marginBottom: readyAlerts.length ? '12px' : 0 }}><div><strong>Platos listos para retirar</strong><p style={{ margin: '4px 0 0', color: 'var(--text-muted)', fontSize: '.85rem' }}>Estas alertas son internas y se mantienen hasta confirmar la entrega.</p></div><button className="btn-secondary" onClick={() => setAlertsOpen(false)} aria-label="Cerrar alertas"><X size={16} /></button></div>{readyAlerts.length ? <div style={{ display: 'grid', gap: '8px' }}>{readyAlerts.map((alert) => <article key={alert.order_item_id} style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', alignItems: 'center', padding: '10px', borderRadius: '8px', background: 'var(--bg-surface)' }}><span><strong>Mesa {alert.table_number}</strong> · {alert.item_name || 'Platillo sin nombre'} listo</span><button className="btn-primary" onClick={() => void deliverOrder(alert.order_id)} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><PackageCheck size={16} /> Confirmar entrega</button></article>)}</div> : <p style={{ margin: 0, color: 'var(--text-muted)' }}>No hay platos listos pendientes para tus mesas.</p>}</section>}
     {selectedTableIds.length > 0 && <div style={{ marginBottom: '24px', display: 'flex', gap: '12px', alignItems: 'center', padding: '14px', borderRadius: '10px', background: 'rgba(255,255,255,0.05)' }}><span>{selectedTableIds.length} mesa(s) seleccionada(s)</span><button className="btn-primary" onClick={() => void activateTables(selectedTableIds)}>Activar {selectedTableIds.length > 1 ? 'como grupo' : 'mesa'}</button><button className="btn-secondary" onClick={() => setSelectedTableIds([])}>Cancelar</button></div>}
     {billSplits.length > 0 && <section style={{ marginBottom: '28px' }}><h3 style={{ marginBottom: '12px' }}>Solicitudes de cobro</h3><div style={{ display: 'grid', gap: '12px' }}>{billSplits.map((bill) => <article key={bill.id} style={{ padding: '16px', borderRadius: '12px', border: '1px solid #ffa502', background: 'rgba(255,165,2,.08)' }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}><strong>Mesa {bill.table_number} · ${Number(bill.total).toFixed(2)}</strong><span style={{ color: '#ffa502' }}>{bill.status === 'requested' ? 'Nueva solicitud' : 'En atención'}</span></div><div style={{ display: 'grid', gap: '5px', margin: '12px 0', color: 'var(--text-muted)' }}>{bill.participants.map((participant: any) => <span key={participant.name}>{participant.name}: ${Number(participant.amount).toFixed(2)}</span>)}</div><div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>{bill.status === 'requested' && <button className="btn-primary" onClick={() => void updateBillSplit(bill.id, 'acknowledged')}>Estoy atendiendo</button>}<button className="btn-secondary" onClick={() => void updateBillSplit(bill.id, 'completed')}>Cobro completado</button><button className="btn-secondary" onClick={() => void updateBillSplit(bill.id, 'cancelled')}>Cancelar</button></div></article>)}</div></section>}
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '24px' }}>{tables.map((table) => {

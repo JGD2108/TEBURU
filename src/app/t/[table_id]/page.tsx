@@ -30,6 +30,13 @@ export default function TableLogin() {
         setCheckingSession(false);
         return;
       }
+      // Escanear el QR abre o recupera la sesión de la mesa de forma idempotente.
+      // El código sigue siendo obligatorio para entrar al menú.
+      await fetch('/api/table/scan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ table_id }),
+      }).catch(() => undefined);
       const [settingsResponse, sessionResponse] = await Promise.all([
         fetch(`/api/public/settings?table_id=${encodeURIComponent(table_id)}`),
         fetch(`/api/table/session?table_id=${encodeURIComponent(table_id)}`),

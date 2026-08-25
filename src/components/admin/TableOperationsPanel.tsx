@@ -1,0 +1,194 @@
+'use client';
+
+import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  AlertTriangle, BellRing, CalendarClock, CheckCircle2, ClipboardList, KeyRound,
+  LoaderCircle, RefreshCw, ShieldAlert, UsersRound, X,
+} from 'lucide-react';
+import { readApiResponse, requireApiSuccess, staffFetch } from '@/lib/api-client';
+
+type View = 'live' | 'tables' | 'reservations';
+type Operation = 'assign' | 'unassign' | 'open' | 'close' | 'reserve' | 'regenerate_code' | 'force_close';
+type TableState = 'available' | 'occupied' | 'reserved' | string;
+
+type OperationalTable = {
+  id: string;
+  table_number: number;
+  capacity?: number | null;
+  status: TableState;
+  assigned_waiter_id?: string | null;
+  assigned_waiter?: { name?: string | null } | null;
+  assigned_waiter_name?: string | null;
+  access_code?: string | null;
+  current_session_id?: string | null;
+  group_id?: string | null;
+  group_table_numbers?: number[];
+  pending_order_count?: number;
+  pending_order_item_ids?: string[];
+  needs_attention?: boolean;
+  reservation?: { id: string; customer_name: string; starts_at: string; ends_at: string; party_size: number; status: string } | null;
+};
+
+type Waiter = { user_id: string; name: string };
+type Reservation = {
+  id: string; customer_name: string; party_size: number; starts_at: string; ends_at: string;
+  status: 'pending' | 'confirmed' | 'cancelled' | 'completed' | string;
+  table_numbers?: number[]; notes?: string | null;
+};
+type AuditEvent = { id: string; created_at: string; action: string; actor_name?: string | null; scope?: string | null; reason?: string | null };
+type Notice = { id: string; message: string; created_at?: string; read?: boolean };
+
+type OperationPayload = {
+  tables?: OperationalTable[]; waiters?: Waiter[]; reservations?: Reservation[];
+  audit_events?: AuditEvent[]; notifications?: Notice[];
+};
+type LegacyOverviewPayload = { tables?: OperationalTable[]; waiters?: Waiter[]; error?: string };
+
+const emptyReservation = { customer_name: '', party_size: '2', starts_at: '', ends_at: '', notes: '' };
+const inputStyle = { width: '100%', border: '1px solid var(--border-color)', borderRadius: 10, padding: '10px 12px', background: 'var(--bg-base)', color: 'var(--text-main)' };
+
+function formatWhen(value?: string) {
+  if (!value) return 'Sin horario';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+}
+
+function tableStatus(table: OperationalTable) {
+  if (table.reservation && table.status !== 'occupied') return 'Reservada';
+  return table.status === 'occupied' ? 'Ocupada' : table.status === 'reserved' ? 'Reservada' : 'Disponible';
+}
+
+function errorMessage(error: unknown) { return error instanceof Error ? error.message : 'No se pudo completar la operación.'; }
+
+export default function TableOperationsPanel() {
+  const [view, setView] = useState<View>('live');
+  const [tables, setTables] = useState<OperationalTable[]>([]);
+  const [waiters, setWaiters] = useState<Waiter[]>([]);
+  const [reservations, setReservations] = useState<Reservation[]>([]);
+  const [audits, setAudits] = useState<AuditEvent[]>([]);
+  const [notices, setNotices] = useState<Notice[]>([]);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [waiterFilter, setWaiterFilter] = useState('all');
+  const [groupFilter, setGroupFilter] = useState('all');
+  const [pendingOnly, setPendingOnly] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [compatibilityMode, setCompatibilityMode] = useState(false);
+  const [message, setMessage] = useState<{ tone: 'success' | 'error' | 'info'; text: string } | null>(null);
+  const [working, setWorking] = useState<Operation | null>(null);
+  const [confirmation, setConfirmation] = useState<Operation | null>(null);
+  const [waiterId, setWaiterId] = useState('');
+  const [forceReason, setForceReason] = useState('');
+  const [approvedItems, setApprovedItems] = useState<string[]>([]);
+  const [reservationForm, setReservationForm] = useState(emptyReservation);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const response = await staffFetch('/api/admin/table-operations');
+      if (response.ok) {
+        const payload = await readApiResponse<OperationPayload>(response);
+        setTables(payload.tables ?? []); setWaiters(payload.waiters ?? []); setReservations(payload.reservations ?? []);
+        setAudits(payload.audit_events ?? []); setNotices(payload.notifications ?? []); setCompatibilityMode(false);
+      } else if (response.status === 404) {
+        const legacy = await staffFetch('/api/admin/overview');
+        const payload = requireApiSuccess(legacy, await readApiResponse<LegacyOverviewPayload>(legacy), 'No se pudo cargar la operación de mesas.');
+        setTables(payload.tables ?? []); setWaiters(payload.waiters ?? []); setReservations([]); setAudits([]); setNotices([]); setCompatibilityMode(true);
+      } else throw new Error((await readApiResponse<{ error?: string }>(response)).error ?? 'No se pudo cargar la operación de mesas.');
+    } catch (error) { setMessage({ tone: 'error', text: errorMessage(error) }); }
+    finally { setLoading(false); }
+  }, []);
+
+  useEffect(() => { void load(); const timer = window.setInterval(() => void load(), 20_000); return () => window.clearInterval(timer); }, [load]);
+
+  const groups = useMemo(() => Array.from(new Set(tables.map((table) => table.group_id).filter(Boolean))) as string[], [tables]);
+  const filteredTables = useMemo(() => tables.filter((table) => {
+    const label = tableStatus(table).toLowerCase();
+    const assigned = table.assigned_waiter_id ?? 'unassigned';
+    return (statusFilter === 'all' || label === statusFilter) && (waiterFilter === 'all' || assigned === waiterFilter)
+      && (groupFilter === 'all' || table.group_id === groupFilter) && (!pendingOnly || (table.pending_order_count ?? 0) > 0);
+  }), [tables, statusFilter, waiterFilter, groupFilter, pendingOnly]);
+  const selectedTables = tables.filter((table) => selected.includes(table.id));
+  const hasPartialGroup = selectedTables.some((table) => {
+    if (!table.group_id) return false;
+    const groupIds = tables.filter((candidate) => candidate.group_id === table.group_id).map((candidate) => candidate.id);
+    return groupIds.some((id) => !selected.includes(id));
+  });
+  const pendingItems = selectedTables.flatMap((table) => table.pending_order_item_ids ?? []);
+
+  const toggle = (id: string) => setSelected((current) => {
+    const table = tables.find((candidate) => candidate.id === id);
+    const groupIds = table?.group_id ? tables.filter((candidate) => candidate.group_id === table.group_id).map((candidate) => candidate.id) : [id];
+    return groupIds.every((groupId) => current.includes(groupId))
+      ? current.filter((value) => !groupIds.includes(value))
+      : Array.from(new Set([...current, ...groupIds]));
+  });
+  const clearSelection = () => setSelected([]);
+
+  const sendOperation = async (operation: Operation) => {
+    if (!selected.length) return setMessage({ tone: 'error', text: 'Selecciona al menos una mesa.' });
+    if (hasPartialGroup) return setMessage({ tone: 'error', text: 'Completa cada grupo de mesas antes de confirmar la operación.' });
+    if (operation === 'assign' && !waiterId) return setMessage({ tone: 'error', text: 'Selecciona el mesero responsable.' });
+    if (operation === 'force_close' && (!forceReason.trim() || approvedItems.length !== pendingItems.length)) return setMessage({ tone: 'error', text: 'Indica el motivo y aprueba cada plato pendiente antes de forzar el cierre.' });
+    setWorking(operation);
+    try {
+      if (compatibilityMode && operation === 'assign' && selected.length === 1) {
+        const response = await staffFetch('/api/admin/overview', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ table_id: selected[0], assigned_waiter_id: waiterId }) });
+        requireApiSuccess(response, await readApiResponse<{ success?: boolean; error?: string }>(response), 'No se pudo asignar el mesero.');
+      } else if (compatibilityMode && operation === 'open') {
+        const response = await staffFetch('/api/table/activate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ table_ids: selected }) });
+        requireApiSuccess(response, await readApiResponse<{ pin?: string; error?: string }>(response), 'No se pudieron abrir las mesas.');
+      } else if (compatibilityMode && operation === 'close' && selected.length === 1) {
+        const response = await staffFetch('/api/table/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ table_id: selected[0] }) });
+        requireApiSuccess(response, await readApiResponse<{ success?: boolean; error?: string }>(response), 'No se pudo cerrar la mesa.');
+      } else {
+        if (compatibilityMode) throw new Error('Esta acción estará disponible cuando se despliegue el servicio de operación de mesas.');
+        const response = await staffFetch('/api/admin/table-operations/actions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: operation, table_ids: selected, waiter_id: waiterId || undefined, reason: forceReason || undefined, approved_order_item_ids: approvedItems }) });
+        requireApiSuccess(response, await readApiResponse<{ error?: string }>(response), 'La operación fue rechazada.');
+      }
+      setMessage({ tone: 'success', text: 'Operación confirmada para el grupo seleccionado.' }); clearSelection(); setConfirmation(null); setForceReason(''); setApprovedItems([]); await load();
+    } catch (error) { setMessage({ tone: 'error', text: errorMessage(error) }); }
+    finally { setWorking(null); }
+  };
+
+  const submitReservation = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!selected.length) return setMessage({ tone: 'error', text: 'Selecciona las mesas que reservarás.' });
+    if (hasPartialGroup) return setMessage({ tone: 'error', text: 'Completa cada grupo de mesas antes de crear la reserva.' });
+    setWorking('reserve');
+    try {
+      if (compatibilityMode) throw new Error('El módulo de reservas aún no está disponible en este restaurante.');
+      const response = await staffFetch('/api/admin/reservations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...reservationForm, party_size: Number(reservationForm.party_size), table_ids: selected }) });
+      requireApiSuccess(response, await readApiResponse<{ error?: string }>(response), 'No se pudo crear la reserva.');
+      setMessage({ tone: 'success', text: 'Reserva creada y mesas bloqueadas para su horario.' }); setReservationForm(emptyReservation); clearSelection(); setConfirmation(null); await load();
+    } catch (error) { setMessage({ tone: 'error', text: errorMessage(error) }); }
+    finally { setWorking(null); }
+  };
+
+  const actionLabel: Record<Operation, string> = { assign: 'Asignar mesero', unassign: 'Quitar responsable', open: 'Abrir mesas', close: 'Cerrar mesas', reserve: 'Crear reserva', regenerate_code: 'Regenerar código', force_close: 'Cierre forzado' };
+
+  return <section className="animate-fade-up" aria-labelledby="table-operations-title">
+    <header style={{ display: 'flex', justifyContent: 'space-between', gap: 20, alignItems: 'end', flexWrap: 'wrap', marginBottom: 24 }}>
+      <div><p className="eyebrow">Operación de sala</p><h1 id="table-operations-title" style={{ margin: 0, fontSize: 'clamp(2rem, 4vw, 3.2rem)' }}>Mesas, reservas y turnos</h1><p style={{ color: 'var(--text-muted)', maxWidth: 680 }}>Trabaja por grupo: cada acción se valida antes de confirmar y nunca deja una asignación o sesión a medias.</p></div>
+      <button className="btn-secondary" onClick={() => void load()} disabled={loading}><RefreshCw size={17} className={loading ? 'spin' : ''}/> Actualizar</button>
+    </header>
+    {compatibilityMode && <div role="status" style={{ padding: '12px 14px', background: 'rgba(255,165,2,.13)', border: '1px solid rgba(255,165,2,.35)', borderRadius: 12, marginBottom: 18, color: '#ffd278' }}>Vista de compatibilidad: puedes asignar, abrir o cerrar una mesa con los contratos actuales. Reservas, auditoría y acciones por grupo aparecerán al habilitar el servicio operativo.</div>}
+    {message && <div role="status" style={{ padding: '12px 14px', borderRadius: 12, marginBottom: 18, background: message.tone === 'error' ? 'rgba(255,71,87,.13)' : message.tone === 'success' ? 'rgba(46,213,115,.13)' : 'rgba(255,165,2,.13)', color: message.tone === 'error' ? '#ff9ca5' : message.tone === 'success' ? '#8ff2b2' : '#ffd278' }}>{message.text}</div>}
+    <nav aria-label="Vistas de operaciones" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 18 }}>{([['live', 'Operación en vivo'], ['tables', 'Gestión de mesas'], ['reservations', 'Reservas e historial']] as [View, string][]).map(([id, label]) => <button key={id} className={view === id ? 'btn-primary' : 'btn-secondary'} onClick={() => setView(id)}>{label}</button>)}</nav>
+    {view !== 'reservations' && <>
+      <div className="glass-panel" style={{ padding: 16, display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))', gap: 10, marginBottom: 16 }}>
+        <select aria-label="Filtrar por estado" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} style={inputStyle}><option value="all">Todos los estados</option><option value="disponible">Disponibles</option><option value="ocupada">Ocupadas</option><option value="reservada">Reservadas</option></select>
+        <select aria-label="Filtrar por mesero" value={waiterFilter} onChange={(event) => setWaiterFilter(event.target.value)} style={inputStyle}><option value="all">Todos los meseros</option><option value="unassigned">Sin responsable</option>{waiters.map((waiter) => <option key={waiter.user_id} value={waiter.user_id}>{waiter.name}</option>)}</select>
+        <select aria-label="Filtrar por grupo" value={groupFilter} onChange={(event) => setGroupFilter(event.target.value)} style={inputStyle}><option value="all">Todos los grupos</option>{groups.map((group) => <option key={group} value={group}>Grupo {group.slice(0, 8)}</option>)}</select>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text-muted)', paddingInline: 6 }}><input type="checkbox" checked={pendingOnly} onChange={(event) => setPendingOnly(event.target.checked)}/> Solo pedidos pendientes</label>
+      </div>
+      <div aria-label="Resumen de operación" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 12, marginBottom: 16 }}>{[['Disponibles', tables.filter((table) => tableStatus(table) === 'Disponible').length, 'var(--sage)'], ['Ocupadas', tables.filter((table) => tableStatus(table) === 'Ocupada').length, 'var(--brand)'], ['Reservadas', tables.filter((table) => tableStatus(table) === 'Reservada').length, 'var(--sun)'], ['Sin mesero', tables.filter((table) => !table.assigned_waiter_id).length, '#8b9bb4']].map(([label, value, color]) => <div className="glass-panel" key={String(label)} style={{ padding: '15px 17px', borderLeft: `3px solid ${color}` }}><span style={{ display: 'block', color: 'var(--text-muted)', fontSize: '.82rem' }}>{label}</span><strong style={{ fontSize: '1.6rem' }}>{value}</strong></div>)}</div>
+      {selected.length > 0 && <div className="glass-panel" style={{ position: 'sticky', top: 12, zIndex: 2, padding: 14, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 16, borderColor: hasPartialGroup ? 'var(--sun)' : 'var(--primary)' }}><strong>{selected.length} mesas seleccionadas</strong>{hasPartialGroup && <span style={{ color: '#ffd278' }}><AlertTriangle size={16}/> Grupo incompleto</span>}<select aria-label="Mesero para asignar" value={waiterId} onChange={(event) => setWaiterId(event.target.value)} style={{ ...inputStyle, width: 'auto' }}><option value="">Elegir mesero…</option>{waiters.map((waiter) => <option key={waiter.user_id} value={waiter.user_id}>{waiter.name}</option>)}</select>{(['assign','unassign','open','close','reserve'] as Operation[]).map((operation) => <button key={operation} className={operation === 'close' ? 'btn-secondary' : 'btn-primary'} onClick={() => setConfirmation(operation)} disabled={hasPartialGroup}>{actionLabel[operation]}</button>)}<button className="btn-secondary" onClick={clearSelection}>Limpiar</button></div>}
+      {loading && !tables.length ? <p style={{ color: 'var(--text-muted)' }}>Cargando la proyección del salón…</p> : <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(285px,1fr))', gap: 14 }}>{filteredTables.map((table) => { const checked = selected.includes(table.id); const status = tableStatus(table); const responsible = table.assigned_waiter?.name ?? table.assigned_waiter_name ?? 'Sin responsable'; return <article key={table.id} className="glass-panel" style={{ padding: 18, borderColor: checked ? 'var(--primary)' : table.needs_attention ? 'var(--sun)' : 'var(--border-color)' }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}><label style={{ display: 'flex', gap: 12, cursor: 'pointer' }}><input type="checkbox" checked={checked} onChange={() => toggle(table.id)} aria-label={`Seleccionar mesa ${table.table_number}`}/><span><strong style={{ fontSize: '1.25rem' }}>Mesa {table.table_number}</strong><small style={{ display: 'block', color: status === 'Ocupada' ? '#ff9ca5' : status === 'Reservada' ? '#ffd278' : '#8ff2b2' }}>{status}</small></span></label>{table.needs_attention && <span title="Solicita atención" style={{ color: '#ffd278' }}><BellRing size={19}/></span>}</div><div style={{ display: 'grid', gap: 7, paddingTop: 14, color: 'var(--text-muted)', fontSize: '.88rem' }}><span><UsersRound size={15}/> {responsible}</span><span><ClipboardList size={15}/> {table.pending_order_count ?? 0} platos pendientes</span>{table.group_table_numbers && table.group_table_numbers.length > 1 && <span>Grupo: {table.group_table_numbers.map((number) => `M${number}`).join(' · ')}</span>}{table.current_session_id && <span>Sesión {table.current_session_id.slice(0, 8)}</span>}{table.access_code && <span style={{ color: 'var(--text-main)' }}><KeyRound size={15}/> Código <strong style={{ letterSpacing: 2 }}>{table.access_code}</strong></span>}{table.reservation && <span style={{ color: '#ffd278' }}><CalendarClock size={15}/> {table.reservation.customer_name} · {formatWhen(table.reservation.starts_at)}</span>}</div><div style={{ display: 'flex', gap: 8, marginTop: 16 }}><button className="btn-secondary" disabled={!table.current_session_id} onClick={() => { setSelected([table.id]); setConfirmation('regenerate_code'); }}>Código</button>{table.status === 'occupied' && <button className="btn-secondary" onClick={() => { setSelected([table.id]); setConfirmation('force_close'); }}><ShieldAlert size={16}/> Forzar cierre</button>}</div></article>; })}</div>}
+      {!loading && !filteredTables.length && <div className="glass-panel" style={{ padding: 28, color: 'var(--text-muted)' }}>No hay mesas que coincidan con estos filtros.</div>}
+    </>}
+    {view === 'reservations' && <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1.35fr) minmax(290px,.65fr)', gap: 16, alignItems: 'start' }}><section className="glass-panel" style={{ padding: 20 }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center' }}><div><h2 style={{ margin: 0 }}>Agenda y reservas</h2><p style={{ color: 'var(--text-muted)' }}>Selecciona mesas en Gestión de mesas y usa «Crear reserva» para bloquear un grupo.</p></div><CalendarClock color="var(--primary)"/></div><div style={{ display: 'grid', gap: 10 }}>{reservations.length ? reservations.map((reservation) => <article key={reservation.id} style={{ padding: 14, background: 'var(--bg-base)', borderRadius: 12, borderLeft: '3px solid var(--sun)' }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}><strong>{reservation.customer_name} · {reservation.party_size} personas</strong><span style={{ color: '#ffd278' }}>{reservation.status}</span></div><p style={{ margin: '7px 0', color: 'var(--text-muted)' }}>{formatWhen(reservation.starts_at)} — {formatWhen(reservation.ends_at)}</p><small style={{ color: 'var(--text-muted)' }}>Mesas: {reservation.table_numbers?.join(', ') ?? '—'}{reservation.notes ? ` · ${reservation.notes}` : ''}</small></article>) : <p style={{ color: 'var(--text-muted)' }}>No hay reservas en el intervalo consultado.</p>}</div></section><aside className="glass-panel" style={{ padding: 20 }}><h2 style={{ marginTop: 0 }}>Historial operativo</h2><div style={{ display: 'grid', gap: 12 }}>{audits.length ? audits.map((event) => <div key={event.id} style={{ borderLeft: '2px solid var(--primary)', paddingLeft: 10 }}><strong style={{ textTransform: 'capitalize' }}>{event.action.replaceAll('_', ' ')}</strong><small style={{ display: 'block', color: 'var(--text-muted)' }}>{event.actor_name ?? 'Sistema'} · {formatWhen(event.created_at)}</small>{event.scope && <small style={{ color: 'var(--text-muted)' }}>{event.scope}</small>}</div>) : <p style={{ color: 'var(--text-muted)' }}>El historial aparecerá con el servicio operativo.</p>}</div></aside></div>}
+    {notices.filter((notice) => !notice.read).length > 0 && <div className="glass-panel" style={{ padding: 14, marginTop: 16 }}><strong>Notificaciones internas</strong>{notices.filter((notice) => !notice.read).map((notice) => <p key={notice.id} style={{ marginBottom: 0, color: 'var(--text-muted)' }}>{notice.message}</p>)}</div>}
+    {confirmation && <div role="dialog" aria-modal="true" aria-labelledby="operation-confirmation" style={{ position: 'fixed', inset: 0, zIndex: 10, background: 'rgba(0,0,0,.66)', display: 'grid', placeItems: 'center', padding: 18 }}><div className="glass-panel" style={{ width: 'min(580px,100%)', padding: 24, maxHeight: '90vh', overflowY: 'auto' }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 16 }}><div><p className="eyebrow">Confirmación requerida</p><h2 id="operation-confirmation" style={{ marginTop: 0 }}>{actionLabel[confirmation]}</h2></div><button aria-label="Cerrar confirmación" className="btn-secondary" onClick={() => setConfirmation(null)}><X size={17}/></button></div><p style={{ color: 'var(--text-muted)' }}>Se aplicará al grupo completo de {selectedTables.map((table) => `Mesa ${table.table_number}`).join(', ')}. El servidor validará estado, reserva y compatibilidad antes del commit.</p>{confirmation === 'reserve' ? <form onSubmit={submitReservation} style={{ display: 'grid', gap: 12 }}><label>Cliente<input required value={reservationForm.customer_name} onChange={(event) => setReservationForm({ ...reservationForm, customer_name: event.target.value })} style={inputStyle}/></label><label>Personas<input required min="1" type="number" value={reservationForm.party_size} onChange={(event) => setReservationForm({ ...reservationForm, party_size: event.target.value })} style={inputStyle}/></label><label>Inicio<input required type="datetime-local" value={reservationForm.starts_at} onChange={(event) => setReservationForm({ ...reservationForm, starts_at: event.target.value })} style={inputStyle}/></label><label>Fin<input required type="datetime-local" value={reservationForm.ends_at} onChange={(event) => setReservationForm({ ...reservationForm, ends_at: event.target.value })} style={inputStyle}/></label><label>Notas<textarea value={reservationForm.notes} onChange={(event) => setReservationForm({ ...reservationForm, notes: event.target.value })} style={inputStyle}/></label><button className="btn-primary" disabled={working !== null}>{working === 'reserve' ? 'Guardando…' : 'Confirmar reserva'}</button></form> : <>{confirmation === 'force_close' && <div style={{ display: 'grid', gap: 10, marginBottom: 14 }}><p style={{ color: '#ffd278', margin: 0 }}><AlertTriangle size={16}/> Cierre administrativo: aprueba individualmente los platos pendientes.</p>{pendingItems.map((item, index) => <label key={item} style={{ display: 'flex', gap: 8, padding: 10, borderRadius: 8, background: 'var(--bg-base)' }}><input type="checkbox" checked={approvedItems.includes(item)} onChange={() => setApprovedItems((current) => current.includes(item) ? current.filter((value) => value !== item) : [...current, item])}/> Aprobar plato pendiente {index + 1}</label>)}<label>Motivo obligatorio<textarea required value={forceReason} onChange={(event) => setForceReason(event.target.value)} style={inputStyle}/></label></div>}<button className={confirmation === 'force_close' ? 'btn-primary' : 'btn-secondary'} disabled={working !== null} onClick={() => void sendOperation(confirmation)}>{working === confirmation ? <><LoaderCircle size={16}/> Procesando…</> : <><CheckCircle2 size={16}/> Confirmar {actionLabel[confirmation].toLowerCase()}</>}</button></>}</div></div>}
+  </section>;
+}

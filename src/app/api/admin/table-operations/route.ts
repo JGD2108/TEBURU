@@ -1,0 +1,26 @@
+import { NextResponse } from 'next/server';
+import { query } from '@/lib/db';
+import { isAuthorizationFailure, requireRole } from '@/lib/auth';
+
+export async function GET(request: Request) {
+  const staff = await requireRole(request, 'admin');
+  if (isAuthorizationFailure(staff)) return staff;
+  try {
+    const [tables, waiters, reservations, audit] = await Promise.all([
+      query(`SELECT t.id, t.table_number, t.capacity, t.status, t.access_code, t.needs_attention, t.current_session_id, t.assigned_waiter_id,
+        json_build_object('user_id', w.user_id, 'name', w.name) AS assigned_waiter,
+        ARRAY(SELECT gt.table_number FROM tables gt WHERE gt.current_session_id = t.current_session_id AND gt.restaurant_id = t.restaurant_id ORDER BY gt.table_number) AS group_table_numbers,
+        (SELECT count(*)::int FROM order_items oi JOIN orders o ON o.id = oi.order_id AND o.restaurant_id = oi.restaurant_id WHERE o.session_id = t.current_session_id AND o.restaurant_id = t.restaurant_id AND oi.delivered_at IS NULL AND o.status NOT IN ('delivered','cancelled')) AS pending_order_count,
+        (SELECT COALESCE(json_agg(oi.id), '[]'::json) FROM order_items oi JOIN orders o ON o.id = oi.order_id AND o.restaurant_id = oi.restaurant_id WHERE o.session_id = t.current_session_id AND o.restaurant_id = t.restaurant_id AND oi.delivered_at IS NULL AND o.status NOT IN ('delivered','cancelled')) AS pending_order_item_ids,
+        (SELECT json_build_object('id', r.id, 'customer_name', r.customer_name, 'starts_at', r.starts_at, 'ends_at', r.ends_at, 'party_size', r.party_size, 'status', r.status) FROM table_reservations r JOIN reservation_tables rt ON rt.reservation_id = r.id WHERE rt.table_id = t.id AND r.restaurant_id = t.restaurant_id AND r.status IN ('pending','confirmed') AND r.ends_at > now() ORDER BY r.starts_at LIMIT 1) AS reservation
+        FROM tables t LEFT JOIN staff w ON w.user_id = t.assigned_waiter_id AND w.restaurant_id = t.restaurant_id WHERE t.restaurant_id = $1 ORDER BY t.table_number`, [staff.restaurantId]),
+      query(`SELECT user_id, name FROM staff WHERE restaurant_id = $1 AND role = 'waiter' AND is_active = true ORDER BY name`, [staff.restaurantId]),
+      query(`SELECT r.id, r.customer_name, r.party_size, r.starts_at, r.ends_at, r.status, r.notes, ARRAY_AGG(t.table_number ORDER BY t.table_number) AS table_numbers FROM table_reservations r JOIN reservation_tables rt ON rt.reservation_id = r.id JOIN tables t ON t.id = rt.table_id WHERE r.restaurant_id = $1 AND r.ends_at > now() - interval '1 day' GROUP BY r.id ORDER BY r.starts_at`, [staff.restaurantId]),
+      query(`SELECT e.id, e.created_at, e.operation AS action, e.reason, e.table_ids::text AS scope, s.name AS actor_name FROM table_operation_events e LEFT JOIN staff s ON s.user_id = e.actor_staff_id AND s.restaurant_id = e.restaurant_id WHERE e.restaurant_id = $1 ORDER BY e.created_at DESC LIMIT 100`, [staff.restaurantId]),
+    ]);
+    return NextResponse.json({ success: true, data: { tables: tables.rows, waiters: waiters.rows, reservations: reservations.rows, audit_events: audit.rows, notifications: [] } });
+  } catch (error) {
+    console.error('Table operations overview error:', error);
+    return NextResponse.json({ error: 'No se pudo cargar la operación de mesas' }, { status: 500 });
+  }
+}

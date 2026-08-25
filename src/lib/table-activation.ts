@@ -1,6 +1,8 @@
 import { randomInt } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import type { StaffSession } from '@/lib/auth';
+import { openTables } from '@/lib/table-operations';
+import { TableOperationError } from '@/lib/table-operations-types';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -30,6 +32,20 @@ function newAccessCode() {
 }
 
 export async function activateTables(client: PoolClient, staff: StaffSession, tableIds: string[]) {
+  try {
+    const result = await openTables(client, staff, tableIds, 'staff');
+    return { sessionId: result.session_id, pin: result.code, tables: result.tables };
+  } catch (error) {
+    if (error instanceof TableOperationError) {
+      const code = error.code === 'FORBIDDEN' ? 'FORBIDDEN_TABLE'
+        : error.code === 'TABLE_UNAVAILABLE' || error.code === 'RESERVATION_ACTIVE' ? 'TABLE_UNAVAILABLE'
+        : error.code === 'GROUP_CONFLICT' ? 'MIXED_WAITERS' : 'INVALID_TABLES';
+      throw new TableActivationError(code);
+    }
+    throw error;
+  }
+  /* Legacy implementation retained below only for source-history context. */
+  /*
   const { rows: tables } = await client.query<TableForActivation>(
     `SELECT id, table_number, status, current_session_id, assigned_waiter_id
      FROM tables WHERE id = ANY($1::uuid[]) AND restaurant_id = $2 ORDER BY table_number FOR UPDATE`,
@@ -75,4 +91,5 @@ export async function activateTables(client: PoolClient, staff: StaffSession, ta
     }
   }
   throw new TableActivationError('CODE_GENERATION_FAILED');
+  */
 }

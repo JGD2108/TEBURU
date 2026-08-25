@@ -1,15 +1,10 @@
 import { NextResponse } from 'next/server';
 import { getPoolClient } from '@/lib/db';
 import { isAuthorizationFailure, requireRole } from '@/lib/auth';
-import { activateTables, normalizeTableIds, TableActivationError } from '@/lib/table-activation';
+import { openTables, parseUuidList } from '@/lib/table-operations';
+import { TableOperationError } from '@/lib/table-operations-types';
 
-const messages = {
-  INVALID_TABLES: 'Selecciona entre una y veinte mesas válidas.',
-  FORBIDDEN_TABLE: 'Solo puedes activar mesas asignadas a ti.',
-  TABLE_UNAVAILABLE: 'Todas las mesas deben estar disponibles antes de activarlas.',
-  MIXED_WAITERS: 'Para combinar mesas, todas deben estar asignadas al mismo mesero.',
-  CODE_GENERATION_FAILED: 'No se pudo generar un PIN único. Intenta nuevamente.',
-};
+const messages: Record<string, string> = { INVALID_INPUT: 'Selecciona entre una y veinte mesas válidas.', FORBIDDEN: 'Solo puedes activar mesas asignadas a ti.', TABLE_UNAVAILABLE: 'Todas las mesas deben estar disponibles antes de activarlas.', GROUP_CONFLICT: 'Para combinar mesas, todas deben pertenecer al mismo grupo.', RESERVATION_ACTIVE: 'La mesa está reservada en este horario.' };
 
 export async function POST(request: Request) {
   const staff = await requireRole(request, 'admin', 'waiter');
@@ -18,22 +13,22 @@ export async function POST(request: Request) {
   let client;
   try {
     const { table_ids: tableIds } = await request.json();
-    const ids = normalizeTableIds(tableIds);
+    const ids = parseUuidList(tableIds);
     client = await getPoolClient();
     await client.query('BEGIN');
-    const result = await activateTables(client, staff, ids);
+    const result = await openTables(client, staff, ids, 'staff');
     await client.query('COMMIT');
     return NextResponse.json({
       success: true,
-      pin: result.pin,
-      session_id: result.sessionId,
+      pin: result.code,
+      session_id: result.session_id,
       tables: result.tables.map((table) => ({ id: table.id, table_number: table.table_number })),
     });
   } catch (error) {
     if (client) await client.query('ROLLBACK').catch(() => undefined);
-    if (error instanceof TableActivationError) {
-      const status = error.code === 'FORBIDDEN_TABLE' ? 403 : error.code === 'TABLE_UNAVAILABLE' || error.code === 'MIXED_WAITERS' ? 409 : 400;
-      return NextResponse.json({ error: messages[error.code] }, { status });
+    if (error instanceof TableOperationError) {
+      const status = error.code === 'FORBIDDEN' ? 403 : error.code === 'TABLE_NOT_FOUND' ? 404 : error.code === 'INVALID_INPUT' ? 400 : 409;
+      return NextResponse.json({ error: messages[error.code] ?? 'No se pudo activar la mesa', code: error.code }, { status });
     }
     console.error('Table activation error:', error);
     return NextResponse.json({ error: 'No se pudo activar la mesa' }, { status: 500 });

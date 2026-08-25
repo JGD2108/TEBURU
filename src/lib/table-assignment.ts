@@ -1,5 +1,7 @@
 import type { PoolClient } from 'pg';
 import type { StaffSession } from '@/lib/auth';
+import { assignGroup } from '@/lib/table-operations';
+import { TableOperationError } from '@/lib/table-operations-types';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -26,6 +28,23 @@ export function normalizeTableId(value: unknown): string {
  * A waiter can only claim a group that is entirely unassigned or already theirs.
  */
 export async function assignTableToWaiter(client: PoolClient, staff: StaffSession, tableId: string) {
+  try {
+    const result = await assignGroup(client, staff, tableId, staff.userId);
+    return {
+      alreadyAssigned: result.idempotent,
+      sessionId: result.session_id,
+      tableIds: result.table_ids,
+      tableNumbers: result.table_numbers,
+    };
+  } catch (error) {
+    if (error instanceof TableOperationError) {
+      const code = error.code === 'TABLE_NOT_FOUND' ? 'TABLE_NOT_FOUND'
+        : error.code === 'FORBIDDEN' ? 'TABLE_ASSIGNED_TO_ANOTHER_WAITER' : 'INVALID_TABLE';
+      throw new TableAssignmentError(code);
+    }
+    throw error;
+  }
+  /*
   const { rows: tables } = await client.query<TableForAssignment>(
     `WITH target AS (
        SELECT current_session_id
@@ -84,4 +103,5 @@ export async function assignTableToWaiter(client: PoolClient, staff: StaffSessio
     tableIds: tables.map((table) => table.id),
     tableNumbers: tables.map((table) => table.table_number).sort((left, right) => left - right),
   };
+  */
 }

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { isAuthorizationFailure, requireRole } from '@/lib/auth';
 import { getPoolClient } from '@/lib/db';
 import { assignTableToWaiter, normalizeTableId, TableAssignmentError } from '@/lib/table-assignment';
+import { assignGroup } from '@/lib/table-operations';
 
 const messages = {
   INVALID_TABLE: 'Mesa inválida.',
@@ -41,4 +42,22 @@ export async function POST(request: Request) {
   } finally {
     client?.release();
   }
+}
+
+export async function DELETE(request: Request) {
+  const staff = await requireRole(request, 'waiter');
+  if (isAuthorizationFailure(staff)) return staff;
+  let client;
+  try {
+    const body = await request.json();
+    const tableId = normalizeTableId(body?.table_id);
+    client = await getPoolClient(); await client.query('BEGIN');
+    const result = await assignGroup(client, staff, tableId, null);
+    await client.query('COMMIT');
+    return NextResponse.json({ success: true, data: result });
+  } catch (error) {
+    if (client) await client.query('ROLLBACK').catch(() => undefined);
+    if (error instanceof TableAssignmentError) return NextResponse.json({ error: messages[error.code] }, { status: error.code === 'TABLE_NOT_FOUND' ? 404 : 403 });
+    return NextResponse.json({ error: 'No se pudo liberar la mesa' }, { status: 500 });
+  } finally { client?.release(); }
 }

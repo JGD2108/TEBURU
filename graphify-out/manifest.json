@@ -80,8 +80,8 @@
     "semantic_hash": ""
   },
   "src/app/admin/page.tsx": {
-    "mtime": 1787603796.6406345,
-    "ast_hash": "4eb0b20201ad346042cac76a1bc053ef",
+    "mtime": 1787690549.3230395,
+    "ast_hash": "bb1b5dd9e3b15016e050460b5dd2decd",
     "semantic_hash": ""
   },
   "src/app/admin/reset-password/page.tsx": {
@@ -130,8 +130,8 @@
     "semantic_hash": ""
   },
   "src/app/api/table/checkout/route.ts": {
-    "mtime": 1787678347.3797288,
-    "ast_hash": "9a29c4eba30249449ae3978ce26dcda4",
+    "mtime": 1787695369.4494424,
+    "ast_hash": "01d7bfc13e60cc6f43ee834737c09214",
     "semantic_hash": ""
   },
   "src/app/api/table/generate-pin/route.ts": {
@@ -140,8 +140,8 @@
     "semantic_hash": ""
   },
   "src/app/api/table/join/route.ts": {
-    "mtime": 1786466826.3887763,
-    "ast_hash": "c141af504f383e9a493eeffb32b56205",
+    "mtime": 1787695381.5478005,
+    "ast_hash": "e5f2638055596b593fc3aac33bef3577",
     "semantic_hash": ""
   },
   "src/app/layout.tsx": {
@@ -160,8 +160,8 @@
     "semantic_hash": ""
   },
   "src/app/t/[table_id]/page.tsx": {
-    "mtime": 1786501110.9894488,
-    "ast_hash": "d88471e1649701a51505109e0f7966bf",
+    "mtime": 1787695534.6264112,
+    "ast_hash": "fb343c58d4cae45599f79bc655ccea8f",
     "semantic_hash": ""
   },
   "src/components/ThemeProvider.tsx": {
@@ -205,8 +205,8 @@
     "semantic_hash": ""
   },
   "src/components/admin/WaiterPanel.tsx": {
-    "mtime": 1787686651.171178,
-    "ast_hash": "1ff9bca651ea2434302774e7d877b210",
+    "mtime": 1787695857.7387893,
+    "ast_hash": "0ffb3a0c8e58aa203583ed89a04cc741",
     "semantic_hash": ""
   },
   "src/lib/db.ts": {
@@ -505,13 +505,13 @@
     "semantic_hash": ""
   },
   "src/app/api/table/activate/route.ts": {
-    "mtime": 1786473394.0749536,
-    "ast_hash": "068d8696ddcc0f332eb2b863e3e9aeec",
+    "mtime": 1787695420.6583705,
+    "ast_hash": "5356bfa2b33409b36b48725be02c8260",
     "semantic_hash": ""
   },
   "src/lib/table-activation.ts": {
-    "mtime": 1786467042.463998,
-    "ast_hash": "450f31d28e28d4a0b8a3f58564d5f0a9",
+    "mtime": 1787690618.900048,
+    "ast_hash": "775111d850e9b6590c95bfc29e66a7c8",
     "semantic_hash": ""
   },
   "supabase/migrations/202608060400_table_activation_and_groups.sql": {
@@ -1330,13 +1330,13 @@
     "semantic_hash": ""
   },
   "src/app/api/table/assign/route.ts": {
-    "mtime": 1787678347.3767426,
-    "ast_hash": "fb341ef8388cf98321ac9156cfa35bf7",
+    "mtime": 1787695429.4340274,
+    "ast_hash": "4ff2d419831fb5a297c0983f4536be51",
     "semantic_hash": ""
   },
   "src/lib/table-assignment.ts": {
-    "mtime": 1787678293.6836097,
-    "ast_hash": "aefb7f7eb8ce2d32026045a85109023d",
+    "mtime": 1787690618.9030476,
+    "ast_hash": "fc7da7f2a6a4733d780ed2641389bde5",
     "semantic_hash": ""
   },
   "openspec/changes/archive/2026-08-25-fix-order-item-names-and-kitchen-sync/.openspec.yaml": {
@@ -1410,8 +1410,8 @@
     "semantic_hash": ""
   },
   "openspec/changes/add-kitchen-status-board-and-waiter-ready-alerts/tasks.md": {
-    "mtime": 1787686875.5689375,
-    "ast_hash": "f205b03a16a1018ce766630d20b09a5d",
+    "mtime": 1787686948.2868176,
+    "ast_hash": "d7ba846b021b66070140ae58dd279e8f",
     "semantic_hash": ""
   },
   "openspec/changes/archive/2026-08-25-fix-waiter-table-assignment-and-salon-view/.openspec.yaml": {
@@ -1462,6 +1462,91 @@
   "supabase/migrations/20260825193741_harden_kitchen_realtime_tenant_isolation.sql": {
     "mtime": 1787686708.5603588,
     "ast_hash": "3c9ffa131f6a2c26af9d64d9ea27fd2c",
+    "semantic_hash": ""
+  },
+  "src/lib/table-operations-contract.test.ts": {
+    "mtime": 1787695885.617557,
+    "ast_hash": "2ca286bae33cc43a0a1c8b7f79d08e20",
+    "semantic_hash": ""
+  },
+  "openspec/changes/add-admin-table-operations-and-reservations/.openspec.yaml": {
+    "mtime": 1787689843.517303,
+    "ast_hash": "62f93a8e4a213a14ebe022185c03dfb2",
+    "semantic_hash": ""
+  },
+  "openspec/changes/add-admin-table-operations-and-reservations/design.md": {
+    "mtime": 1787689975.4643059,
+    "ast_hash": "3bedaacf05da2e11d78002e913b63fa4",
+    "semantic_hash": ""
+  },
+  "openspec/changes/add-admin-table-operations-and-reservations/proposal.md": {
+    "mtime": 1787689869.5355852,
+    "ast_hash": "5ad7093269ab0a537c6b8537f4ad8201",
+    "semantic_hash": ""
+  },
+  "openspec/changes/add-admin-table-operations-and-reservations/specs/admin-table-operations-and-reservations/spec.md": {
+    "mtime": 1787689939.8148654,
+    "ast_hash": "9e0acf9f089fdd2d0027c086cc3fd0b9",
+    "semantic_hash": ""
+  },
+  "openspec/changes/add-admin-table-operations-and-reservations/specs/waiter-table-management/spec.md": {
+    "mtime": 1787690028.5666203,
+    "ast_hash": "3863e874f61df3ca28272b32549ec13f",
+    "semantic_hash": ""
+  },
+  "openspec/changes/add-admin-table-operations-and-reservations/tasks.md": {
+    "mtime": 1787695907.4137833,
+    "ast_hash": "d2ad445e0ddb7806fe725360608b94f4",
+    "semantic_hash": ""
+  },
+  "src/components/admin/TableOperationsPanel.tsx": {
+    "mtime": 1787695678.7538636,
+    "ast_hash": "0548a71f3b1389e879e312992f55fd98",
+    "semantic_hash": ""
+  },
+  "src/lib/table-operations-types.ts": {
+    "mtime": 1787695611.1602075,
+    "ast_hash": "8c018cee6da236068091ed14b9859457",
+    "semantic_hash": ""
+  },
+  "supabase/migrations/20260825204050_add_table_operations_and_reservations.sql": {
+    "mtime": 1787690499.1891584,
+    "ast_hash": "b2c59cd0a704c2ebf8c0b3e803f7f81c",
+    "semantic_hash": ""
+  },
+  "src/lib/table-operations.ts": {
+    "mtime": 1787695539.2323022,
+    "ast_hash": "f90a8f549fa208f49d01e3f300b3c179",
+    "semantic_hash": ""
+  },
+  "src/app/api/admin/reservations/route.ts": {
+    "mtime": 1787695625.7284346,
+    "ast_hash": "ace4aa9b1d8b60360f11edc88b9df22f",
+    "semantic_hash": ""
+  },
+  "src/app/api/admin/table-operations/actions/route.ts": {
+    "mtime": 1787695407.9513555,
+    "ast_hash": "de6b2e48702c98da2fa0778d9a11080d",
+    "semantic_hash": ""
+  },
+  "src/app/api/admin/table-operations/route.ts": {
+    "mtime": 1787695678.750284,
+    "ast_hash": "9dacb457ab9ca2d3e69a2dc2b597148b",
+    "semantic_hash": ""
+  },
+  "src/app/api/table/notifications/route.ts": {
+    "mtime": 1787690659.3450353,
+    "ast_hash": "c151062e00a9ec54a1bace33af303ef8",
+    "semantic_hash": ""
+  },
+  "src/app/api/table/operations/route.ts": {
+    "mtime": 1787695601.0717185,
+    "ast_hash": "14151a3d4289c5125785ce41f8056b2a",
+    "semantic_hash": ""
+  },
+  "src/app/api/table/scan/route.ts": {
+    "mtime": 1787690659.3440359,
+    "ast_hash": "8eb2998dec6905ad263d01746ec9f34c",
     "semantic_hash": ""
   }
 }

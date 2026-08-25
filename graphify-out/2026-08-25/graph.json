@@ -2089,7 +2089,7 @@
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_id_approve_all_route_get",
       "community": 6,
-      "community_name": "jsonSuccess",
+      "community_name": "finalize/route.ts",
       "norm_label": "get()"
     },
     {
@@ -2100,7 +2100,7 @@
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_id_draft_items_itemid_route",
       "community": 6,
-      "community_name": "jsonSuccess",
+      "community_name": "finalize/route.ts",
       "norm_label": "[itemid]/route.ts"
     },
     {
@@ -2112,7 +2112,7 @@
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_id_draft_items_itemid_route_patch",
       "community": 6,
-      "community_name": "jsonSuccess",
+      "community_name": "finalize/route.ts",
       "norm_label": "patch()"
     },
     {
@@ -2124,7 +2124,7 @@
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_id_draft_items_itemid_route_delete",
       "community": 6,
-      "community_name": "jsonSuccess",
+      "community_name": "finalize/route.ts",
       "norm_label": "delete()"
     },
     {
@@ -2135,7 +2135,7 @@
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_id_publish_route",
       "community": 6,
-      "community_name": "jsonSuccess",
+      "community_name": "finalize/route.ts",
       "norm_label": "publish/route.ts"
     },
     {
@@ -2147,7 +2147,7 @@
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_id_publish_route_post",
       "community": 6,
-      "community_name": "jsonSuccess",
+      "community_name": "finalize/route.ts",
       "norm_label": "post()"
     },
     {
@@ -2157,8 +2157,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_id_retry_route",
-      "community": 6,
-      "community_name": "jsonSuccess",
+      "community": 89,
+      "community_name": "db.ts",
       "norm_label": "retry/route.ts"
     },
     {
@@ -2170,7 +2170,7 @@
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_id_retry_route_post",
       "community": 6,
-      "community_name": "jsonSuccess",
+      "community_name": "finalize/route.ts",
       "norm_label": "post()"
     },
     {
@@ -2181,7 +2181,7 @@
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_id_route",
       "community": 6,
-      "community_name": "jsonSuccess",
+      "community_name": "finalize/route.ts",
       "norm_label": "[id]/route.ts"
     },
     {
@@ -2192,7 +2192,7 @@
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_id_route_deletableimportstatuses",
       "community": 6,
-      "community_name": "jsonSuccess",
+      "community_name": "finalize/route.ts",
       "norm_label": "deletableimportstatuses"
     },
     {
@@ -2204,7 +2204,7 @@
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_id_route_isownedimportstoragepath",
       "community": 6,
-      "community_name": "jsonSuccess",
+      "community_name": "finalize/route.ts",
       "norm_label": "isownedimportstoragepath()"
     },
     {
@@ -2216,7 +2216,7 @@
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_id_route_boundedfailure",
       "community": 6,
-      "community_name": "jsonSuccess",
+      "community_name": "finalize/route.ts",
       "norm_label": "boundedfailure()"
     },
     {
@@ -2228,7 +2228,7 @@
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_id_route_get",
       "community": 6,
-      "community_name": "jsonSuccess",
+      "community_name": "finalize/route.ts",
       "norm_label": "get()"
     },
     {
@@ -2240,7 +2240,7 @@
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_id_route_delete",
       "community": 6,
-      "community_name": "jsonSuccess",
+      "community_name": "finalize/route.ts",
       "norm_label": "delete()"
     },
     {
@@ -2251,7 +2251,7 @@
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_id_source_route",
       "community": 6,
-      "community_name": "jsonSuccess",
+      "community_name": "finalize/route.ts",
       "norm_label": "source/route.ts"
     },
     {
@@ -2263,7 +2263,7 @@
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_id_source_route_get",
       "community": 6,
-      "community_name": "jsonSuccess",
+      "community_name": "finalize/route.ts",
       "norm_label": "get()"
     },
     {
@@ -2273,7 +2273,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_finalize_route",
-      "community": 154,
+      "community": 6,
       "community_name": "finalize/route.ts",
       "norm_label": "finalize/route.ts"
     },
@@ -2286,7 +2286,7 @@
       "_callable_class": true,
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_finalize_route_authorization",
-      "community": 154,
+      "community": 6,
       "community_name": "finalize/route.ts",
       "norm_label": "authorization"
     },
@@ -2299,7 +2299,7 @@
       "_callable_class": true,
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_finalize_route_storageobjectinfo",
-      "community": 154,
+      "community": 6,
       "community_name": "finalize/route.ts",
       "norm_label": "storageobjectinfo"
     },
@@ -2311,7 +2311,7 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_finalize_route_validatestoredpdf",
-      "community": 154,
+      "community": 6,
       "community_name": "finalize/route.ts",
       "norm_label": "validatestoredpdf()"
     },
@@ -2323,7 +2323,7 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_finalize_route_verifyauthorizedupload",
-      "community": 154,
+      "community": 6,
       "community_name": "finalize/route.ts",
       "norm_label": "verifyauthorizedupload()"
     },
@@ -2335,7 +2335,7 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_finalize_route_post",
-      "community": 154,
+      "community": 6,
       "community_name": "finalize/route.ts",
       "norm_label": "post()"
     },
@@ -2346,7 +2346,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_route",
-      "community": 154,
+      "community": 6,
       "community_name": "finalize/route.ts",
       "norm_label": "admin/menu-import/route.ts"
     },
@@ -2359,7 +2359,7 @@
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_route_get",
       "community": 6,
-      "community_name": "jsonSuccess",
+      "community_name": "finalize/route.ts",
       "norm_label": "get()"
     },
     {
@@ -2370,7 +2370,7 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_route_post",
-      "community": 154,
+      "community": 6,
       "community_name": "finalize/route.ts",
       "norm_label": "post()"
     },
@@ -2382,7 +2382,7 @@
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_routes_test",
       "community": 6,
-      "community_name": "jsonSuccess",
+      "community_name": "finalize/route.ts",
       "norm_label": "menu-import/routes.test.ts"
     },
     {
@@ -2393,7 +2393,7 @@
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_routes_test_requirerole_query_getpoolclient_ensuremenuimportbucket_menuimportstorage_dispatchmenuimportanalysis",
       "community": 6,
-      "community_name": "jsonSuccess",
+      "community_name": "finalize/route.ts",
       "norm_label": "{ requirerole, query, getpoolclient, ensuremenuimportbucket, menuimportstorage, dispatchmenuimportanalysis }"
     },
     {
@@ -2404,7 +2404,7 @@
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_routes_test_staff",
       "community": 6,
-      "community_name": "jsonSuccess",
+      "community_name": "finalize/route.ts",
       "norm_label": "staff"
     },
     {
@@ -2416,7 +2416,7 @@
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_routes_test_context",
       "community": 6,
-      "community_name": "jsonSuccess",
+      "community_name": "finalize/route.ts",
       "norm_label": "context()"
     },
     {
@@ -2428,7 +2428,7 @@
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_routes_test_uploadrequest",
       "community": 6,
-      "community_name": "jsonSuccess",
+      "community_name": "finalize/route.ts",
       "norm_label": "uploadrequest()"
     },
     {
@@ -2440,7 +2440,7 @@
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_routes_test_jsonrequest",
       "community": 6,
-      "community_name": "jsonSuccess",
+      "community_name": "finalize/route.ts",
       "norm_label": "jsonrequest()"
     },
     {
@@ -2451,7 +2451,7 @@
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_upload_authorizations_route",
       "community": 6,
-      "community_name": "jsonSuccess",
+      "community_name": "finalize/route.ts",
       "norm_label": "upload-authorizations/route.ts"
     },
     {
@@ -2463,7 +2463,7 @@
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_upload_authorizations_route_post",
       "community": 6,
-      "community_name": "jsonSuccess",
+      "community_name": "finalize/route.ts",
       "norm_label": "post()"
     },
     {
@@ -2808,8 +2808,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_app_api_auth_destination_route_test",
-      "community": 6,
-      "community_name": "jsonSuccess",
+      "community": 89,
+      "community_name": "db.ts",
       "norm_label": "destination/route.test.ts"
     },
     {
@@ -2819,8 +2819,8 @@
       "source_location": "L3",
       "_origin": "ast",
       "id": "src_app_api_auth_destination_route_test_requireauthenticateduser_query_logger",
-      "community": 6,
-      "community_name": "jsonSuccess",
+      "community": 89,
+      "community_name": "db.ts",
       "norm_label": "{ requireauthenticateduser, query, logger }"
     },
     {
@@ -2830,8 +2830,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_app_api_auth_destination_route",
-      "community": 6,
-      "community_name": "jsonSuccess",
+      "community": 89,
+      "community_name": "db.ts",
       "norm_label": "destination/route.ts"
     },
     {
@@ -2843,8 +2843,8 @@
       "_callable_class": true,
       "_origin": "ast",
       "id": "src_app_api_auth_destination_route_accessrow",
-      "community": 6,
-      "community_name": "jsonSuccess",
+      "community": 89,
+      "community_name": "db.ts",
       "norm_label": "accessrow"
     },
     {
@@ -2855,8 +2855,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_app_api_auth_destination_route_get",
-      "community": 6,
-      "community_name": "jsonSuccess",
+      "community": 89,
+      "community_name": "db.ts",
       "norm_label": "get()"
     },
     {
@@ -2901,7 +2901,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_app_api_health_route",
-      "community": 113,
+      "community": 89,
       "community_name": "db.ts",
       "norm_label": "health/route.ts"
     },
@@ -2912,7 +2912,7 @@
       "source_location": "L5",
       "_origin": "ast",
       "id": "src_app_api_health_route_dynamic",
-      "community": 113,
+      "community": 89,
       "community_name": "db.ts",
       "norm_label": "dynamic"
     },
@@ -2924,8 +2924,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_app_api_health_route_get",
-      "community": 113,
-      "community_name": "db.ts",
+      "community": 87,
+      "community_name": "isAuthorizationFailure",
       "norm_label": "get()"
     },
     {
@@ -2958,8 +2958,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_app_api_internal_maintenance_guest_sessions_route",
-      "community": 154,
-      "community_name": "finalize/route.ts",
+      "community": 89,
+      "community_name": "db.ts",
       "norm_label": "guest-sessions/route.ts"
     },
     {
@@ -2970,8 +2970,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_app_api_internal_maintenance_guest_sessions_route_authorized",
-      "community": 154,
-      "community_name": "finalize/route.ts",
+      "community": 89,
+      "community_name": "db.ts",
       "norm_label": "authorized()"
     },
     {
@@ -2982,8 +2982,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_app_api_internal_maintenance_guest_sessions_route_get",
-      "community": 154,
-      "community_name": "finalize/route.ts",
+      "community": 89,
+      "community_name": "db.ts",
       "norm_label": "get()"
     },
     {
@@ -2993,8 +2993,8 @@
       "source_location": "L38",
       "_origin": "ast",
       "id": "src_app_api_internal_maintenance_guest_sessions_route_post",
-      "community": 154,
-      "community_name": "finalize/route.ts",
+      "community": 89,
+      "community_name": "db.ts",
       "norm_label": "post"
     },
     {
@@ -3050,7 +3050,7 @@
       "_origin": "ast",
       "id": "src_app_api_internal_menu_import_analysis_route",
       "community": 6,
-      "community_name": "jsonSuccess",
+      "community_name": "finalize/route.ts",
       "norm_label": "menu-import-analysis/route.ts"
     },
     {
@@ -3063,7 +3063,7 @@
       "_origin": "ast",
       "id": "src_app_api_internal_menu_import_analysis_route_webhookpayload",
       "community": 6,
-      "community_name": "jsonSuccess",
+      "community_name": "finalize/route.ts",
       "norm_label": "webhookpayload"
     },
     {
@@ -3075,7 +3075,7 @@
       "_origin": "ast",
       "id": "src_app_api_internal_menu_import_analysis_route_authorized",
       "community": 6,
-      "community_name": "jsonSuccess",
+      "community_name": "finalize/route.ts",
       "norm_label": "authorized()"
     },
     {
@@ -3087,7 +3087,7 @@
       "_origin": "ast",
       "id": "src_app_api_internal_menu_import_analysis_route_validpayload",
       "community": 6,
-      "community_name": "jsonSuccess",
+      "community_name": "finalize/route.ts",
       "norm_label": "validpayload()"
     },
     {
@@ -3099,7 +3099,7 @@
       "_origin": "ast",
       "id": "src_app_api_internal_menu_import_analysis_route_post",
       "community": 6,
-      "community_name": "jsonSuccess",
+      "community_name": "finalize/route.ts",
       "norm_label": "post()"
     },
     {
@@ -3109,8 +3109,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_app_api_kds_bulk_route_test",
-      "community": 113,
-      "community_name": "db.ts",
+      "community": 148,
+      "community_name": "bulk/route.ts",
       "norm_label": "bulk/route.test.ts"
     },
     {
@@ -3120,8 +3120,8 @@
       "source_location": "L3",
       "_origin": "ast",
       "id": "src_app_api_kds_bulk_route_test_getpoolclient_requirerole_client",
-      "community": 113,
-      "community_name": "db.ts",
+      "community": 148,
+      "community_name": "bulk/route.ts",
       "norm_label": "{ getpoolclient, requirerole, client }"
     },
     {
@@ -3132,8 +3132,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_app_api_kds_bulk_route_test_requestfor",
-      "community": 113,
-      "community_name": "db.ts",
+      "community": 148,
+      "community_name": "bulk/route.ts",
       "norm_label": "requestfor()"
     },
     {
@@ -3143,8 +3143,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_app_api_kds_bulk_route",
-      "community": 113,
-      "community_name": "db.ts",
+      "community": 148,
+      "community_name": "bulk/route.ts",
       "norm_label": "bulk/route.ts"
     },
     {
@@ -3156,8 +3156,8 @@
       "_callable_class": true,
       "_origin": "ast",
       "id": "src_app_api_kds_bulk_route_bulkitem",
-      "community": 113,
-      "community_name": "db.ts",
+      "community": 148,
+      "community_name": "bulk/route.ts",
       "norm_label": "bulkitem"
     },
     {
@@ -3167,8 +3167,8 @@
       "source_location": "L6",
       "_origin": "ast",
       "id": "src_app_api_kds_bulk_route_transitions",
-      "community": 113,
-      "community_name": "db.ts",
+      "community": 148,
+      "community_name": "bulk/route.ts",
       "norm_label": "transitions"
     },
     {
@@ -3179,8 +3179,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_app_api_kds_bulk_route_post",
-      "community": 113,
-      "community_name": "db.ts",
+      "community": 148,
+      "community_name": "bulk/route.ts",
       "norm_label": "post()"
     },
     {
@@ -3213,8 +3213,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_app_api_kds_update_route_test",
-      "community": 113,
-      "community_name": "db.ts",
+      "community": 169,
+      "community_name": "update/route.ts",
       "norm_label": "update/route.test.ts"
     },
     {
@@ -3224,8 +3224,8 @@
       "source_location": "L3",
       "_origin": "ast",
       "id": "src_app_api_kds_update_route_test_getpoolclient_requirerole_client",
-      "community": 113,
-      "community_name": "db.ts",
+      "community": 169,
+      "community_name": "update/route.ts",
       "norm_label": "{ getpoolclient, requirerole, client }"
     },
     {
@@ -3236,8 +3236,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_app_api_kds_update_route_test_requestfor",
-      "community": 113,
-      "community_name": "db.ts",
+      "community": 169,
+      "community_name": "update/route.ts",
       "norm_label": "requestfor()"
     },
     {
@@ -3247,8 +3247,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_app_api_kds_update_route",
-      "community": 113,
-      "community_name": "db.ts",
+      "community": 169,
+      "community_name": "update/route.ts",
       "norm_label": "update/route.ts"
     },
     {
@@ -3258,8 +3258,8 @@
       "source_location": "L5",
       "_origin": "ast",
       "id": "src_app_api_kds_update_route_nextstatuses",
-      "community": 113,
-      "community_name": "db.ts",
+      "community": 169,
+      "community_name": "update/route.ts",
       "norm_label": "nextstatuses"
     },
     {
@@ -3269,8 +3269,8 @@
       "source_location": "L10",
       "_origin": "ast",
       "id": "src_app_api_kds_update_route_priorities",
-      "community": 113,
-      "community_name": "db.ts",
+      "community": 169,
+      "community_name": "update/route.ts",
       "norm_label": "priorities"
     },
     {
@@ -3281,8 +3281,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_app_api_kds_update_route_post",
-      "community": 113,
-      "community_name": "db.ts",
+      "community": 169,
+      "community_name": "update/route.ts",
       "norm_label": "post()"
     },
     {
@@ -3293,7 +3293,7 @@
       "_origin": "ast",
       "id": "src_app_api_kitchen_stations_assign_route",
       "community": 113,
-      "community_name": "db.ts",
+      "community_name": "auth.ts",
       "norm_label": "assign/route.ts"
     },
     {
@@ -3305,7 +3305,7 @@
       "_origin": "ast",
       "id": "src_app_api_kitchen_stations_assign_route_post",
       "community": 113,
-      "community_name": "db.ts",
+      "community_name": "auth.ts",
       "norm_label": "post()"
     },
     {
@@ -3476,7 +3476,7 @@
       "_origin": "ast",
       "id": "src_app_api_orders_deliver_route_test",
       "community": 113,
-      "community_name": "db.ts",
+      "community_name": "auth.ts",
       "norm_label": "deliver/route.test.ts"
     },
     {
@@ -3487,7 +3487,7 @@
       "_origin": "ast",
       "id": "src_app_api_orders_deliver_route_test_getpoolclient_requirerole_client",
       "community": 113,
-      "community_name": "db.ts",
+      "community_name": "auth.ts",
       "norm_label": "{ getpoolclient, requirerole, client }"
     },
     {
@@ -3499,7 +3499,7 @@
       "_origin": "ast",
       "id": "src_app_api_orders_deliver_route_test_requestfor",
       "community": 113,
-      "community_name": "db.ts",
+      "community_name": "auth.ts",
       "norm_label": "requestfor()"
     },
     {
@@ -3510,7 +3510,7 @@
       "_origin": "ast",
       "id": "src_app_api_orders_deliver_route",
       "community": 113,
-      "community_name": "db.ts",
+      "community_name": "auth.ts",
       "norm_label": "deliver/route.ts"
     },
     {
@@ -3522,7 +3522,7 @@
       "_origin": "ast",
       "id": "src_app_api_orders_deliver_route_post",
       "community": 113,
-      "community_name": "db.ts",
+      "community_name": "auth.ts",
       "norm_label": "post()"
     },
     {
@@ -3555,7 +3555,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_app_api_public_settings_route",
-      "community": 154,
+      "community": 6,
       "community_name": "finalize/route.ts",
       "norm_label": "public/settings/route.ts"
     },
@@ -3567,7 +3567,7 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_app_api_public_settings_route_get",
-      "community": 154,
+      "community": 6,
       "community_name": "finalize/route.ts",
       "norm_label": "get()"
     },
@@ -3579,7 +3579,7 @@
       "_origin": "ast",
       "id": "src_app_api_reset_test_data_route",
       "community": 113,
-      "community_name": "db.ts",
+      "community_name": "auth.ts",
       "norm_label": "reset-test-data/route.ts"
     },
     {
@@ -3591,7 +3591,7 @@
       "_origin": "ast",
       "id": "src_app_api_reset_test_data_route_post",
       "community": 113,
-      "community_name": "db.ts",
+      "community_name": "auth.ts",
       "norm_label": "post()"
     },
     {
@@ -3602,7 +3602,7 @@
       "_origin": "ast",
       "id": "src_app_api_restaurants_id_status_route",
       "community": 108,
-      "community_name": "auth.ts",
+      "community_name": "restaurants/route.ts",
       "norm_label": "status/route.ts"
     },
     {
@@ -3614,7 +3614,7 @@
       "_origin": "ast",
       "id": "src_app_api_restaurants_id_status_route_patch",
       "community": 108,
-      "community_name": "auth.ts",
+      "community_name": "restaurants/route.ts",
       "norm_label": "patch()"
     },
     {
@@ -3625,7 +3625,7 @@
       "_origin": "ast",
       "id": "src_app_api_restaurants_current_menu_import_route",
       "community": 113,
-      "community_name": "db.ts",
+      "community_name": "auth.ts",
       "norm_label": "current/menu-import/route.ts"
     },
     {
@@ -3638,7 +3638,7 @@
       "_origin": "ast",
       "id": "src_app_api_restaurants_current_menu_import_route_importeditem",
       "community": 113,
-      "community_name": "db.ts",
+      "community_name": "auth.ts",
       "norm_label": "importeditem"
     },
     {
@@ -3650,7 +3650,7 @@
       "_origin": "ast",
       "id": "src_app_api_restaurants_current_menu_import_route_post",
       "community": 113,
-      "community_name": "db.ts",
+      "community_name": "auth.ts",
       "norm_label": "post()"
     },
     {
@@ -3661,7 +3661,7 @@
       "_origin": "ast",
       "id": "src_app_api_restaurants_route",
       "community": 108,
-      "community_name": "auth.ts",
+      "community_name": "restaurants/route.ts",
       "norm_label": "restaurants/route.ts"
     },
     {
@@ -3673,7 +3673,7 @@
       "_origin": "ast",
       "id": "src_app_api_restaurants_route_slugify",
       "community": 108,
-      "community_name": "auth.ts",
+      "community_name": "restaurants/route.ts",
       "norm_label": "slugify()"
     },
     {
@@ -3685,7 +3685,7 @@
       "_origin": "ast",
       "id": "src_app_api_restaurants_route_authadmin",
       "community": 108,
-      "community_name": "auth.ts",
+      "community_name": "restaurants/route.ts",
       "norm_label": "authadmin()"
     },
     {
@@ -3697,7 +3697,7 @@
       "_origin": "ast",
       "id": "src_app_api_restaurants_route_post",
       "community": 108,
-      "community_name": "auth.ts",
+      "community_name": "restaurants/route.ts",
       "norm_label": "post()"
     },
     {
@@ -3709,7 +3709,7 @@
       "_origin": "ast",
       "id": "src_app_api_restaurants_route_get",
       "community": 108,
-      "community_name": "auth.ts",
+      "community_name": "restaurants/route.ts",
       "norm_label": "get()"
     },
     {
@@ -3742,7 +3742,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_app_api_staff_me_route",
-      "community": 108,
+      "community": 113,
       "community_name": "auth.ts",
       "norm_label": "me/route.ts"
     },
@@ -3754,7 +3754,7 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_app_api_staff_me_route_get",
-      "community": 108,
+      "community": 113,
       "community_name": "auth.ts",
       "norm_label": "get()"
     },
@@ -3765,8 +3765,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_app_api_staff_route_test",
-      "community": 87,
-      "community_name": "isAuthorizationFailure",
+      "community": 97,
+      "community_name": "staff/route.ts",
       "norm_label": "staff/route.test.ts"
     },
     {
@@ -3776,8 +3776,8 @@
       "source_location": "L3",
       "_origin": "ast",
       "id": "src_app_api_staff_route_test_query_requirerole_createuser_deleteuser",
-      "community": 87,
-      "community_name": "isAuthorizationFailure",
+      "community": 97,
+      "community_name": "staff/route.ts",
       "norm_label": "{ query, requirerole, createuser, deleteuser }"
     },
     {
@@ -3788,8 +3788,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_app_api_staff_route_test_requestfor",
-      "community": 87,
-      "community_name": "isAuthorizationFailure",
+      "community": 97,
+      "community_name": "staff/route.ts",
       "norm_label": "requestfor()"
     },
     {
@@ -3799,8 +3799,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_app_api_staff_route",
-      "community": 87,
-      "community_name": "isAuthorizationFailure",
+      "community": 97,
+      "community_name": "staff/route.ts",
       "norm_label": "staff/route.ts"
     },
     {
@@ -3811,8 +3811,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_app_api_staff_route_adminclient",
-      "community": 87,
-      "community_name": "isAuthorizationFailure",
+      "community": 97,
+      "community_name": "staff/route.ts",
       "norm_label": "adminclient()"
     },
     {
@@ -3823,8 +3823,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_app_api_staff_route_get",
-      "community": 87,
-      "community_name": "isAuthorizationFailure",
+      "community": 97,
+      "community_name": "staff/route.ts",
       "norm_label": "get()"
     },
     {
@@ -3835,8 +3835,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_app_api_staff_route_post",
-      "community": 87,
-      "community_name": "isAuthorizationFailure",
+      "community": 97,
+      "community_name": "staff/route.ts",
       "norm_label": "post()"
     },
     {
@@ -3847,8 +3847,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_app_api_staff_route_delete",
-      "community": 87,
-      "community_name": "isAuthorizationFailure",
+      "community": 97,
+      "community_name": "staff/route.ts",
       "norm_label": "delete()"
     },
     {
@@ -3858,8 +3858,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_app_api_table_activate_route_test",
-      "community": 97,
-      "community_name": "activate/route.ts",
+      "community": 113,
+      "community_name": "auth.ts",
       "norm_label": "activate/route.test.ts"
     },
     {
@@ -3869,8 +3869,8 @@
       "source_location": "L4",
       "_origin": "ast",
       "id": "src_app_api_table_activate_route_test_requirerole_getpoolclient_activatetables_client",
-      "community": 97,
-      "community_name": "activate/route.ts",
+      "community": 113,
+      "community_name": "auth.ts",
       "norm_label": "{ requirerole, getpoolclient, activatetables, client }"
     },
     {
@@ -3881,8 +3881,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_app_api_table_activate_route_test_requestfor",
-      "community": 97,
-      "community_name": "activate/route.ts",
+      "community": 113,
+      "community_name": "auth.ts",
       "norm_label": "requestfor()"
     },
     {
@@ -3892,8 +3892,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_app_api_table_activate_route",
-      "community": 97,
-      "community_name": "activate/route.ts",
+      "community": 113,
+      "community_name": "auth.ts",
       "norm_label": "activate/route.ts"
     },
     {
@@ -3903,8 +3903,8 @@
       "source_location": "L6",
       "_origin": "ast",
       "id": "src_app_api_table_activate_route_messages",
-      "community": 97,
-      "community_name": "activate/route.ts",
+      "community": 113,
+      "community_name": "auth.ts",
       "norm_label": "messages"
     },
     {
@@ -3915,8 +3915,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_app_api_table_activate_route_post",
-      "community": 97,
-      "community_name": "activate/route.ts",
+      "community": 113,
+      "community_name": "auth.ts",
       "norm_label": "post()"
     },
     {
@@ -4008,7 +4008,7 @@
       "_origin": "ast",
       "id": "src_app_api_table_checkout_route_test",
       "community": 113,
-      "community_name": "db.ts",
+      "community_name": "auth.ts",
       "norm_label": "checkout/route.test.ts"
     },
     {
@@ -4019,7 +4019,7 @@
       "_origin": "ast",
       "id": "src_app_api_table_checkout_route_test_getpoolclient_requirerole_client",
       "community": 113,
-      "community_name": "db.ts",
+      "community_name": "auth.ts",
       "norm_label": "{ getpoolclient, requirerole, client }"
     },
     {
@@ -4031,7 +4031,7 @@
       "_origin": "ast",
       "id": "src_app_api_table_checkout_route_test_requestfor",
       "community": 113,
-      "community_name": "db.ts",
+      "community_name": "auth.ts",
       "norm_label": "requestfor()"
     },
     {
@@ -4042,7 +4042,7 @@
       "_origin": "ast",
       "id": "src_app_api_table_checkout_route",
       "community": 113,
-      "community_name": "db.ts",
+      "community_name": "auth.ts",
       "norm_label": "checkout/route.ts"
     },
     {
@@ -4054,7 +4054,7 @@
       "_origin": "ast",
       "id": "src_app_api_table_checkout_route_post",
       "community": 113,
-      "community_name": "db.ts",
+      "community_name": "auth.ts",
       "norm_label": "post()"
     },
     {
@@ -4064,8 +4064,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_app_api_table_generate_pin_route",
-      "community": 97,
-      "community_name": "activate/route.ts",
+      "community": 113,
+      "community_name": "auth.ts",
       "norm_label": "generate-pin/route.ts"
     },
     {
@@ -4076,8 +4076,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_app_api_table_generate_pin_route_post",
-      "community": 97,
-      "community_name": "activate/route.ts",
+      "community": 113,
+      "community_name": "auth.ts",
       "norm_label": "post()"
     },
     {
@@ -4495,6 +4495,28 @@
       "community": 64,
       "community_name": "admin/page.tsx",
       "norm_label": "historypanel()"
+    },
+    {
+      "label": "KitchenPanel.test.ts",
+      "file_type": "code",
+      "source_file": "src/components/admin/KitchenPanel.test.ts",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "src_components_admin_kitchenpanel_test",
+      "community": 186,
+      "community_name": "KitchenPanel.test.ts",
+      "norm_label": "kitchenpanel.test.ts"
+    },
+    {
+      "label": "source",
+      "file_type": "code",
+      "source_file": "src/components/admin/KitchenPanel.test.ts",
+      "source_location": "L4",
+      "_origin": "ast",
+      "id": "src_components_admin_kitchenpanel_test_source",
+      "community": 186,
+      "community_name": "KitchenPanel.test.ts",
+      "norm_label": "source"
     },
     {
       "label": "KitchenPanel.tsx",
@@ -5099,8 +5121,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_components_admin_menuimportpanel_staffjson",
-      "community": 71,
-      "community_name": "MenuImportPanel.tsx",
+      "community": 64,
+      "community_name": "admin/page.tsx",
       "norm_label": "staffjson()"
     },
     {
@@ -5737,7 +5759,7 @@
       "_origin": "ast",
       "id": "src_lib_api_response",
       "community": 6,
-      "community_name": "jsonSuccess",
+      "community_name": "finalize/route.ts",
       "norm_label": "api-response.ts"
     },
     {
@@ -5749,7 +5771,7 @@
       "_callable_class": true,
       "_origin": "ast",
       "id": "src_lib_api_response_apierrorcode",
-      "community": 154,
+      "community": 6,
       "community_name": "finalize/route.ts",
       "norm_label": "apierrorcode"
     },
@@ -5762,7 +5784,7 @@
       "_origin": "ast",
       "id": "src_lib_api_response_requestid",
       "community": 6,
-      "community_name": "jsonSuccess",
+      "community_name": "finalize/route.ts",
       "norm_label": "requestid()"
     },
     {
@@ -5774,7 +5796,7 @@
       "_origin": "ast",
       "id": "src_lib_api_response_jsonsuccess",
       "community": 6,
-      "community_name": "jsonSuccess",
+      "community_name": "finalize/route.ts",
       "norm_label": "jsonsuccess()"
     },
     {
@@ -5786,7 +5808,7 @@
       "_origin": "ast",
       "id": "src_lib_api_response_jsonerror",
       "community": 6,
-      "community_name": "jsonSuccess",
+      "community_name": "finalize/route.ts",
       "norm_label": "jsonerror()"
     },
     {
@@ -5798,7 +5820,7 @@
       "_origin": "ast",
       "id": "src_lib_api_response_jsonauthorizationerror",
       "community": 6,
-      "community_name": "jsonSuccess",
+      "community_name": "finalize/route.ts",
       "norm_label": "jsonauthorizationerror()"
     },
     {
@@ -5810,7 +5832,7 @@
       "_origin": "ast",
       "id": "src_lib_api_response_readjsonobject",
       "community": 6,
-      "community_name": "jsonSuccess",
+      "community_name": "finalize/route.ts",
       "norm_label": "readjsonobject()"
     },
     {
@@ -5820,7 +5842,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_lib_auth",
-      "community": 108,
+      "community": 113,
       "community_name": "auth.ts",
       "norm_label": "auth.ts"
     },
@@ -5831,8 +5853,8 @@
       "source_location": "L5",
       "_origin": "ast",
       "id": "src_lib_auth_staffroles",
-      "community": 108,
-      "community_name": "auth.ts",
+      "community": 97,
+      "community_name": "staff/route.ts",
       "norm_label": "staffroles"
     },
     {
@@ -5844,8 +5866,8 @@
       "_callable_class": true,
       "_origin": "ast",
       "id": "src_lib_auth_staffrole",
-      "community": 108,
-      "community_name": "auth.ts",
+      "community": 97,
+      "community_name": "staff/route.ts",
       "norm_label": "staffrole"
     },
     {
@@ -5857,7 +5879,7 @@
       "_callable_class": true,
       "_origin": "ast",
       "id": "src_lib_auth_staffsession",
-      "community": 108,
+      "community": 113,
       "community_name": "auth.ts",
       "norm_label": "staffsession"
     },
@@ -5869,7 +5891,7 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_auth_authclient",
-      "community": 108,
+      "community": 113,
       "community_name": "auth.ts",
       "norm_label": "authclient()"
     },
@@ -5881,7 +5903,7 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_auth_requireauthenticateduser",
-      "community": 108,
+      "community": 113,
       "community_name": "auth.ts",
       "norm_label": "requireauthenticateduser()"
     },
@@ -5893,7 +5915,7 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_auth_requirestaff",
-      "community": 108,
+      "community": 113,
       "community_name": "auth.ts",
       "norm_label": "requirestaff()"
     },
@@ -5906,7 +5928,7 @@
       "_origin": "ast",
       "id": "src_lib_auth_requireplatformadmin",
       "community": 108,
-      "community_name": "auth.ts",
+      "community_name": "restaurants/route.ts",
       "norm_label": "requireplatformadmin()"
     },
     {
@@ -6011,7 +6033,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_lib_db",
-      "community": 113,
+      "community": 89,
       "community_name": "db.ts",
       "norm_label": "db.ts"
     },
@@ -6022,7 +6044,7 @@
       "source_location": "L10",
       "_origin": "ast",
       "id": "src_lib_db_issupabase",
-      "community": 113,
+      "community": 89,
       "community_name": "db.ts",
       "norm_label": "issupabase"
     },
@@ -6033,7 +6055,7 @@
       "source_location": "L12",
       "_origin": "ast",
       "id": "src_lib_db_pool",
-      "community": 113,
+      "community": 89,
       "community_name": "db.ts",
       "norm_label": "pool"
     },
@@ -6058,7 +6080,7 @@
       "_origin": "ast",
       "id": "src_lib_db_getpoolclient",
       "community": 113,
-      "community_name": "db.ts",
+      "community_name": "auth.ts",
       "norm_label": "getpoolclient()"
     },
     {
@@ -6255,8 +6277,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_lib_logger",
-      "community": 6,
-      "community_name": "jsonSuccess",
+      "community": 89,
+      "community_name": "db.ts",
       "norm_label": "logger.ts"
     },
     {
@@ -6268,8 +6290,8 @@
       "_callable_class": true,
       "_origin": "ast",
       "id": "src_lib_logger_logfields",
-      "community": 6,
-      "community_name": "jsonSuccess",
+      "community": 89,
+      "community_name": "db.ts",
       "norm_label": "logfields"
     },
     {
@@ -6280,8 +6302,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_logger_write",
-      "community": 6,
-      "community_name": "jsonSuccess",
+      "community": 89,
+      "community_name": "db.ts",
       "norm_label": "write()"
     },
     {
@@ -6291,8 +6313,8 @@
       "source_location": "L10",
       "_origin": "ast",
       "id": "src_lib_logger_logger",
-      "community": 6,
-      "community_name": "jsonSuccess",
+      "community": 89,
+      "community_name": "db.ts",
       "norm_label": "logger"
     },
     {
@@ -6302,7 +6324,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_lib_menu_import_errors",
-      "community": 154,
+      "community": 6,
       "community_name": "finalize/route.ts",
       "norm_label": "menu-import-errors.ts"
     },
@@ -6315,7 +6337,7 @@
       "_callable_class": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_errors_databaseerror",
-      "community": 154,
+      "community": 6,
       "community_name": "finalize/route.ts",
       "norm_label": "databaseerror"
     },
@@ -6327,7 +6349,7 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_errors_menuimportdatabasefailure",
-      "community": 154,
+      "community": 6,
       "community_name": "finalize/route.ts",
       "norm_label": "menuimportdatabasefailure()"
     },
@@ -6338,7 +6360,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_lib_menu_import_storage",
-      "community": 154,
+      "community": 6,
       "community_name": "finalize/route.ts",
       "norm_label": "menu-import-storage.ts"
     },
@@ -6349,7 +6371,7 @@
       "source_location": "L3",
       "_origin": "ast",
       "id": "src_lib_menu_import_storage_menuimportbucket",
-      "community": 154,
+      "community": 6,
       "community_name": "finalize/route.ts",
       "norm_label": "menuimportbucket"
     },
@@ -6361,7 +6383,7 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_storage_menuimportstorage",
-      "community": 154,
+      "community": 6,
       "community_name": "finalize/route.ts",
       "norm_label": "menuimportstorage()"
     },
@@ -6373,7 +6395,7 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_storage_ensuremenuimportbucket",
-      "community": 154,
+      "community": 6,
       "community_name": "finalize/route.ts",
       "norm_label": "ensuremenuimportbucket()"
     },
@@ -6429,7 +6451,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_lib_menu_import",
-      "community": 154,
+      "community": 6,
       "community_name": "finalize/route.ts",
       "norm_label": "menu-import.ts"
     },
@@ -6440,7 +6462,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_lib_menu_import_pdf_menu_max_bytes",
-      "community": 154,
+      "community": 6,
       "community_name": "finalize/route.ts",
       "norm_label": "pdf_menu_max_bytes"
     },
@@ -6451,7 +6473,7 @@
       "source_location": "L2",
       "_origin": "ast",
       "id": "src_lib_menu_import_pdfmenuimportstatuses",
-      "community": 154,
+      "community": 6,
       "community_name": "finalize/route.ts",
       "norm_label": "pdfmenuimportstatuses"
     },
@@ -6464,7 +6486,7 @@
       "_callable_class": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_pdfmenuimportstatus",
-      "community": 154,
+      "community": 6,
       "community_name": "finalize/route.ts",
       "norm_label": "pdfmenuimportstatus"
     },
@@ -6475,7 +6497,7 @@
       "source_location": "L4",
       "_origin": "ast",
       "id": "src_lib_menu_import_draftreviewstatuses",
-      "community": 154,
+      "community": 6,
       "community_name": "finalize/route.ts",
       "norm_label": "draftreviewstatuses"
     },
@@ -6488,7 +6510,7 @@
       "_callable_class": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_draftreviewstatus",
-      "community": 154,
+      "community": 6,
       "community_name": "finalize/route.ts",
       "norm_label": "draftreviewstatus"
     },
@@ -6501,7 +6523,7 @@
       "_callable_class": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_menuimportdraftresponse",
-      "community": 154,
+      "community": 6,
       "community_name": "finalize/route.ts",
       "norm_label": "menuimportdraftresponse"
     },
@@ -6513,7 +6535,7 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_validatepdfupload",
-      "community": 154,
+      "community": 6,
       "community_name": "finalize/route.ts",
       "norm_label": "validatepdfupload()"
     },
@@ -6526,7 +6548,7 @@
       "_origin": "ast",
       "id": "src_lib_menu_import_validatepublicationinput",
       "community": 6,
-      "community_name": "jsonSuccess",
+      "community_name": "finalize/route.ts",
       "norm_label": "validatepublicationinput()"
     },
     {
@@ -6548,7 +6570,7 @@
       "_origin": "ast",
       "id": "src_lib_menu_import_analyzer_version",
       "community": 154,
-      "community_name": "finalize/route.ts",
+      "community_name": "analyzer-version.ts",
       "norm_label": "analyzer-version.ts"
     },
     {
@@ -6558,8 +6580,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_lib_menu_import_analyzer_version_menu_import_analyzer_v3",
-      "community": 83,
-      "community_name": "adapter.ts",
+      "community": 154,
+      "community_name": "analyzer-version.ts",
       "norm_label": "menu_import_analyzer_v3"
     },
     {
@@ -6569,8 +6591,8 @@
       "source_location": "L2",
       "_origin": "ast",
       "id": "src_lib_menu_import_analyzer_version_menu_import_analyzer_v4",
-      "community": 83,
-      "community_name": "adapter.ts",
+      "community": 154,
+      "community_name": "analyzer-version.ts",
       "norm_label": "menu_import_analyzer_v4"
     },
     {
@@ -6580,8 +6602,8 @@
       "source_location": "L3",
       "_origin": "ast",
       "id": "src_lib_menu_import_analyzer_version_menu_import_analyzer_v5",
-      "community": 41,
-      "community_name": "worker.ts",
+      "community": 154,
+      "community_name": "analyzer-version.ts",
       "norm_label": "menu_import_analyzer_v5"
     },
     {
@@ -6594,7 +6616,7 @@
       "_origin": "ast",
       "id": "src_lib_menu_import_analyzer_version_menuimportanalyzerversion",
       "community": 154,
-      "community_name": "finalize/route.ts",
+      "community_name": "analyzer-version.ts",
       "norm_label": "menuimportanalyzerversion"
     },
     {
@@ -6607,7 +6629,7 @@
       "_origin": "ast",
       "id": "src_lib_menu_import_analyzer_version_menuimportanalyzeroption",
       "community": 154,
-      "community_name": "finalize/route.ts",
+      "community_name": "analyzer-version.ts",
       "norm_label": "menuimportanalyzeroption"
     },
     {
@@ -6618,7 +6640,7 @@
       "_origin": "ast",
       "id": "src_lib_menu_import_analyzer_version_visual_analyzer_options",
       "community": 154,
-      "community_name": "finalize/route.ts",
+      "community_name": "analyzer-version.ts",
       "norm_label": "visual_analyzer_options"
     },
     {
@@ -6629,7 +6651,7 @@
       "_origin": "ast",
       "id": "src_lib_menu_import_analyzer_version_text_only_analyzer_option",
       "community": 154,
-      "community_name": "finalize/route.ts",
+      "community_name": "analyzer-version.ts",
       "norm_label": "text_only_analyzer_option"
     },
     {
@@ -6640,7 +6662,7 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_analyzer_version_istextonlyanalyzerenabled",
-      "community": 154,
+      "community": 6,
       "community_name": "finalize/route.ts",
       "norm_label": "istextonlyanalyzerenabled()"
     },
@@ -6652,7 +6674,7 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_analyzer_version_menuimportanalyzeroptions",
-      "community": 154,
+      "community": 6,
       "community_name": "finalize/route.ts",
       "norm_label": "menuimportanalyzeroptions()"
     },
@@ -6664,7 +6686,7 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_analyzer_version_resolverequestedanalyzerversion",
-      "community": 154,
+      "community": 6,
       "community_name": "finalize/route.ts",
       "norm_label": "resolverequestedanalyzerversion()"
     },
@@ -6676,7 +6698,7 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_analyzer_version_resolvedefaultadminanalyzerversion",
-      "community": 154,
+      "community": 6,
       "community_name": "finalize/route.ts",
       "norm_label": "resolvedefaultadminanalyzerversion()"
     },
@@ -6689,7 +6711,7 @@
       "_origin": "ast",
       "id": "src_lib_menu_import_analyzer_version_resolveanalyzerversion",
       "community": 154,
-      "community_name": "finalize/route.ts",
+      "community_name": "analyzer-version.ts",
       "norm_label": "resolveanalyzerversion()"
     },
     {
@@ -6972,7 +6994,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_lib_menu_import_dispatcher",
-      "community": 154,
+      "community": 6,
       "community_name": "finalize/route.ts",
       "norm_label": "dispatcher.ts"
     },
@@ -6985,7 +7007,7 @@
       "_callable_class": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_dispatcher_job",
-      "community": 154,
+      "community": 6,
       "community_name": "finalize/route.ts",
       "norm_label": "job"
     },
@@ -6998,7 +7020,7 @@
       "_callable_class": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_dispatcher_menuimportdispatchresult",
-      "community": 154,
+      "community": 6,
       "community_name": "finalize/route.ts",
       "norm_label": "menuimportdispatchresult"
     },
@@ -7010,7 +7032,7 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_dispatcher_verifyprivatepdf",
-      "community": 154,
+      "community": 6,
       "community_name": "finalize/route.ts",
       "norm_label": "verifyprivatepdf()"
     },
@@ -7022,7 +7044,7 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_dispatcher_readprivatepdf",
-      "community": 154,
+      "community": 6,
       "community_name": "finalize/route.ts",
       "norm_label": "readprivatepdf()"
     },
@@ -7034,7 +7056,7 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_dispatcher_dispatchmenuimportanalysis",
-      "community": 154,
+      "community": 6,
       "community_name": "finalize/route.ts",
       "norm_label": "dispatchmenuimportanalysis()"
     },
@@ -7688,8 +7710,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_lib_menu_import_lineage_test",
-      "community": 83,
-      "community_name": "adapter.ts",
+      "community": 154,
+      "community_name": "analyzer-version.ts",
       "norm_label": "lineage.test.ts"
     },
     {
@@ -7748,8 +7770,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_lineage_isserverlineageid",
-      "community": 41,
-      "community_name": "worker.ts",
+      "community": 136,
+      "community_name": "persistDraft",
       "norm_label": "isserverlineageid()"
     },
     {
@@ -7921,8 +7943,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_lib_menu_import_metrics_test",
-      "community": 41,
-      "community_name": "worker.ts",
+      "community": 183,
+      "community_name": "metrics.ts",
       "norm_label": "metrics.test.ts"
     },
     {
@@ -7932,8 +7954,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_lib_menu_import_metrics",
-      "community": 41,
-      "community_name": "worker.ts",
+      "community": 183,
+      "community_name": "metrics.ts",
       "norm_label": "metrics.ts"
     },
     {
@@ -7944,8 +7966,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_metrics_computemenuimportmetrics",
-      "community": 41,
-      "community_name": "worker.ts",
+      "community": 183,
+      "community_name": "metrics.ts",
       "norm_label": "computemenuimportmetrics()"
     },
     {
@@ -8021,8 +8043,8 @@
       "source_location": "L31",
       "_origin": "ast",
       "id": "src_lib_menu_import_provider_confidence_values",
-      "community": 85,
-      "community_name": "provider.ts",
+      "community": 145,
+      "community_name": "decodeGeminiVisualDocument",
       "norm_label": "confidence_values"
     },
     {
@@ -8033,8 +8055,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_provider_boundedenv",
-      "community": 103,
-      "community_name": "createPdfAnalysisProvider",
+      "community": 85,
+      "community_name": "provider.ts",
       "norm_label": "boundedenv()"
     },
     {
@@ -8121,8 +8143,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_provider_installnodecanvasglobals",
-      "community": 85,
-      "community_name": "provider.ts",
+      "community": 144,
+      "community_name": "provider.test.ts",
       "norm_label": "installnodecanvasglobals()"
     },
     {
@@ -8133,8 +8155,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_provider_installpdfjsworkerhandler",
-      "community": 85,
-      "community_name": "provider.ts",
+      "community": 144,
+      "community_name": "provider.test.ts",
       "norm_label": "installpdfjsworkerhandler()"
     },
     {
@@ -8145,8 +8167,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_provider_loadnodepdfjs",
-      "community": 85,
-      "community_name": "provider.ts",
+      "community": 144,
+      "community_name": "provider.test.ts",
       "norm_label": "loadnodepdfjs()"
     },
     {
@@ -8170,8 +8192,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_provider_configuredrenderlimits",
-      "community": 103,
-      "community_name": "createPdfAnalysisProvider",
+      "community": 85,
+      "community_name": "provider.ts",
       "norm_label": "configuredrenderlimits()"
     },
     {
@@ -8257,8 +8279,8 @@
       "_callable_class": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_provider_geminiconfig",
-      "community": 144,
-      "community_name": "provider.test.ts",
+      "community": 85,
+      "community_name": "provider.ts",
       "norm_label": "geminiconfig"
     },
     {
@@ -8308,8 +8330,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_provider_servergeminiconfig",
-      "community": 103,
-      "community_name": "createPdfAnalysisProvider",
+      "community": 85,
+      "community_name": "provider.ts",
       "norm_label": "servergeminiconfig()"
     },
     {
@@ -8320,8 +8342,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_provider_pageauxiliarytext",
-      "community": 144,
-      "community_name": "provider.test.ts",
+      "community": 85,
+      "community_name": "provider.ts",
       "norm_label": "pageauxiliarytext()"
     },
     {
@@ -8398,8 +8420,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_provider_buildgeminirequestbody",
-      "community": 144,
-      "community_name": "provider.test.ts",
+      "community": 85,
+      "community_name": "provider.ts",
       "norm_label": "buildgeminirequestbody()"
     },
     {
@@ -8410,8 +8432,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_provider_record",
-      "community": 85,
-      "community_name": "provider.ts",
+      "community": 145,
+      "community_name": "decodeGeminiVisualDocument",
       "norm_label": "record()"
     },
     {
@@ -8422,8 +8444,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_provider_stringarray",
-      "community": 85,
-      "community_name": "provider.ts",
+      "community": 145,
+      "community_name": "decodeGeminiVisualDocument",
       "norm_label": "stringarray()"
     },
     {
@@ -8434,8 +8456,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_provider_stringrecord",
-      "community": 85,
-      "community_name": "provider.ts",
+      "community": 145,
+      "community_name": "decodeGeminiVisualDocument",
       "norm_label": "stringrecord()"
     },
     {
@@ -8446,8 +8468,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_provider_decodedprice",
-      "community": 85,
-      "community_name": "provider.ts",
+      "community": 145,
+      "community_name": "decodeGeminiVisualDocument",
       "norm_label": "decodedprice()"
     },
     {
@@ -8458,8 +8480,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_provider_decodegeminivisualdocument",
-      "community": 85,
-      "community_name": "provider.ts",
+      "community": 145,
+      "community_name": "decodeGeminiVisualDocument",
       "norm_label": "decodegeminivisualdocument()"
     },
     {
@@ -8531,8 +8553,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_provider_providerretrydelay",
-      "community": 144,
-      "community_name": "provider.test.ts",
+      "community": 85,
+      "community_name": "provider.ts",
       "norm_label": "providerretrydelay()"
     },
     {
@@ -8543,8 +8565,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_provider_isdailyquotaexhausted",
-      "community": 144,
-      "community_name": "provider.test.ts",
+      "community": 85,
+      "community_name": "provider.ts",
       "norm_label": "isdailyquotaexhausted()"
     },
     {
@@ -8567,8 +8589,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_provider_creategeminivisualstructurer",
-      "community": 144,
-      "community_name": "provider.test.ts",
+      "community": 85,
+      "community_name": "provider.ts",
       "norm_label": "creategeminivisualstructurer()"
     },
     {
@@ -8579,8 +8601,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_provider_creategeminitextstructurer",
-      "community": 144,
-      "community_name": "provider.test.ts",
+      "community": 85,
+      "community_name": "provider.ts",
       "norm_label": "creategeminitextstructurer()"
     },
     {
@@ -8591,8 +8613,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_provider_decodegeminiitems",
-      "community": 144,
-      "community_name": "provider.test.ts",
+      "community": 85,
+      "community_name": "provider.ts",
       "norm_label": "decodegeminiitems()"
     },
     {
@@ -8689,8 +8711,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_provider_createpdfanalysisprovider",
-      "community": 103,
-      "community_name": "createPdfAnalysisProvider",
+      "community": 85,
+      "community_name": "provider.ts",
       "norm_label": "createpdfanalysisprovider()"
     },
     {
@@ -9818,8 +9840,8 @@
       "_callable_class": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_types_confidence",
-      "community": 41,
-      "community_name": "worker.ts",
+      "community": 110,
+      "community_name": "types.ts",
       "norm_label": "confidence"
     },
     {
@@ -9857,8 +9879,8 @@
       "_callable_class": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_types_normalizedbbox",
-      "community": 110,
-      "community_name": "types.ts",
+      "community": 102,
+      "community_name": "visual-analysis.ts",
       "norm_label": "normalizedbbox"
     },
     {
@@ -9961,8 +9983,8 @@
       "_callable_class": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_types_extractedsection",
-      "community": 41,
-      "community_name": "worker.ts",
+      "community": 110,
+      "community_name": "types.ts",
       "norm_label": "extractedsection"
     },
     {
@@ -9987,8 +10009,8 @@
       "_callable_class": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_types_analysismetrics",
-      "community": 41,
-      "community_name": "worker.ts",
+      "community": 183,
+      "community_name": "metrics.ts",
       "norm_label": "analysismetrics"
     },
     {
@@ -10156,8 +10178,8 @@
       "_callable_class": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_types_lineageevent",
-      "community": 110,
-      "community_name": "types.ts",
+      "community": 183,
+      "community_name": "metrics.ts",
       "norm_label": "lineageevent"
     },
     {
@@ -10182,8 +10204,8 @@
       "_callable_class": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_types_extractedimage",
-      "community": 110,
-      "community_name": "types.ts",
+      "community": 41,
+      "community_name": "worker.ts",
       "norm_label": "extractedimage"
     },
     {
@@ -10208,8 +10230,8 @@
       "_callable_class": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_types_extractedmenuitem",
-      "community": 110,
-      "community_name": "types.ts",
+      "community": 183,
+      "community_name": "metrics.ts",
       "norm_label": "extractedmenuitem"
     },
     {
@@ -10287,7 +10309,7 @@
       "_origin": "ast",
       "id": "src_lib_menu_import_types_pdfanalysisprovider",
       "community": 103,
-      "community_name": "createPdfAnalysisProvider",
+      "community_name": "PdfAnalysisProvider",
       "norm_label": "pdfanalysisprovider"
     },
     {
@@ -10299,7 +10321,7 @@
       "_origin": "ast",
       "id": "src_lib_menu_import_types_pdfanalysisprovider_extractnative",
       "community": 103,
-      "community_name": "createPdfAnalysisProvider",
+      "community_name": "PdfAnalysisProvider",
       "norm_label": ".extractnative()"
     },
     {
@@ -10311,7 +10333,7 @@
       "_origin": "ast",
       "id": "src_lib_menu_import_types_pdfanalysisprovider_ocr",
       "community": 103,
-      "community_name": "createPdfAnalysisProvider",
+      "community_name": "PdfAnalysisProvider",
       "norm_label": ".ocr()"
     },
     {
@@ -10323,7 +10345,7 @@
       "_origin": "ast",
       "id": "src_lib_menu_import_types_pdfanalysisprovider_structure",
       "community": 103,
-      "community_name": "createPdfAnalysisProvider",
+      "community_name": "PdfAnalysisProvider",
       "norm_label": ".structure()"
     },
     {
@@ -10335,7 +10357,7 @@
       "_origin": "ast",
       "id": "src_lib_menu_import_types_pdfanalysisprovider_structuredocument",
       "community": 103,
-      "community_name": "createPdfAnalysisProvider",
+      "community_name": "PdfAnalysisProvider",
       "norm_label": ".structuredocument()"
     },
     {
@@ -10347,7 +10369,7 @@
       "_origin": "ast",
       "id": "src_lib_menu_import_types_pdfanalysisprovider_getstructuremetadata",
       "community": 103,
-      "community_name": "createPdfAnalysisProvider",
+      "community_name": "PdfAnalysisProvider",
       "norm_label": ".getstructuremetadata()"
     },
     {
@@ -10359,7 +10381,7 @@
       "_origin": "ast",
       "id": "src_lib_menu_import_types_pdfanalysisprovider_associateimages",
       "community": 103,
-      "community_name": "createPdfAnalysisProvider",
+      "community_name": "PdfAnalysisProvider",
       "norm_label": ".associateimages()"
     },
     {
@@ -10834,8 +10856,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_v5_text_adapter_extractv5nativetext",
-      "community": 152,
-      "community_name": "extractTextDocument",
+      "community": 140,
+      "community_name": "text-only-gemini-experiment.test.ts",
       "norm_label": "extractv5nativetext()"
     },
     {
@@ -10894,8 +10916,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_v5_text_adapter_projectmetrics",
-      "community": 83,
-      "community_name": "adapter.ts",
+      "community": 86,
+      "community_name": "approve-all/route.ts",
       "norm_label": "projectmetrics()"
     },
     {
@@ -11011,8 +11033,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_lib_menu_import_v5_worker_test",
-      "community": 41,
-      "community_name": "worker.ts",
+      "community": 182,
+      "community_name": "v5-worker.test.ts",
       "norm_label": "v5-worker.test.ts"
     },
     {
@@ -11022,8 +11044,8 @@
       "source_location": "L3",
       "_origin": "ast",
       "id": "src_lib_menu_import_v5_worker_test_getpoolclient",
-      "community": 41,
-      "community_name": "worker.ts",
+      "community": 182,
+      "community_name": "v5-worker.test.ts",
       "norm_label": "{ getpoolclient }"
     },
     {
@@ -11033,8 +11055,8 @@
       "source_location": "L4",
       "_origin": "ast",
       "id": "src_lib_menu_import_v5_worker_test_analyzev5text",
-      "community": 41,
-      "community_name": "worker.ts",
+      "community": 182,
+      "community_name": "v5-worker.test.ts",
       "norm_label": "{ analyzev5text }"
     },
     {
@@ -11044,8 +11066,8 @@
       "source_location": "L15",
       "_origin": "ast",
       "id": "src_lib_menu_import_v5_worker_test_v5job",
-      "community": 41,
-      "community_name": "worker.ts",
+      "community": 182,
+      "community_name": "v5-worker.test.ts",
       "norm_label": "v5job"
     },
     {
@@ -11056,8 +11078,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_v5_worker_test_clientforv5",
-      "community": 41,
-      "community_name": "worker.ts",
+      "community": 182,
+      "community_name": "v5-worker.test.ts",
       "norm_label": "clientforv5()"
     },
     {
@@ -11068,8 +11090,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_v5_worker_test_successoutcome",
-      "community": 41,
-      "community_name": "worker.ts",
+      "community": 182,
+      "community_name": "v5-worker.test.ts",
       "norm_label": "successoutcome()"
     },
     {
@@ -11080,8 +11102,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_v5_worker_test_projectionoutcome",
-      "community": 41,
-      "community_name": "worker.ts",
+      "community": 182,
+      "community_name": "v5-worker.test.ts",
       "norm_label": "projectionoutcome()"
     },
     {
@@ -11294,8 +11316,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_visual_analysis_createserveridfactory",
-      "community": 144,
-      "community_name": "provider.test.ts",
+      "community": 0,
+      "community_name": "full-document-evaluation.ts",
       "norm_label": "createserveridfactory()"
     },
     {
@@ -11390,8 +11412,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_visual_analysis_assignserverids",
-      "community": 144,
-      "community_name": "provider.test.ts",
+      "community": 0,
+      "community_name": "full-document-evaluation.ts",
       "norm_label": "assignserverids()"
     },
     {
@@ -11500,8 +11522,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_visual_analysis_outcomeforpage",
-      "community": 144,
-      "community_name": "provider.test.ts",
+      "community": 85,
+      "community_name": "provider.ts",
       "norm_label": "outcomeforpage()"
     },
     {
@@ -11524,8 +11546,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_visual_analysis_difficultregions",
-      "community": 144,
-      "community_name": "provider.test.ts",
+      "community": 85,
+      "community_name": "provider.ts",
       "norm_label": "difficultregions()"
     },
     {
@@ -11608,8 +11630,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_visual_analysis_reconcilevisualdocument",
-      "community": 144,
-      "community_name": "provider.test.ts",
+      "community": 145,
+      "community_name": "decodeGeminiVisualDocument",
       "norm_label": "reconcilevisualdocument()"
     },
     {
@@ -11620,8 +11642,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_visual_analysis_flattenvisualdocument",
-      "community": 144,
-      "community_name": "provider.test.ts",
+      "community": 85,
+      "community_name": "provider.ts",
       "norm_label": "flattenvisualdocument()"
     },
     {
@@ -11631,8 +11653,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_lib_menu_import_visual_architecture_test",
-      "community": 144,
-      "community_name": "provider.test.ts",
+      "community": 145,
+      "community_name": "decodeGeminiVisualDocument",
       "norm_label": "visual-architecture.test.ts"
     },
     {
@@ -11642,8 +11664,8 @@
       "source_location": "L5",
       "_origin": "ast",
       "id": "src_lib_menu_import_visual_architecture_test_page",
-      "community": 144,
-      "community_name": "provider.test.ts",
+      "community": 145,
+      "community_name": "decodeGeminiVisualDocument",
       "norm_label": "page"
     },
     {
@@ -11653,8 +11675,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_lib_menu_import_worker_test",
-      "community": 41,
-      "community_name": "worker.ts",
+      "community": 184,
+      "community_name": "worker.test.ts",
       "norm_label": "worker.test.ts"
     },
     {
@@ -11664,8 +11686,8 @@
       "source_location": "L3",
       "_origin": "ast",
       "id": "src_lib_menu_import_worker_test_getpoolclient",
-      "community": 41,
-      "community_name": "worker.ts",
+      "community": 184,
+      "community_name": "worker.test.ts",
       "norm_label": "{ getpoolclient }"
     },
     {
@@ -11675,8 +11697,8 @@
       "source_location": "L10",
       "_origin": "ast",
       "id": "src_lib_menu_import_worker_test_job",
-      "community": 41,
-      "community_name": "worker.ts",
+      "community": 184,
+      "community_name": "worker.test.ts",
       "norm_label": "job"
     },
     {
@@ -11686,8 +11708,8 @@
       "source_location": "L11",
       "_origin": "ast",
       "id": "src_lib_menu_import_worker_test_provider",
-      "community": 41,
-      "community_name": "worker.ts",
+      "community": 184,
+      "community_name": "worker.test.ts",
       "norm_label": "provider"
     },
     {
@@ -11698,8 +11720,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_worker_test_clientwith",
-      "community": 41,
-      "community_name": "worker.ts",
+      "community": 184,
+      "community_name": "worker.test.ts",
       "norm_label": "clientwith()"
     },
     {
@@ -11720,8 +11742,8 @@
       "source_location": "L11",
       "_origin": "ast",
       "id": "src_lib_menu_import_worker_analyzer_version",
-      "community": 41,
-      "community_name": "worker.ts",
+      "community": 6,
+      "community_name": "finalize/route.ts",
       "norm_label": "analyzer_version"
     },
     {
@@ -11742,8 +11764,8 @@
       "source_location": "L16",
       "_origin": "ast",
       "id": "src_lib_menu_import_worker_allowed_asset_types",
-      "community": 41,
-      "community_name": "worker.ts",
+      "community": 136,
+      "community_name": "persistDraft",
       "norm_label": "allowed_asset_types"
     },
     {
@@ -11871,8 +11893,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_worker_confidencescore",
-      "community": 41,
-      "community_name": "worker.ts",
+      "community": 136,
+      "community_name": "persistDraft",
       "norm_label": "confidencescore()"
     },
     {
@@ -11955,8 +11977,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_worker_json",
-      "community": 41,
-      "community_name": "worker.ts",
+      "community": 136,
+      "community_name": "persistDraft",
       "norm_label": "json()"
     },
     {
@@ -11967,8 +11989,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_worker_bbox",
-      "community": 41,
-      "community_name": "worker.ts",
+      "community": 136,
+      "community_name": "persistDraft",
       "norm_label": "bbox()"
     },
     {
@@ -11979,8 +12001,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_worker_extractionattributes",
-      "community": 41,
-      "community_name": "worker.ts",
+      "community": 136,
+      "community_name": "persistDraft",
       "norm_label": "extractionattributes()"
     },
     {
@@ -11991,8 +12013,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_worker_normalizedcategoryname",
-      "community": 41,
-      "community_name": "worker.ts",
+      "community": 136,
+      "community_name": "persistDraft",
       "norm_label": "normalizedcategoryname()"
     },
     {
@@ -12015,8 +12037,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_worker_persistsections",
-      "community": 41,
-      "community_name": "worker.ts",
+      "community": 136,
+      "community_name": "persistDraft",
       "norm_label": "persistsections()"
     },
     {
@@ -12027,8 +12049,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_worker_persistdraft",
-      "community": 41,
-      "community_name": "worker.ts",
+      "community": 136,
+      "community_name": "persistDraft",
       "norm_label": "persistdraft()"
     },
     {
@@ -12039,8 +12061,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_worker_persistlineage",
-      "community": 41,
-      "community_name": "worker.ts",
+      "community": 136,
+      "community_name": "persistDraft",
       "norm_label": "persistlineage()"
     },
     {
@@ -12257,8 +12279,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_lib_table_activation",
-      "community": 97,
-      "community_name": "activate/route.ts",
+      "community": 113,
+      "community_name": "auth.ts",
       "norm_label": "table-activation.ts"
     },
     {
@@ -12270,8 +12292,8 @@
       "_callable_class": true,
       "_origin": "ast",
       "id": "src_lib_table_activation_tableforactivation",
-      "community": 97,
-      "community_name": "activate/route.ts",
+      "community": 113,
+      "community_name": "auth.ts",
       "norm_label": "tableforactivation"
     },
     {
@@ -12283,8 +12305,8 @@
       "_callable_class": true,
       "_origin": "ast",
       "id": "src_lib_table_activation_tableactivationerror",
-      "community": 97,
-      "community_name": "activate/route.ts",
+      "community": 113,
+      "community_name": "auth.ts",
       "norm_label": "tableactivationerror"
     },
     {
@@ -12295,8 +12317,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_table_activation_tableactivationerror_constructor",
-      "community": 97,
-      "community_name": "activate/route.ts",
+      "community": 113,
+      "community_name": "auth.ts",
       "norm_label": ".constructor()"
     },
     {
@@ -12307,8 +12329,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_table_activation_normalizetableids",
-      "community": 97,
-      "community_name": "activate/route.ts",
+      "community": 113,
+      "community_name": "auth.ts",
       "norm_label": "normalizetableids()"
     },
     {
@@ -12319,8 +12341,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_table_activation_newaccesscode",
-      "community": 97,
-      "community_name": "activate/route.ts",
+      "community": 113,
+      "community_name": "auth.ts",
       "norm_label": "newaccesscode()"
     },
     {
@@ -12331,8 +12353,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_table_activation_activatetables",
-      "community": 97,
-      "community_name": "activate/route.ts",
+      "community": 113,
+      "community_name": "auth.ts",
       "norm_label": "activatetables()"
     },
     {
@@ -18676,8 +18698,8 @@
       "source_location": "L35",
       "_origin": "ast",
       "id": "openspec_changes_archive_2026_08_24_menu_import_v3_visual_architecture_specs_menu_import_visual_architecture_spec_requirement_independent_item_and_price_contract",
-      "community": 89,
-      "community_name": "Requirement: Independent item and price contract",
+      "community": 112,
+      "community_name": "ADDED Requirements",
       "norm_label": "requirement: independent item and price contract"
     },
     {
@@ -18687,8 +18709,8 @@
       "source_location": "L39",
       "_origin": "ast",
       "id": "openspec_changes_archive_2026_08_24_menu_import_v3_visual_architecture_specs_menu_import_visual_architecture_spec_scenario_single_price",
-      "community": 89,
-      "community_name": "Requirement: Independent item and price contract",
+      "community": 112,
+      "community_name": "ADDED Requirements",
       "norm_label": "scenario: single price"
     },
     {
@@ -18698,8 +18720,8 @@
       "source_location": "L43",
       "_origin": "ast",
       "id": "openspec_changes_archive_2026_08_24_menu_import_v3_visual_architecture_specs_menu_import_visual_architecture_spec_scenario_multiple_prices",
-      "community": 89,
-      "community_name": "Requirement: Independent item and price contract",
+      "community": 112,
+      "community_name": "ADDED Requirements",
       "norm_label": "scenario: multiple prices"
     },
     {
@@ -18940,8 +18962,8 @@
       "source_location": "L131",
       "_origin": "ast",
       "id": "openspec_changes_archive_2026_08_24_menu_import_v3_visual_architecture_specs_menu_import_visual_architecture_spec_requirement_durable_extraction_lineage",
-      "community": 112,
-      "community_name": "ADDED Requirements",
+      "community": 185,
+      "community_name": "Requirement: Durable extraction lineage",
       "norm_label": "requirement: durable extraction lineage"
     },
     {
@@ -18951,8 +18973,8 @@
       "source_location": "L135",
       "_origin": "ast",
       "id": "openspec_changes_archive_2026_08_24_menu_import_v3_visual_architecture_specs_menu_import_visual_architecture_spec_scenario_defective_item_investigation",
-      "community": 112,
-      "community_name": "ADDED Requirements",
+      "community": 185,
+      "community_name": "Requirement: Durable extraction lineage",
       "norm_label": "scenario: defective item investigation"
     },
     {
@@ -18962,8 +18984,8 @@
       "source_location": "L139",
       "_origin": "ast",
       "id": "openspec_changes_archive_2026_08_24_menu_import_v3_visual_architecture_specs_menu_import_visual_architecture_spec_scenario_privacy_and_cost_bounds",
-      "community": 112,
-      "community_name": "ADDED Requirements",
+      "community": 185,
+      "community_name": "Requirement: Durable extraction lineage",
       "norm_label": "scenario: privacy and cost bounds"
     },
     {
@@ -34783,6 +34805,17 @@
       "_origin": "ast",
       "source": "src_components_admin_historypanel_historypanel",
       "target": "src_lib_api_client_stafffetch"
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "src/components/admin/KitchenPanel.test.ts",
+      "source_location": "L4",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "src_components_admin_kitchenpanel_test",
+      "target": "src_components_admin_kitchenpanel_test_source",
+      "confidence_score": 1.0
     },
     {
       "relation": "contains",

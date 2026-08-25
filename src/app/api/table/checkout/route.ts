@@ -11,16 +11,32 @@ export async function POST(request: Request) {
     if (typeof tableId !== 'string') return NextResponse.json({ error: 'Falta el ID de la mesa' }, { status: 400 });
     client = await getPoolClient();
     await client.query('BEGIN');
-    const session = await client.query<{ id: string }>(
+    const locatedSession = await client.query<{ id: string }>(
       `SELECT s.id
        FROM tables t JOIN sessions s ON s.id = t.current_session_id
-       WHERE t.id = $1 AND s.status = 'active' AND t.restaurant_id = $4 AND s.restaurant_id = $4
-         AND ($2::text = 'admin' OR s.waiter_id = $3)
-       FOR UPDATE`,
-      [tableId, staff.role, staff.userId, staff.restaurantId]
+       WHERE t.id = $1 AND s.status = 'active' AND t.restaurant_id = $2 AND s.restaurant_id = $2`,
+      [tableId, staff.restaurantId]
     );
-    const sessionId = session.rows[0]?.id;
+    const sessionId = locatedSession.rows[0]?.id;
     if (!sessionId) throw new Error('FORBIDDEN_TABLE');
+    // Use the same table-then-session locking order as self-assignment.
+    const { rows: groupedTables } = await client.query<{ assigned_waiter_id: string | null }>(
+      `SELECT assigned_waiter_id FROM tables
+       WHERE current_session_id = $1 AND restaurant_id = $2
+       ORDER BY id
+       FOR UPDATE`,
+      [sessionId, staff.restaurantId]
+    );
+    const activeSession = await client.query<{ id: string; waiter_id: string | null }>(
+      `SELECT id, waiter_id FROM sessions
+       WHERE id = $1 AND restaurant_id = $2 AND status = 'active'
+       FOR UPDATE`,
+      [sessionId, staff.restaurantId]
+    );
+    if (!activeSession.rowCount) throw new Error('FORBIDDEN_TABLE');
+    if (staff.role === 'waiter' && (activeSession.rows[0].waiter_id !== staff.userId || groupedTables.some((table) => table.assigned_waiter_id !== staff.userId))) {
+      throw new Error('FORBIDDEN_TABLE');
+    }
     await client.query(`UPDATE sessions SET status = 'closed', ended_at = now() WHERE id = $1`, [sessionId]);
     await client.query(`UPDATE guest_access_tokens SET revoked_at = now() WHERE session_id = $1 AND revoked_at IS NULL`, [sessionId]);
     await client.query(

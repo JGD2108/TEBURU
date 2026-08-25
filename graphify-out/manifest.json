@@ -115,8 +115,8 @@
     "semantic_hash": ""
   },
   "src/app/api/salon/route.ts": {
-    "mtime": 1787676974.0244727,
-    "ast_hash": "7c7abc57f423d0ce77aba018cb69e418",
+    "mtime": 1787678392.2725914,
+    "ast_hash": "1754301d6888f3d3d2905d2950f2ce33",
     "semantic_hash": ""
   },
   "src/app/api/staff/route.ts": {
@@ -130,8 +130,8 @@
     "semantic_hash": ""
   },
   "src/app/api/table/checkout/route.ts": {
-    "mtime": 1786466826.4002085,
-    "ast_hash": "91f0befb93a2406a00ed2b621425dbba",
+    "mtime": 1787678347.3797288,
+    "ast_hash": "9a29c4eba30249449ae3978ce26dcda4",
     "semantic_hash": ""
   },
   "src/app/api/table/generate-pin/route.ts": {
@@ -205,8 +205,8 @@
     "semantic_hash": ""
   },
   "src/components/admin/WaiterPanel.tsx": {
-    "mtime": 1787676892.186572,
-    "ast_hash": "901d29bd3ca1d9375af7e615e483109e",
+    "mtime": 1787678367.2037923,
+    "ast_hash": "1f6eed6bbdd06181c8b8b2a1dc9b4566",
     "semantic_hash": ""
   },
   "src/lib/db.ts": {
@@ -375,8 +375,8 @@
     "semantic_hash": ""
   },
   "src/app/api/orders/deliver/route.ts": {
-    "mtime": 1786466826.403208,
-    "ast_hash": "1e8134848d5ade25ab8bf185ace2dd6b",
+    "mtime": 1787678362.7115889,
+    "ast_hash": "bd14461c05591e3ed9ea9d9e9b5c9340",
     "semantic_hash": ""
   },
   "supabase/migrations/202608060200_kds_realtime_and_sla.sql": {
@@ -440,8 +440,8 @@
     "semantic_hash": ""
   },
   "src/app/api/admin/overview/route.ts": {
-    "mtime": 1787676974.0304713,
-    "ast_hash": "66d0159d6739d0ac0b92480ec616cd53",
+    "mtime": 1787678347.3860245,
+    "ast_hash": "eaa24652ba5da687fa7727f78a3ac899",
     "semantic_hash": ""
   },
   "src/app/api/admin/routes.test.ts": {
@@ -1304,31 +1304,6 @@
     "ast_hash": "a45465af8e2faf85e6aea3ff34f25300",
     "semantic_hash": ""
   },
-  "openspec/changes/fix-order-item-names-and-kitchen-sync/.openspec.yaml": {
-    "mtime": 1787676636.97155,
-    "ast_hash": "62f93a8e4a213a14ebe022185c03dfb2",
-    "semantic_hash": ""
-  },
-  "openspec/changes/fix-order-item-names-and-kitchen-sync/design.md": {
-    "mtime": 1787676693.1514,
-    "ast_hash": "7b8c8877cc23e8dce129cd3eae072693",
-    "semantic_hash": ""
-  },
-  "openspec/changes/fix-order-item-names-and-kitchen-sync/proposal.md": {
-    "mtime": 1787676653.9828606,
-    "ast_hash": "5691599e15584ddb05b68912717fc8a0",
-    "semantic_hash": ""
-  },
-  "openspec/changes/fix-order-item-names-and-kitchen-sync/specs/order-item-display-and-kitchen-sync/spec.md": {
-    "mtime": 1787676693.1473975,
-    "ast_hash": "6f0f251285b826ad36c28545e3cb993d",
-    "semantic_hash": ""
-  },
-  "openspec/changes/fix-order-item-names-and-kitchen-sync/tasks.md": {
-    "mtime": 1787677348.831324,
-    "ast_hash": "e222d99bf576777de298c5ec7d583eed",
-    "semantic_hash": ""
-  },
   "openspec/specs/gemini-import-job-lifecycle/spec.md": {
     "mtime": 1787604562.1314752,
     "ast_hash": "f6b485b7bebde871c066270141b81a97",
@@ -1352,6 +1327,71 @@
   "src/components/admin/KitchenPanel.test.ts": {
     "mtime": 1787677243.3214107,
     "ast_hash": "ea2aee20b68571d9d8aeaf5412ebb5a3",
+    "semantic_hash": ""
+  },
+  "src/app/api/table/assign/route.ts": {
+    "mtime": 1787678347.3767426,
+    "ast_hash": "fb341ef8388cf98321ac9156cfa35bf7",
+    "semantic_hash": ""
+  },
+  "src/lib/table-assignment.ts": {
+    "mtime": 1787678293.6836097,
+    "ast_hash": "aefb7f7eb8ce2d32026045a85109023d",
+    "semantic_hash": ""
+  },
+  "openspec/changes/archive/2026-08-25-fix-order-item-names-and-kitchen-sync/.openspec.yaml": {
+    "mtime": 1787676636.97155,
+    "ast_hash": "62f93a8e4a213a14ebe022185c03dfb2",
+    "semantic_hash": ""
+  },
+  "openspec/changes/archive/2026-08-25-fix-order-item-names-and-kitchen-sync/design.md": {
+    "mtime": 1787676693.1514,
+    "ast_hash": "7b8c8877cc23e8dce129cd3eae072693",
+    "semantic_hash": ""
+  },
+  "openspec/changes/archive/2026-08-25-fix-order-item-names-and-kitchen-sync/proposal.md": {
+    "mtime": 1787676653.9828606,
+    "ast_hash": "5691599e15584ddb05b68912717fc8a0",
+    "semantic_hash": ""
+  },
+  "openspec/changes/archive/2026-08-25-fix-order-item-names-and-kitchen-sync/specs/order-item-display-and-kitchen-sync/spec.md": {
+    "mtime": 1787676693.1473975,
+    "ast_hash": "6f0f251285b826ad36c28545e3cb993d",
+    "semantic_hash": ""
+  },
+  "openspec/changes/archive/2026-08-25-fix-order-item-names-and-kitchen-sync/tasks.md": {
+    "mtime": 1787677396.5270927,
+    "ast_hash": "a2faebdf6b123d1cb41fd62e1d21ee4f",
+    "semantic_hash": ""
+  },
+  "openspec/changes/fix-waiter-table-assignment-and-salon-view/.openspec.yaml": {
+    "mtime": 1787677919.7885985,
+    "ast_hash": "62f93a8e4a213a14ebe022185c03dfb2",
+    "semantic_hash": ""
+  },
+  "openspec/changes/fix-waiter-table-assignment-and-salon-view/design.md": {
+    "mtime": 1787677975.8786092,
+    "ast_hash": "fc7883d5b452fcc6b241b56d74bf6be2",
+    "semantic_hash": ""
+  },
+  "openspec/changes/fix-waiter-table-assignment-and-salon-view/proposal.md": {
+    "mtime": 1787677932.3927028,
+    "ast_hash": "067f526e37fa2dbd89479b21bb24e341",
+    "semantic_hash": ""
+  },
+  "openspec/changes/fix-waiter-table-assignment-and-salon-view/specs/waiter-table-management/spec.md": {
+    "mtime": 1787677975.8670552,
+    "ast_hash": "64c75c378fdea76852182b54687f1aea",
+    "semantic_hash": ""
+  },
+  "openspec/changes/fix-waiter-table-assignment-and-salon-view/tasks.md": {
+    "mtime": 1787678435.4767947,
+    "ast_hash": "e54557ba89a9becedcfce8804964ce73",
+    "semantic_hash": ""
+  },
+  "openspec/specs/order-item-display-and-kitchen-sync/spec.md": {
+    "mtime": 1787677695.358253,
+    "ast_hash": "9c234bf1b3f80fa33e41646e28378ee9",
     "semantic_hash": ""
   }
 }

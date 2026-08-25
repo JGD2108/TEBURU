@@ -1325,8 +1325,8 @@
     "semantic_hash": ""
   },
   "openspec/changes/fix-order-item-names-and-kitchen-sync/tasks.md": {
-    "mtime": 1787676711.1401517,
-    "ast_hash": "39149194aa3f04f0414c5babe0e7031a",
+    "mtime": 1787677348.831324,
+    "ast_hash": "e222d99bf576777de298c5ec7d583eed",
     "semantic_hash": ""
   },
   "openspec/specs/gemini-import-job-lifecycle/spec.md": {
@@ -1335,18 +1335,23 @@
     "semantic_hash": ""
   },
   "src/app/api/order/create/route.test.ts": {
-    "mtime": 1787677043.2562065,
-    "ast_hash": "e6c8253d1c7a398398bd4a0fc4d9385c",
+    "mtime": 1787677243.3114066,
+    "ast_hash": "65f316ac5cadd560ce0c31d5dced5a32",
     "semantic_hash": ""
   },
   "src/app/api/order/read-routes.test.ts": {
-    "mtime": 1787677043.259807,
-    "ast_hash": "69d7031743f050a227c7b70c207a719a",
+    "mtime": 1787677243.3144112,
+    "ast_hash": "8984d243c79ae245150e9e02048abad3",
     "semantic_hash": ""
   },
   "src/lib/order-items.ts": {
     "mtime": 1787677043.2542078,
     "ast_hash": "2b5f194f34f2092ec6000340339395c4",
+    "semantic_hash": ""
+  },
+  "src/components/admin/KitchenPanel.test.ts": {
+    "mtime": 1787677243.3214107,
+    "ast_hash": "ea2aee20b68571d9d8aeaf5412ebb5a3",
     "semantic_hash": ""
   }
 }

@@ -40,7 +40,18 @@ export async function PATCH(request: Request) {
       const waiter = await query(`SELECT 1 FROM staff WHERE user_id = $1 AND role = 'waiter' AND restaurant_id = $2`, [waiterId, staff.restaurantId]);
       if (!waiter.rowCount) return NextResponse.json({ error: 'Mesero inválido' }, { status: 400 });
     }
-    await query('UPDATE tables SET assigned_waiter_id = $1 WHERE id = $2 AND restaurant_id = $3', [waiterId, body.table_id, staff.restaurantId]);
+    await query(
+      `WITH target AS (
+         SELECT current_session_id FROM tables WHERE id = $2 AND restaurant_id = $3
+       ), transferred_session AS (
+         UPDATE sessions SET waiter_id = $1
+         WHERE id = (SELECT current_session_id FROM target) AND restaurant_id = $3
+         RETURNING id
+       )
+       UPDATE tables SET assigned_waiter_id = $1
+       WHERE restaurant_id = $3 AND (id = $2 OR current_session_id = (SELECT id FROM transferred_session))`,
+      [waiterId, body.table_id, staff.restaurantId]
+    );
   } else if (typeof body.needs_attention === 'boolean') {
     await query('UPDATE tables SET needs_attention = $1 WHERE id = $2 AND restaurant_id = $3', [body.needs_attention, body.table_id, staff.restaurantId]);
   } else return NextResponse.json({ error: 'Cambio inválido' }, { status: 400 });

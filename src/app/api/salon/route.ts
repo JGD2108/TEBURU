@@ -9,6 +9,11 @@ export async function GET(request: Request) {
     const { rows } = await query(`
       SELECT t.id, t.table_number, t.capacity, t.status, t.access_code, t.needs_attention,
         t.current_session_id, t.assigned_waiter_id,
+        CASE WHEN assigned_waiter.user_id IS NULL THEN NULL ELSE json_build_object(
+          'user_id', assigned_waiter.user_id,
+          'name', assigned_waiter.name
+        ) END AS assigned_waiter,
+        COALESCE(t.assigned_waiter_id = $1, false) AS is_assigned_to_current_staff,
         ARRAY(SELECT grouped.table_number FROM tables grouped WHERE grouped.current_session_id = t.current_session_id AND grouped.restaurant_id = t.restaurant_id ORDER BY grouped.table_number) AS group_table_numbers,
         (
           SELECT json_agg(json_build_object(
@@ -17,7 +22,9 @@ export async function GET(request: Request) {
               SELECT json_agg(json_build_object(
                 'quantity', oi.quantity,
                 'item_name', COALESCE(NULLIF(oi.item_name, ''), mi.name),
-                'menu_item', COALESCE(NULLIF(oi.item_name, ''), mi.name)
+                'menu_item', COALESCE(NULLIF(oi.item_name, ''), mi.name),
+                'notes', oi.notes,
+                'status', oi.kitchen_status
               ))
               FROM order_items oi
               LEFT JOIN menu_items mi ON mi.id = oi.menu_item_id AND mi.restaurant_id = o.restaurant_id
@@ -29,9 +36,12 @@ export async function GET(request: Request) {
             AND o.status NOT IN ('delivered', 'cancelled')
         ) AS active_orders
       FROM tables t
-      WHERE t.restaurant_id = $3 AND ($1::text = 'admin' OR t.assigned_waiter_id = $2)
+      LEFT JOIN staff assigned_waiter
+        ON assigned_waiter.user_id = t.assigned_waiter_id
+       AND assigned_waiter.restaurant_id = t.restaurant_id
+      WHERE t.restaurant_id = $2
       ORDER BY t.table_number ASC;
-    `, [staff.role, staff.userId, staff.restaurantId]);
+    `, [staff.userId, staff.restaurantId]);
     return NextResponse.json({ success: true, data: rows });
   } catch (error: unknown) {
     console.error('Salon API error:', error);

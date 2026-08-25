@@ -1,221 +1,106 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { staffFetch } from '@/lib/api-client';
-import { RefreshCw, QrCode, Key, AlertCircle, CheckCircle2, PackageCheck } from 'lucide-react';
+import { supabase } from '@/lib/supabase';
+import { AlertCircle, CheckCircle2, ChevronDown, ChevronRight, Key, PackageCheck, QrCode, RefreshCw, UserPlus } from 'lucide-react';
+
+type TableRecord = {
+  id: string; table_number: number; capacity?: number; status: string; access_code?: string | null;
+  needs_attention?: boolean; assigned_waiter_id?: string | null; assigned_waiter_name?: string | null;
+  assigned_waiter?: { name?: string | null; email?: string | null } | null; assigned_to_me?: boolean; is_owned?: boolean; is_assigned_to_current_staff?: boolean;
+  group_table_numbers?: number[]; active_orders?: OrderRecord[];
+};
+type OrderItem = { quantity?: number; item_name?: string | null; menu_item?: string | null; notes?: string | null; special_instructions?: string | null };
+type OrderRecord = { order_id: string; customer_name?: string | null; status?: string | null; notes?: string | null; items?: OrderItem[] };
+
+const selfAssignEndpoint = '/api/table/assign';
+const orderStatusLabel = (status?: string | null) => ({ pending: 'Pendiente', preparing: 'En preparación', ready: 'Listo para entregar', delivered: 'Entregado', cancelled: 'Cancelado' }[status ?? ''] ?? status ?? 'Sin estado');
 
 export default function WaiterPanel() {
-  const [tables, setTables] = useState<any[]>([]);
+  const [tables, setTables] = useState<TableRecord[]>([]);
   const [billSplits, setBillSplits] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedTableIds, setSelectedTableIds] = useState<string[]>([]);
+  const [openTableIds, setOpenTableIds] = useState<string[]>([]);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [assigningTableId, setAssigningTableId] = useState<string | null>(null);
 
   const loadTables = async () => {
     setLoading(true);
     try {
       const [res, billsRes] = await Promise.all([staffFetch('/api/salon'), staffFetch('/api/bill-splits')]);
-      const { data } = await res.json();
-      if (data) setTables(data);
+      const payload = await res.json();
+      if (res.ok && Array.isArray(payload.data)) setTables(payload.data);
       if (billsRes.ok) setBillSplits((await billsRes.json()).data ?? []);
-    } catch (err) {
-      console.error(err);
-    }
-    setLoading(false);
+    } catch (err) { console.error(err); } finally { setLoading(false); }
   };
 
   useEffect(() => {
-    loadTables();
-    const interval = setInterval(loadTables, 10000); // Refrescar cada 10 segs
+    void supabase.auth.getSession().then(({ data }) => setCurrentUserId(data.session?.user.id ?? null));
+    void loadTables();
+    const interval = setInterval(() => void loadTables(), 10000);
     return () => clearInterval(interval);
   }, []);
 
-  const activateTables = async (tableIds: string[]) => {
+  const isOwnedByMe = (table: TableRecord) => table.is_assigned_to_current_staff === true || table.assigned_to_me === true || table.is_owned === true || (Boolean(currentUserId) && table.assigned_waiter_id === currentUserId);
+  const assignmentLabel = (table: TableRecord) => !table.assigned_waiter_id ? 'Sin asignar' : isOwnedByMe(table) ? 'Asignada a mí' : `Asignada a ${table.assigned_waiter_name || table.assigned_waiter?.name || table.assigned_waiter?.email || 'otro mesero'}`;
+
+  const assignTable = async (tableId: string) => {
+    setAssigningTableId(tableId);
     try {
-      const res = await staffFetch('/api/table/activate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ table_ids: tableIds })
-      });
+      const res = await staffFetch(selfAssignEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ table_id: tableId }) });
       const payload = await res.json();
-      if (!res.ok) throw new Error(payload.error || 'No se pudo activar la mesa');
-      setSelectedTableIds([]);
+      if (!res.ok) throw new Error(payload.error || 'La mesa ya fue asignada a otro mesero');
       await loadTables();
-    } catch (err) {
-      window.alert(err instanceof Error ? err.message : 'No se pudo activar la mesa');
-    }
+    } catch (err) { window.alert(err instanceof Error ? err.message : 'No se pudo asignar la mesa'); await loadTables(); } finally { setAssigningTableId(null); }
   };
 
-  const toggleTable = (tableId: string) => {
-    setSelectedTableIds((current) => current.includes(tableId) ? current.filter((id) => id !== tableId) : [...current, tableId]);
+  const activateTables = async (tableIds: string[]) => {
+    try {
+      const res = await staffFetch('/api/table/activate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ table_ids: tableIds }) });
+      const payload = await res.json();
+      if (!res.ok) throw new Error(payload.error || 'No se pudo activar la mesa');
+      setSelectedTableIds([]); await loadTables();
+    } catch (err) { window.alert(err instanceof Error ? err.message : 'No se pudo activar la mesa'); await loadTables(); }
   };
+  const toggleTable = (id: string) => setSelectedTableIds((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
+  const toggleOrders = (id: string) => setOpenTableIds((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
 
   const clearNeedsAttention = async (tableId: string) => {
     try {
-      const res = await staffFetch('/api/table/attention', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ table_id: tableId, needs_attention: false })
-      });
-      if (res.ok) loadTables();
-    } catch (err) {
-      console.error(err);
-    }
+      const res = await staffFetch('/api/table/attention', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ table_id: tableId, needs_attention: false }) });
+      if (res.ok) await loadTables();
+    } catch (err) { console.error(err); }
   };
-
   const handleCheckout = async (tableId: string) => {
-    if (!window.confirm("¿Estás seguro de cerrar la mesa? Esto borrará el PIN y la dejará disponible para nuevos clientes.")) return;
+    if (!window.confirm('¿Estás seguro de cerrar la mesa? Esto borrará el PIN y la dejará disponible para nuevos clientes.')) return;
     try {
-      const res = await staffFetch('/api/table/checkout', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ table_id: tableId })
-      });
-      if (res.ok) loadTables();
-    } catch (err) {
-      console.error(err);
-    }
+      const res = await staffFetch('/api/table/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ table_id: tableId }) });
+      const payload = await res.json(); if (!res.ok) throw new Error(payload.error || 'No se pudo liberar la mesa'); await loadTables();
+    } catch (err) { window.alert(err instanceof Error ? err.message : 'No se pudo liberar la mesa'); }
   };
-
   const deliverOrder = async (orderId: string) => {
     try {
-      const res = await staffFetch('/api/orders/deliver', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ order_id: orderId })
-      });
-      const payload = await res.json();
-      if (!res.ok) throw new Error(payload.error || 'No se pudo confirmar la entrega');
-      await loadTables();
-    } catch (err) {
-      window.alert(err instanceof Error ? err.message : 'No se pudo confirmar la entrega');
-    }
+      const res = await staffFetch('/api/orders/deliver', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ order_id: orderId }) });
+      const payload = await res.json(); if (!res.ok) throw new Error(payload.error || 'No se pudo confirmar la entrega'); await loadTables();
+    } catch (err) { window.alert(err instanceof Error ? err.message : 'No se pudo confirmar la entrega'); }
   };
-
   const updateBillSplit = async (id: string, status: 'acknowledged' | 'completed' | 'cancelled') => {
     const response = await staffFetch('/api/bill-splits', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, status }) });
-    const payload = await response.json();
-    if (!response.ok) return window.alert(payload.error ?? 'No se pudo actualizar la solicitud');
-    await loadTables();
+    const payload = await response.json(); if (!response.ok) return window.alert(payload.error ?? 'No se pudo actualizar la solicitud'); await loadTables();
   };
 
   if (loading && tables.length === 0) return <div>Cargando salón...</div>;
-
-  return (
-    <div className="animate-fade-up">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>
-        <div>
-          <h2 style={{ fontSize: '2rem', marginBottom: '8px' }}>Salón y Mesas</h2>
-          <p style={{ color: 'var(--text-muted)' }}>Activa mesas y monitorea los pedidos de tus clientes.</p>
-        </div>
-        <button className="btn-secondary" onClick={loadTables} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <RefreshCw size={18} /> Actualizar
-        </button>
-      </div>
-
-      {selectedTableIds.length > 0 && (
-        <div style={{ marginBottom: '24px', display: 'flex', gap: '12px', alignItems: 'center', padding: '14px', borderRadius: '10px', background: 'rgba(255,255,255,0.05)' }}>
-          <span>{selectedTableIds.length} mesa(s) seleccionada(s)</span>
-          <button className="btn-primary" onClick={() => void activateTables(selectedTableIds)}>
-            Activar {selectedTableIds.length > 1 ? 'como grupo' : 'mesa'}
-          </button>
-          <button className="btn-secondary" onClick={() => setSelectedTableIds([])}>Cancelar</button>
-        </div>
-      )}
-
-      {billSplits.length > 0 && <section style={{ marginBottom: '28px' }}>
-        <h3 style={{ marginBottom: '12px' }}>Solicitudes de cobro</h3>
-        <div style={{ display: 'grid', gap: '12px' }}>{billSplits.map((bill) => <article key={bill.id} style={{ padding: '16px', borderRadius: '12px', border: '1px solid #ffa502', background: 'rgba(255,165,2,.08)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}><strong>Mesa {bill.table_number} · ${Number(bill.total).toFixed(2)}</strong><span style={{ color: '#ffa502' }}>{bill.status === 'requested' ? 'Nueva solicitud' : 'En atención'}</span></div>
-          <div style={{ display: 'grid', gap: '5px', margin: '12px 0', color: 'var(--text-muted)' }}>{bill.participants.map((participant: any) => <span key={participant.name}>{participant.name}: ${Number(participant.amount).toFixed(2)}</span>)}</div>
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>{bill.status === 'requested' && <button className="btn-primary" onClick={() => void updateBillSplit(bill.id, 'acknowledged')}>Estoy atendiendo</button>}<button className="btn-secondary" onClick={() => void updateBillSplit(bill.id, 'completed')}>Cobro completado</button><button className="btn-secondary" onClick={() => void updateBillSplit(bill.id, 'cancelled')}>Cancelar</button></div>
-        </article>)}</div>
-      </section>}
-
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '24px' }}>
-        {tables.map(table => (
-          <div key={table.id} style={{ background: 'var(--bg-surface)', padding: '24px', borderRadius: '12px', border: table.needs_attention ? '2px solid #ffa502' : '1px solid var(--border-color)', position: 'relative' }}>
-            
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: table.status === 'occupied' ? 'rgba(255,71,87,0.1)' : 'rgba(255,255,255,0.05)', color: table.status === 'occupied' ? 'var(--primary)' : 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.2rem', fontWeight: 'bold' }}>
-                  {table.table_number}
-                </div>
-                <div>
-                  <h3 style={{ margin: 0, fontSize: '1.2rem' }}>Mesa {table.table_number}</h3>
-                  <span style={{ fontSize: '0.8rem', color: table.status === 'occupied' ? 'var(--primary)' : 'var(--text-muted)' }}>
-                    {table.status === 'occupied' ? 'Ocupada' : 'Libre'}
-                  </span>
-                  {table.status === 'occupied' && table.group_table_numbers?.length > 1 && (
-                    <span style={{ display: 'block', fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '3px' }}>Grupo: mesas {table.group_table_numbers.join(', ')}</span>
-                  )}
-                </div>
-              </div>
-
-              {table.needs_attention && (
-                <div style={{ background: '#ffa502', color: 'black', padding: '4px 8px', borderRadius: '4px', fontSize: '0.8rem', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <AlertCircle size={14} /> ¡Llamado!
-                </div>
-              )}
-            </div>
-
-            {/* Pedidos Activos si está ocupada */}
-            {table.status === 'occupied' && (
-              <div style={{ marginBottom: '24px', maxHeight: '150px', overflowY: 'auto' }}>
-                <h4 style={{ fontSize: '0.9rem', marginBottom: '8px', color: 'var(--text-muted)' }}>Pedidos Activos</h4>
-                {table.active_orders && table.active_orders.length > 0 ? (
-                  <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    {table.active_orders.map((order: any) => (
-                      <li key={order.order_id} style={{ background: 'rgba(255,255,255,0.03)', padding: '8px', borderRadius: '6px', fontSize: '0.85rem' }}>
-                        <span style={{ color: 'var(--primary)', fontWeight: 'bold' }}>{order.customer_name}: </span>
-                        {order.items?.map((item: any) => `${item.quantity}x ${item.item_name ?? item.menu_item ?? 'Platillo sin nombre'}`).join(', ')}
-                        <br/>
-                        <span style={{ fontSize: '0.75rem', color: order.status === 'pending' ? '#ffa502' : order.status === 'preparing' ? '#2ed573' : 'var(--text-muted)' }}>
-                          Estado: {order.status}
-                        </span>
-                        {order.status === 'ready' && (
-                          <button className="btn-primary" onClick={() => void deliverOrder(order.order_id)} style={{ width: '100%', marginTop: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
-                            <PackageCheck size={16} /> Confirmar entrega
-                          </button>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>Sin pedidos aún.</p>
-                )}
-              </div>
-            )}
-
-            {/* Acciones del Mesero */}
-            <div style={{ marginTop: 'auto', borderTop: '1px solid var(--border-color)', paddingTop: '16px' }}>
-              {table.status === 'available' ? (
-                <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-                  <label style={{ display: 'flex', gap: '7px', alignItems: 'center', cursor: 'pointer', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-                    <input type="checkbox" checked={selectedTableIds.includes(table.id)} onChange={() => toggleTable(table.id)} /> Combinar
-                  </label>
-                  <button className="btn-primary" onClick={() => void activateTables([table.id])} style={{ flex: 1, display: 'flex', justifyContent: 'center', gap: '8px' }}>
-                    <QrCode size={18} /> Activar
-                  </button>
-                </div>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(255,255,255,0.05)', padding: '12px', borderRadius: '8px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><Key size={18} color="var(--primary)" /><span style={{ color: 'var(--text-muted)' }}>PIN:</span></div>
-                    <span style={{ fontSize: '1.2rem', fontWeight: 'bold', letterSpacing: '2px' }}>{table.access_code}</span>
-                  </div>
-                  {table.needs_attention && (
-                    <button className="btn-secondary" onClick={() => clearNeedsAttention(table.id)} style={{ width: '100%', borderColor: '#ffa502', color: '#ffa502' }}>
-                      Apagar Alerta de Llamado
-                    </button>
-                  )}
-                  <button className="btn-secondary" onClick={() => handleCheckout(table.id)} style={{ width: '100%', display: 'flex', justifyContent: 'center', gap: '8px', color: 'var(--primary)', borderColor: 'var(--primary)' }}>
-                    <CheckCircle2 size={18} /> Liberar Mesa (Cobrar)
-                  </button>
-                </div>
-              )}
-            </div>
-            
-          </div>
-        ))}
-      </div>
-    </div>
-  );
+  return <div className="animate-fade-up">
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}><div><h2 style={{ fontSize: '2rem', marginBottom: '8px' }}>Salón y Mesas</h2><p style={{ color: 'var(--text-muted)' }}>Consulta todo el salón y toma únicamente las mesas sin responsable.</p></div><button className="btn-secondary" onClick={() => void loadTables()} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><RefreshCw size={18} /> Actualizar</button></div>
+    {selectedTableIds.length > 0 && <div style={{ marginBottom: '24px', display: 'flex', gap: '12px', alignItems: 'center', padding: '14px', borderRadius: '10px', background: 'rgba(255,255,255,0.05)' }}><span>{selectedTableIds.length} mesa(s) seleccionada(s)</span><button className="btn-primary" onClick={() => void activateTables(selectedTableIds)}>Activar {selectedTableIds.length > 1 ? 'como grupo' : 'mesa'}</button><button className="btn-secondary" onClick={() => setSelectedTableIds([])}>Cancelar</button></div>}
+    {billSplits.length > 0 && <section style={{ marginBottom: '28px' }}><h3 style={{ marginBottom: '12px' }}>Solicitudes de cobro</h3><div style={{ display: 'grid', gap: '12px' }}>{billSplits.map((bill) => <article key={bill.id} style={{ padding: '16px', borderRadius: '12px', border: '1px solid #ffa502', background: 'rgba(255,165,2,.08)' }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}><strong>Mesa {bill.table_number} · ${Number(bill.total).toFixed(2)}</strong><span style={{ color: '#ffa502' }}>{bill.status === 'requested' ? 'Nueva solicitud' : 'En atención'}</span></div><div style={{ display: 'grid', gap: '5px', margin: '12px 0', color: 'var(--text-muted)' }}>{bill.participants.map((participant: any) => <span key={participant.name}>{participant.name}: ${Number(participant.amount).toFixed(2)}</span>)}</div><div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>{bill.status === 'requested' && <button className="btn-primary" onClick={() => void updateBillSplit(bill.id, 'acknowledged')}>Estoy atendiendo</button>}<button className="btn-secondary" onClick={() => void updateBillSplit(bill.id, 'completed')}>Cobro completado</button><button className="btn-secondary" onClick={() => void updateBillSplit(bill.id, 'cancelled')}>Cancelar</button></div></article>)}</div></section>}
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '24px' }}>{tables.map((table) => {
+      const owned = isOwnedByMe(table); const ordersOpen = openTableIds.includes(table.id); const orders = table.active_orders ?? []; const statusLabel = table.status === 'occupied' ? 'Ocupada' : 'Disponible';
+      return <div key={table.id} style={{ background: 'var(--bg-surface)', padding: '24px', borderRadius: '12px', border: table.needs_attention ? '2px solid #ffa502' : '1px solid var(--border-color)', position: 'relative' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}><div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}><div style={{ width: '48px', height: '48px', borderRadius: '12px', background: table.status === 'occupied' ? 'rgba(255,71,87,0.1)' : 'rgba(255,255,255,0.05)', color: table.status === 'occupied' ? 'var(--primary)' : 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.2rem', fontWeight: 'bold' }}>{table.table_number}</div><div><h3 style={{ margin: 0, fontSize: '1.2rem' }}>Mesa {table.table_number}</h3><span style={{ fontSize: '0.8rem', color: table.status === 'occupied' ? 'var(--primary)' : 'var(--text-muted)' }}>{statusLabel}{table.capacity ? ` · ${table.capacity} lugares` : ''}</span><span style={{ display: 'block', fontSize: '0.8rem', color: owned ? '#2ed573' : table.assigned_waiter_id ? '#ffa502' : 'var(--text-muted)', marginTop: '4px' }}>{assignmentLabel(table)}</span>{table.group_table_numbers?.length && table.group_table_numbers.length > 1 ? <span style={{ display: 'block', fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '3px' }}>Grupo: mesas {table.group_table_numbers.join(', ')}</span> : null}</div></div>{table.needs_attention && <div style={{ background: '#ffa502', color: 'black', padding: '4px 8px', borderRadius: '4px', fontSize: '0.8rem', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '4px' }}><AlertCircle size={14} /> ¡Llamado!</div>}</div>
+        {table.status === 'occupied' && <div style={{ marginBottom: '24px' }}><button className="btn-secondary" onClick={() => toggleOrders(table.id)} aria-expanded={ordersOpen} style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><span>Pedidos activos ({orders.length})</span>{ordersOpen ? <ChevronDown size={18} /> : <ChevronRight size={18} />}</button>{ordersOpen && <div style={{ marginTop: '10px', maxHeight: '240px', overflowY: 'auto' }}>{orders.length ? <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '8px' }}>{orders.map((order) => <li key={order.order_id} style={{ background: 'rgba(255,255,255,0.03)', padding: '10px', borderRadius: '6px', fontSize: '0.85rem' }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}><strong style={{ color: 'var(--primary)' }}>{order.customer_name || 'Cliente'}</strong><span style={{ color: order.status === 'ready' ? '#2ed573' : '#ffa502' }}>{orderStatusLabel(order.status)}</span></div><ul style={{ margin: '8px 0', paddingLeft: '18px' }}>{order.items?.map((item, index) => <li key={`${order.order_id}-${index}`}>{item.quantity ?? 1}x {item.item_name ?? item.menu_item ?? 'Platillo sin nombre'}{item.notes || item.special_instructions ? ` — ${item.notes ?? item.special_instructions}` : ''}</li>)}</ul>{order.notes && <div style={{ color: 'var(--text-muted)', fontSize: '0.78rem' }}>Nota: {order.notes}</div>}{owned && order.status === 'ready' && <button className="btn-primary" onClick={() => void deliverOrder(order.order_id)} style={{ width: '100%', marginTop: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}><PackageCheck size={16} /> Confirmar entrega</button>}</li>)}</ul> : <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>Sin pedidos activos.</p>}</div>}</div>}
+        <div style={{ marginTop: 'auto', borderTop: '1px solid var(--border-color)', paddingTop: '16px' }}>{!table.assigned_waiter_id ? <button className="btn-primary" disabled={assigningTableId === table.id} onClick={() => void assignTable(table.id)} style={{ width: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px' }}><UserPlus size={18} />{assigningTableId === table.id ? 'Asignando...' : 'Asignarme'}</button> : owned ? <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>{table.status === 'available' ? <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}><label style={{ display: 'flex', gap: '7px', alignItems: 'center', cursor: 'pointer', color: 'var(--text-muted)', fontSize: '0.85rem' }}><input type="checkbox" checked={selectedTableIds.includes(table.id)} onChange={() => toggleTable(table.id)} /> Combinar</label><button className="btn-primary" onClick={() => void activateTables([table.id])} style={{ flex: 1, display: 'flex', justifyContent: 'center', gap: '8px' }}><QrCode size={18} /> Activar</button></div> : <><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(255,255,255,0.05)', padding: '12px', borderRadius: '8px' }}><div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><Key size={18} color="var(--primary)" /><span style={{ color: 'var(--text-muted)' }}>PIN:</span></div><span style={{ fontSize: '1.2rem', fontWeight: 'bold', letterSpacing: '2px' }}>{table.access_code || '—'}</span></div>{table.needs_attention && <button className="btn-secondary" onClick={() => void clearNeedsAttention(table.id)} style={{ width: '100%', borderColor: '#ffa502', color: '#ffa502' }}>Apagar Alerta de Llamado</button>}<button className="btn-secondary" onClick={() => void handleCheckout(table.id)} style={{ width: '100%', display: 'flex', justifyContent: 'center', gap: '8px', color: 'var(--primary)', borderColor: 'var(--primary)' }}><CheckCircle2 size={18} /> Liberar Mesa (Cobrar)</button></>}</div> : <div style={{ padding: '12px', borderRadius: '8px', background: 'rgba(255,255,255,0.03)', color: 'var(--text-muted)', fontSize: '0.85rem' }}>Solo lectura: las acciones pertenecen al mesero asignado.</div>}</div>
+      </div>;
+    })}</div>
+  </div>;
 }

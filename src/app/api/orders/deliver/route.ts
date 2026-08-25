@@ -14,19 +14,34 @@ export async function POST(request: Request) {
     }
     client = await getPoolClient();
     await client.query('BEGIN');
-    const delivered = await client.query(
-      `UPDATE orders o SET status = 'delivered'
-       FROM sessions s
-       WHERE o.id = $1 AND o.status = 'ready' AND s.id = o.session_id
-         AND o.restaurant_id = $4 AND s.restaurant_id = $4
-         AND ($2::text = 'admin' OR s.waiter_id = $3)
-       RETURNING o.id`,
-      [order_id, staff.role, staff.userId, staff.restaurantId]
+    const locatedOrder = await client.query<{ session_id: string }>(
+      `SELECT session_id FROM orders
+       WHERE id = $1 AND status = 'ready' AND restaurant_id = $2`,
+      [order_id, staff.restaurantId]
     );
-    if (!delivered.rowCount) {
-      await client.query('ROLLBACK');
-      return NextResponse.json({ error: 'El pedido no está listo o ya fue entregado' }, { status: 409 });
+    const sessionId = locatedOrder.rows[0]?.session_id;
+    if (!sessionId) throw new Error('ORDER_NOT_READY');
+    // Lock group tables before the session/order to avoid deadlocking self-assignment.
+    const { rows: groupedTables } = await client.query<{ assigned_waiter_id: string | null }>(
+      `SELECT assigned_waiter_id FROM tables
+       WHERE current_session_id = $1 AND restaurant_id = $2
+       ORDER BY id
+       FOR UPDATE`,
+      [sessionId, staff.restaurantId]
+    );
+    const order = await client.query<{ id: string; waiter_id: string | null }>(
+      `SELECT o.id, s.waiter_id
+       FROM orders o JOIN sessions s ON s.id = o.session_id AND s.restaurant_id = o.restaurant_id
+       WHERE o.id = $1 AND o.status = 'ready' AND o.restaurant_id = $2 AND s.status = 'active'
+       FOR UPDATE OF o, s`,
+      [order_id, staff.restaurantId]
+    );
+    const readyOrder = order.rows[0];
+    if (!readyOrder) throw new Error('ORDER_NOT_READY');
+    if (staff.role === 'waiter' && (readyOrder.waiter_id !== staff.userId || groupedTables.some((table) => table.assigned_waiter_id !== staff.userId))) {
+      throw new Error('FORBIDDEN_ORDER');
     }
+    await client.query(`UPDATE orders SET status = 'delivered' WHERE id = $1 AND restaurant_id = $2`, [order_id, staff.restaurantId]);
     await client.query(
       `UPDATE order_items SET delivered_at = now()
        WHERE order_id = $1 AND kitchen_status = 'ready' AND restaurant_id = $2`,
@@ -41,6 +56,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: true });
   } catch (error) {
     if (client) await client.query('ROLLBACK').catch(() => undefined);
+    if (error instanceof Error && error.message === 'ORDER_NOT_READY') {
+      return NextResponse.json({ error: 'El pedido no está listo o ya fue entregado' }, { status: 409 });
+    }
+    if (error instanceof Error && error.message === 'FORBIDDEN_ORDER') {
+      return NextResponse.json({ error: 'No puedes entregar pedidos de otra mesa' }, { status: 403 });
+    }
     console.error('Order delivery error:', error);
     return NextResponse.json({ error: 'No se pudo confirmar la entrega' }, { status: 500 });
   } finally {

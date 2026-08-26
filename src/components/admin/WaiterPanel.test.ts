@@ -25,4 +25,8 @@ describe('WaiterPanel ready-alert contract', () => {
     expect(source).toContain('/api/orders/deliver');
     expect(source).toMatch(/pending|pendientes/);
   });
+
+  it('requests assignment notifications only for waiter sessions', () => {
+    expect(source).toContain("role === 'waiter' ? staffFetch('/api/table/notifications')");
+  });
 });

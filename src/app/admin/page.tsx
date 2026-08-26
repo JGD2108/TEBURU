@@ -135,13 +135,13 @@ export default function AdminDashboard() {
         {staffData?.role === 'admin' && activeTab === 'staff' && <StaffPanel />}
         {staffData?.role === 'admin' && activeTab === 'settings' && <SettingsPanel isPlatformAdmin={staffData.isPlatformAdmin} />}
         {staffData?.role === 'admin' && activeTab === 'admin_tables' && <TablesManagerPanel />}
-        {staffData?.role === 'admin' && activeTab === 'tables' && <WaiterPanel />}
+        {staffData?.role === 'admin' && activeTab === 'tables' && <WaiterPanel role="admin" />}
         {staffData?.role === 'admin' && activeTab === 'operations' && <TableOperationsPanel />}
         {staffData?.role === 'admin' && activeTab === 'history' && <HistoryPanel />}
         {kitchenWorkflowEnabled && staffData?.role === 'admin' && activeTab === 'kds' && <KitchenPanel />}
 
         {/* Waiter View */}
-        {staffData?.role === 'waiter' && activeTab === 'tables' && <WaiterPanel />}
+        {staffData?.role === 'waiter' && activeTab === 'tables' && <WaiterPanel role="waiter" />}
 
         {/* Kitchen View */}
         {kitchenWorkflowEnabled && staffData?.role === 'kitchen' && activeTab === 'kds' && <KitchenPanel />}

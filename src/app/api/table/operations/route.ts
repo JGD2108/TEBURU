@@ -14,29 +14,46 @@ function failure(error: unknown) {
   return NextResponse.json({ error: messages[error.code], code: error.code }, { status });
 }
 
+type GroupOperationResult = { table_ids: string[] };
+
+export async function runOncePerTableGroup<T extends GroupOperationResult>(tableIds: string[], operation: (tableId: string) => Promise<T>) {
+  const remaining = new Set(tableIds);
+  const results: T[] = [];
+  while (remaining.size) {
+    const tableId = remaining.values().next().value as string;
+    const result = await operation(tableId);
+    results.push(result);
+    result.table_ids.forEach((id) => remaining.delete(id));
+  }
+  return results;
+}
+
 /** Shared staff endpoint. UI callers receive a stable success/data/error contract. */
 export async function POST(request: Request) {
   const staff = await requireRole(request, 'admin', 'waiter');
   if (isAuthorizationFailure(staff)) return staff;
   let client;
+  let action: unknown;
   try {
     const input = await request.json() as TableOperationInput;
+    action = input.action;
     const tableIds = input.table_ids ? parseUuidList(input.table_ids) : [parseUuid(input.table_id)];
     client = await getPoolClient(); await client.query('BEGIN');
     let data: unknown;
     switch (input.action) {
-      case 'assign': data = await Promise.all(tableIds.map((id) => assignGroup(client!, staff, id, input.waiter_id ?? staff.userId))); break;
-      case 'unassign': data = await Promise.all(tableIds.map((id) => assignGroup(client!, staff, id, null))); break;
+      case 'assign': data = await runOncePerTableGroup(tableIds, (id) => assignGroup(client!, staff, id, input.waiter_id ?? staff.userId)); break;
+      case 'unassign': data = await runOncePerTableGroup(tableIds, (id) => assignGroup(client!, staff, id, null)); break;
       case 'open': data = await openTables(client, staff, tableIds, 'staff'); break;
       case 'regenerate_code': data = await regenerateCode(client, staff, tableIds[0]); break;
-      case 'close': data = await Promise.all(tableIds.map((id) => closeGroup(client!, staff, id, false))); break;
-      case 'force_close': data = await Promise.all(tableIds.map((id) => closeGroup(client!, staff, id, true, input.reason, input.approved_order_item_ids))); break;
+      case 'close': data = await runOncePerTableGroup(tableIds, (id) => closeGroup(client!, staff, id, false)); break;
+      case 'force_close': data = await runOncePerTableGroup(tableIds, (id) => closeGroup(client!, staff, id, true, input.reason, input.approved_order_item_ids)); break;
       default: throw new TableOperationError('INVALID_INPUT');
     }
     await client.query('COMMIT');
     return NextResponse.json({ success: true, data });
   } catch (error) {
     if (client) await client.query('ROLLBACK').catch(() => undefined);
+    if (!(error instanceof TableOperationError)) console.error('Table operation failed', { action, restaurantId: staff.restaurantId, message: error instanceof Error ? error.message : String(error) });
     return failure(error);
   } finally { client?.release(); }
 }

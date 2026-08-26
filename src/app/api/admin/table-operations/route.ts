@@ -13,7 +13,7 @@ export async function GET(request: Request) {
     await client.query('BEGIN');
     await evaluateReservationLifecycle(client, staff.restaurantId);
     const [tables, waiters, reservations, audit] = await Promise.all([
-      query(`SELECT t.id, t.table_number, t.capacity, t.status, t.needs_attention, t.current_session_id, t.assigned_waiter_id,
+      query(`SELECT t.id, t.table_number, t.capacity, t.status, t.needs_attention, t.current_session_id, t.access_code AS session_access_code, t.assigned_waiter_id,
         json_build_object('user_id', w.user_id, 'name', w.name) AS assigned_waiter,
         ARRAY(SELECT gt.table_number FROM tables gt WHERE gt.current_session_id = t.current_session_id AND gt.restaurant_id = t.restaurant_id ORDER BY gt.table_number) AS group_table_numbers,
         (SELECT count(*)::int FROM order_items oi JOIN orders o ON o.id = oi.order_id AND o.restaurant_id = oi.restaurant_id WHERE o.session_id = t.current_session_id AND o.restaurant_id = t.restaurant_id AND oi.delivered_at IS NULL AND o.status NOT IN ('delivered','cancelled')) AS pending_order_count,

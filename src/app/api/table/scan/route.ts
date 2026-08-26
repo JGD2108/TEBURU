@@ -23,7 +23,7 @@ export async function POST(request: Request) {
       ? await openReservationTables(client, tableId, reservation_code.trim(), restaurantId)
       : await openTables(client, null, [tableId], 'qr', restaurantId);
     await client.query('COMMIT');
-    return NextResponse.json({ success: true, data: { session_id: opened.session_id, session_code: 'session_code' in opened ? opened.session_code : undefined, requires_code: true, reused: opened.reused } });
+    return NextResponse.json({ success: true, data: { session_id: opened.session_id, requires_code: true, reused: opened.reused } });
   } catch (error) {
     if (client) await client.query('ROLLBACK').catch(() => undefined);
     const code = error instanceof TableOperationError ? error.code : 'INTERNAL_ERROR';

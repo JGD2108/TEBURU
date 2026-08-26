@@ -18,7 +18,7 @@ type SalonPayload = { data?: TableRecord[]; ready_item_alerts?: ReadyAlert[]; er
 const selfAssignEndpoint = '/api/table/assign';
 const orderStatusLabel = (status?: string | null) => ({ pending: 'Pendiente', preparing: 'En preparación', ready: 'Listo para entregar', delivered: 'Entregado', cancelled: 'Cancelado' }[status ?? ''] ?? status ?? 'Sin estado');
 
-export default function WaiterPanel() {
+export default function WaiterPanel({ role }: { role: 'admin' | 'waiter' }) {
   const [tables, setTables] = useState<TableRecord[]>([]);
   const [billSplits, setBillSplits] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -37,7 +37,7 @@ export default function WaiterPanel() {
   const loadTables = useCallback(async () => {
     setLoading(true);
     try {
-      const [res, billsRes, noticesRes] = await Promise.all([staffFetch('/api/salon'), staffFetch('/api/bill-splits'), staffFetch('/api/table/notifications')]);
+      const [res, billsRes, noticesRes] = await Promise.all([staffFetch('/api/salon'), staffFetch('/api/bill-splits'), role === 'waiter' ? staffFetch('/api/table/notifications') : Promise.resolve(null)]);
       const payload = await res.json() as SalonPayload;
       if (!res.ok) throw new Error(payload.error || 'No se pudo actualizar el salón');
       if (Array.isArray(payload.data)) { setTables(payload.data); setSyncError(null); }
@@ -47,9 +47,9 @@ export default function WaiterPanel() {
       seenReadyItemIds.current = new Set(nextAlerts.map((alert) => alert.order_item_id));
       setReadyAlerts(nextAlerts);
       if (billsRes.ok) setBillSplits((await billsRes.json()).data ?? []);
-      if (noticesRes.ok) setAssignmentNotices((await noticesRes.json()).data ?? []);
+      if (noticesRes?.ok) setAssignmentNotices((await noticesRes.json()).data ?? []);
     } catch (err) { setSyncError(err instanceof Error ? err.message : 'No se pudo sincronizar el salón'); } finally { setLoading(false); }
-  }, []);
+  }, [role]);
 
   useEffect(() => {
     void supabase.auth.getSession().then(({ data }) => setCurrentUserId(data.session?.user.id ?? null));

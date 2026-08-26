@@ -126,7 +126,7 @@ export async function openTables(client: PoolClient, staff: StaffSession | null,
     const session = await lockSession(client, restaurantId, existing);
     if (!session) throw new TableOperationError('TABLE_UNAVAILABLE');
     if (staff && !staffMayOperate(staff, tables, session)) throw new TableOperationError('FORBIDDEN');
-    return { session_id: session.id, code: session.code, tables, reused: true };
+    return { session_id: session.id, code: session.code, session_access_code: session.code, tables, reused: true };
   }
   if (tables.some((table) => table.status !== 'available')) throw new TableOperationError('TABLE_UNAVAILABLE');
   if (staff && staff.role === 'waiter' && tables.some((table) => table.assigned_waiter_id !== staff.userId)) throw new TableOperationError('FORBIDDEN');
@@ -137,7 +137,7 @@ export async function openTables(client: PoolClient, staff: StaffSession | null,
   await client.query(`INSERT INTO session_tables (session_id, table_id, is_primary) SELECT $1, id, id = $2 FROM unnest($3::uuid[]) id`, [created.rows[0].id, tables[0].id, ids]);
   await client.query(`UPDATE tables SET status = 'occupied', current_session_id = $1, access_code = $2, needs_attention = false WHERE restaurant_id = $3 AND id = ANY($4::uuid[])`, [created.rows[0].id, accessCode, restaurantId, ids]);
   await recordTableOperation(client, { restaurantId, actorId: staff?.userId ?? null, operation: source === 'qr' ? 'qr_open' : 'open', tableIds: ids, sessionId: created.rows[0].id, next: { status: 'occupied', waiter_id: tables[0].assigned_waiter_id } });
-  return { session_id: created.rows[0].id, code: accessCode, tables, reused: false };
+  return { session_id: created.rows[0].id, code: accessCode, session_access_code: accessCode, tables, reused: false };
 }
 
 export async function regenerateCode(client: PoolClient, staff: StaffSession, tableId: string) {
@@ -149,7 +149,7 @@ export async function regenerateCode(client: PoolClient, staff: StaffSession, ta
   await client.query(`UPDATE sessions SET code = $1, session_credential_hash = $2, session_credential_issued_at = now(), session_credential_revoked_at = NULL WHERE id = $3 AND restaurant_id = $4`, [accessCode, sessionCredentialHash(accessCode), session.id, staff.restaurantId]);
   await client.query(`UPDATE tables SET access_code = $1 WHERE restaurant_id = $2 AND current_session_id = $3`, [accessCode, staff.restaurantId, session.id]);
   await recordTableOperation(client, { restaurantId: staff.restaurantId, actorId: staff.userId, operation: 'code_regenerated', tableIds: tableIds(tables), sessionId: session.id });
-  return { session_id: session.id, code: accessCode, table_ids: tableIds(tables) };
+  return { session_id: session.id, code: accessCode, session_access_code: accessCode, table_ids: tableIds(tables) };
 }
 
 export async function closeGroup(client: PoolClient, staff: StaffSession, tableId: string, force: boolean, reason?: string, approvedItemIds?: string[]) {

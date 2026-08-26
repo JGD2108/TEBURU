@@ -125,8 +125,8 @@
     "semantic_hash": ""
   },
   "src/app/api/table/attention/route.ts": {
-    "mtime": 1786056676.7626748,
-    "ast_hash": "bf3d104c54fb5e4c9f1f4d0da4a45c48",
+    "mtime": 1787754708.468633,
+    "ast_hash": "a62246838c5a9457e7fedf07b2159462",
     "semantic_hash": ""
   },
   "src/app/api/table/checkout/route.ts": {
@@ -155,8 +155,8 @@
     "semantic_hash": ""
   },
   "src/app/t/[table_id]/menu/page.tsx": {
-    "mtime": 1787676916.0060613,
-    "ast_hash": "8c7a04e7cb69e32660ce455073a21153",
+    "mtime": 1787755086.9794114,
+    "ast_hash": "782ebfb3b3edfedfde4ee776bf9c16da",
     "semantic_hash": ""
   },
   "src/app/t/[table_id]/page.tsx": {
@@ -205,8 +205,8 @@
     "semantic_hash": ""
   },
   "src/components/admin/WaiterPanel.tsx": {
-    "mtime": 1787752912.0503356,
-    "ast_hash": "87bd3174d9f8af73b9e6f09012f44f90",
+    "mtime": 1787754774.389679,
+    "ast_hash": "6fdcd8126b4b614e34cc0740cbe4c7ee",
     "semantic_hash": ""
   },
   "src/lib/db.ts": {
@@ -1370,8 +1370,8 @@
     "semantic_hash": ""
   },
   "src/components/admin/WaiterPanel.test.ts": {
-    "mtime": 1787752940.5331154,
-    "ast_hash": "915d56fee8bb6233f942bca39ffa948a",
+    "mtime": 1787754821.5614686,
+    "ast_hash": "f1e38ffb13321b3df537dfce231784bc",
     "semantic_hash": ""
   },
   "src/lib/ready-item-alerts.ts": {
@@ -1665,8 +1665,8 @@
     "semantic_hash": ""
   },
   "openspec/changes/fix-table-session-code-and-forced-close/tasks.md": {
-    "mtime": 1787753524.7185075,
-    "ast_hash": "2f8e03e3e5757cc7ba5c3eeb12b21d18",
+    "mtime": 1787753634.9015546,
+    "ast_hash": "04ba8bfdde867df394f28c2770be18ba",
     "semantic_hash": ""
   },
   "openspec/specs/admin-operations-and-data-reset/spec.md": {
@@ -1677,6 +1677,66 @@
   "openspec/specs/kitchen-status-board-and-waiter-alerts/spec.md": {
     "mtime": 1787751725.617022,
     "ast_hash": "e0742598ab3fb25e6ed5cf342f0dd0ee",
+    "semantic_hash": ""
+  },
+  "src/app/api/table/attention/acknowledge/route.test.ts": {
+    "mtime": 1787754648.182264,
+    "ast_hash": "28920925042c0509cfb3b09ca0395194",
+    "semantic_hash": ""
+  },
+  "src/app/api/table/attention/acknowledge/route.ts": {
+    "mtime": 1787754708.471625,
+    "ast_hash": "3888ab8a332c5548ed9cef59e7101714",
+    "semantic_hash": ""
+  },
+  "src/app/api/table/attention/route.test.ts": {
+    "mtime": 1787754821.5544658,
+    "ast_hash": "fb2082e9da242691992cddf8d85ff445",
+    "semantic_hash": ""
+  },
+  "src/app/t/[table_id]/menu/page.test.ts": {
+    "mtime": 1787754821.5564682,
+    "ast_hash": "68fe57c3a35f20d4cd4932a88e7ee8e5",
+    "semantic_hash": ""
+  },
+  "src/lib/customer-menu.test.ts": {
+    "mtime": 1787754648.1787887,
+    "ast_hash": "54e6186c79e4d81066ac0dd0515cb70c",
+    "semantic_hash": ""
+  },
+  "src/lib/customer-menu.ts": {
+    "mtime": 1787754648.1777892,
+    "ast_hash": "209a014701a8c3c13bfb5b8723e79115",
+    "semantic_hash": ""
+  },
+  "openspec/changes/improve-mobile-customer-ordering-and-attention/.openspec.yaml": {
+    "mtime": 1787754373.4262643,
+    "ast_hash": "fa5eda85798b0a1fdda0e72821b38a3a",
+    "semantic_hash": ""
+  },
+  "openspec/changes/improve-mobile-customer-ordering-and-attention/design.md": {
+    "mtime": 1787754470.975079,
+    "ast_hash": "427d149aaafeb40af799ce65ab64db6e",
+    "semantic_hash": ""
+  },
+  "openspec/changes/improve-mobile-customer-ordering-and-attention/proposal.md": {
+    "mtime": 1787754401.480585,
+    "ast_hash": "e23c5a6fe12352c4c6c97f58bb85b7ea",
+    "semantic_hash": ""
+  },
+  "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/mobile-customer-ordering-experience/spec.md": {
+    "mtime": 1787754470.9730778,
+    "ast_hash": "2d1fdce7c7f1e3becddadb9e669881be",
+    "semantic_hash": ""
+  },
+  "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/waiter-table-management/spec.md": {
+    "mtime": 1787754470.9740772,
+    "ast_hash": "bffdcb77914f360bd4de86a6a3a0313f",
+    "semantic_hash": ""
+  },
+  "openspec/changes/improve-mobile-customer-ordering-and-attention/tasks.md": {
+    "mtime": 1787754495.742301,
+    "ast_hash": "43c1fd4f9db70d0acf716aeca77c3c42",
     "semantic_hash": ""
   }
 }

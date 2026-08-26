@@ -1741,8 +1741,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_app_admin_page_admindashboard",
-      "community": 64,
-      "community_name": "admin/page.tsx",
+      "community": 147,
+      "community_name": "isLocalDemo",
       "norm_label": "admindashboard()"
     },
     {
@@ -2134,8 +2134,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_id_publish_route",
-      "community": 194,
-      "community_name": "jsonSuccess",
+      "community": 232,
+      "community_name": "publish/route.ts",
       "norm_label": "publish/route.ts"
     },
     {
@@ -2146,8 +2146,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_id_publish_route_post",
-      "community": 194,
-      "community_name": "jsonSuccess",
+      "community": 232,
+      "community_name": "publish/route.ts",
       "norm_label": "post()"
     },
     {
@@ -2250,8 +2250,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_id_source_route",
-      "community": 194,
-      "community_name": "jsonSuccess",
+      "community": 212,
+      "community_name": "finalize/route.ts",
       "norm_label": "source/route.ts"
     },
     {
@@ -2273,7 +2273,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_finalize_route",
-      "community": 113,
+      "community": 212,
       "community_name": "finalize/route.ts",
       "norm_label": "finalize/route.ts"
     },
@@ -2286,7 +2286,7 @@
       "_callable_class": true,
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_finalize_route_authorization",
-      "community": 113,
+      "community": 212,
       "community_name": "finalize/route.ts",
       "norm_label": "authorization"
     },
@@ -2299,7 +2299,7 @@
       "_callable_class": true,
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_finalize_route_storageobjectinfo",
-      "community": 113,
+      "community": 212,
       "community_name": "finalize/route.ts",
       "norm_label": "storageobjectinfo"
     },
@@ -2311,7 +2311,7 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_finalize_route_validatestoredpdf",
-      "community": 113,
+      "community": 212,
       "community_name": "finalize/route.ts",
       "norm_label": "validatestoredpdf()"
     },
@@ -2323,7 +2323,7 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_finalize_route_verifyauthorizedupload",
-      "community": 113,
+      "community": 212,
       "community_name": "finalize/route.ts",
       "norm_label": "verifyauthorizedupload()"
     },
@@ -2336,7 +2336,7 @@
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_finalize_route_post",
       "community": 113,
-      "community_name": "finalize/route.ts",
+      "community_name": "admin/menu-import/route.ts",
       "norm_label": "post()"
     },
     {
@@ -2347,7 +2347,7 @@
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_route",
       "community": 113,
-      "community_name": "finalize/route.ts",
+      "community_name": "admin/menu-import/route.ts",
       "norm_label": "admin/menu-import/route.ts"
     },
     {
@@ -2358,8 +2358,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_route_get",
-      "community": 194,
-      "community_name": "jsonSuccess",
+      "community": 113,
+      "community_name": "admin/menu-import/route.ts",
       "norm_label": "get()"
     },
     {
@@ -2371,7 +2371,7 @@
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_route_post",
       "community": 113,
-      "community_name": "finalize/route.ts",
+      "community_name": "admin/menu-import/route.ts",
       "norm_label": "post()"
     },
     {
@@ -2451,7 +2451,7 @@
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_upload_authorizations_route",
       "community": 113,
-      "community_name": "finalize/route.ts",
+      "community_name": "admin/menu-import/route.ts",
       "norm_label": "upload-authorizations/route.ts"
     },
     {
@@ -2463,7 +2463,7 @@
       "_origin": "ast",
       "id": "src_app_api_admin_menu_import_upload_authorizations_route_post",
       "community": 113,
-      "community_name": "finalize/route.ts",
+      "community_name": "admin/menu-import/route.ts",
       "norm_label": "post()"
     },
     {
@@ -2842,7 +2842,7 @@
       "_origin": "ast",
       "id": "src_app_api_admin_table_operations_actions_route",
       "community": 209,
-      "community_name": "table-operations.ts",
+      "community_name": "table/operations/route.ts",
       "norm_label": "actions/route.ts"
     },
     {
@@ -2935,7 +2935,7 @@
       "_origin": "ast",
       "id": "src_app_api_auth_destination_route_test",
       "community": 224,
-      "community_name": "logger.ts",
+      "community_name": "destination/route.ts",
       "norm_label": "destination/route.test.ts"
     },
     {
@@ -2946,7 +2946,7 @@
       "_origin": "ast",
       "id": "src_app_api_auth_destination_route_test_requireauthenticateduser_query_logger",
       "community": 224,
-      "community_name": "logger.ts",
+      "community_name": "destination/route.ts",
       "norm_label": "{ requireauthenticateduser, query, logger }"
     },
     {
@@ -2957,7 +2957,7 @@
       "_origin": "ast",
       "id": "src_app_api_auth_destination_route",
       "community": 224,
-      "community_name": "logger.ts",
+      "community_name": "destination/route.ts",
       "norm_label": "destination/route.ts"
     },
     {
@@ -2970,7 +2970,7 @@
       "_origin": "ast",
       "id": "src_app_api_auth_destination_route_accessrow",
       "community": 224,
-      "community_name": "logger.ts",
+      "community_name": "destination/route.ts",
       "norm_label": "accessrow"
     },
     {
@@ -2982,7 +2982,7 @@
       "_origin": "ast",
       "id": "src_app_api_auth_destination_route_get",
       "community": 224,
-      "community_name": "logger.ts",
+      "community_name": "destination/route.ts",
       "norm_label": "get()"
     },
     {
@@ -3061,8 +3061,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_app_api_history_route",
-      "community": 87,
-      "community_name": "isAuthorizationFailure",
+      "community": 170,
+      "community_name": "salon/route.ts",
       "norm_label": "history/route.ts"
     },
     {
@@ -3073,8 +3073,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_app_api_history_route_get",
-      "community": 87,
-      "community_name": "isAuthorizationFailure",
+      "community": 170,
+      "community_name": "salon/route.ts",
       "norm_label": "get()"
     },
     {
@@ -3084,8 +3084,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_app_api_internal_maintenance_guest_sessions_route",
-      "community": 224,
-      "community_name": "logger.ts",
+      "community": 212,
+      "community_name": "finalize/route.ts",
       "norm_label": "guest-sessions/route.ts"
     },
     {
@@ -3096,8 +3096,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_app_api_internal_maintenance_guest_sessions_route_authorized",
-      "community": 224,
-      "community_name": "logger.ts",
+      "community": 212,
+      "community_name": "finalize/route.ts",
       "norm_label": "authorized()"
     },
     {
@@ -3108,8 +3108,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_app_api_internal_maintenance_guest_sessions_route_get",
-      "community": 224,
-      "community_name": "logger.ts",
+      "community": 212,
+      "community_name": "finalize/route.ts",
       "norm_label": "get()"
     },
     {
@@ -3119,8 +3119,8 @@
       "source_location": "L38",
       "_origin": "ast",
       "id": "src_app_api_internal_maintenance_guest_sessions_route_post",
-      "community": 224,
-      "community_name": "logger.ts",
+      "community": 212,
+      "community_name": "finalize/route.ts",
       "norm_label": "post"
     },
     {
@@ -3703,8 +3703,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_app_api_public_settings_route",
-      "community": 212,
-      "community_name": "dispatcher.ts",
+      "community": 194,
+      "community_name": "jsonSuccess",
       "norm_label": "public/settings/route.ts"
     },
     {
@@ -4027,8 +4027,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_app_api_staff_route_get",
-      "community": 155,
-      "community_name": "auth.ts",
+      "community": 87,
+      "community_name": "isAuthorizationFailure",
       "norm_label": "get()"
     },
     {
@@ -4063,7 +4063,7 @@
       "_origin": "ast",
       "id": "src_app_api_table_activate_route_test",
       "community": 209,
-      "community_name": "table-operations.ts",
+      "community_name": "table/operations/route.ts",
       "norm_label": "activate/route.test.ts"
     },
     {
@@ -4074,7 +4074,7 @@
       "_origin": "ast",
       "id": "src_app_api_table_activate_route_test_requirerole_getpoolclient_activatetables_client",
       "community": 209,
-      "community_name": "table-operations.ts",
+      "community_name": "table/operations/route.ts",
       "norm_label": "{ requirerole, getpoolclient, activatetables, client }"
     },
     {
@@ -4086,7 +4086,7 @@
       "_origin": "ast",
       "id": "src_app_api_table_activate_route_test_requestfor",
       "community": 209,
-      "community_name": "table-operations.ts",
+      "community_name": "table/operations/route.ts",
       "norm_label": "requestfor()"
     },
     {
@@ -4097,7 +4097,7 @@
       "_origin": "ast",
       "id": "src_app_api_table_activate_route",
       "community": 209,
-      "community_name": "table-operations.ts",
+      "community_name": "table/operations/route.ts",
       "norm_label": "activate/route.ts"
     },
     {
@@ -4108,7 +4108,7 @@
       "_origin": "ast",
       "id": "src_app_api_table_activate_route_messages",
       "community": 209,
-      "community_name": "table-operations.ts",
+      "community_name": "table/operations/route.ts",
       "norm_label": "messages"
     },
     {
@@ -4120,7 +4120,7 @@
       "_origin": "ast",
       "id": "src_app_api_table_activate_route_post",
       "community": 209,
-      "community_name": "table-operations.ts",
+      "community_name": "table/operations/route.ts",
       "norm_label": "post()"
     },
     {
@@ -4131,7 +4131,7 @@
       "_origin": "ast",
       "id": "src_app_api_table_assign_route",
       "community": 208,
-      "community_name": "table/assign/route.ts",
+      "community_name": "table-operations.ts",
       "norm_label": "table/assign/route.ts"
     },
     {
@@ -4142,7 +4142,7 @@
       "_origin": "ast",
       "id": "src_app_api_table_assign_route_messages",
       "community": 208,
-      "community_name": "table/assign/route.ts",
+      "community_name": "table-operations.ts",
       "norm_label": "messages"
     },
     {
@@ -4154,7 +4154,7 @@
       "_origin": "ast",
       "id": "src_app_api_table_assign_route_post",
       "community": 208,
-      "community_name": "table/assign/route.ts",
+      "community_name": "table-operations.ts",
       "norm_label": "post()"
     },
     {
@@ -4166,8 +4166,110 @@
       "_origin": "ast",
       "id": "src_app_api_table_assign_route_delete",
       "community": 208,
-      "community_name": "table/assign/route.ts",
+      "community_name": "table-operations.ts",
       "norm_label": "delete()"
+    },
+    {
+      "label": "acknowledge/route.test.ts",
+      "file_type": "code",
+      "source_file": "src/app/api/table/attention/acknowledge/route.test.ts",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "src_app_api_table_attention_acknowledge_route_test",
+      "community": 209,
+      "community_name": "table/operations/route.ts",
+      "norm_label": "acknowledge/route.test.ts"
+    },
+    {
+      "label": "{ requireRole, getPoolClient, client }",
+      "file_type": "code",
+      "source_file": "src/app/api/table/attention/acknowledge/route.test.ts",
+      "source_location": "L3",
+      "_origin": "ast",
+      "id": "src_app_api_table_attention_acknowledge_route_test_requirerole_getpoolclient_client",
+      "community": 209,
+      "community_name": "table/operations/route.ts",
+      "norm_label": "{ requirerole, getpoolclient, client }"
+    },
+    {
+      "label": "request()",
+      "file_type": "code",
+      "source_file": "src/app/api/table/attention/acknowledge/route.test.ts",
+      "source_location": "L12",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "src_app_api_table_attention_acknowledge_route_test_request",
+      "community": 209,
+      "community_name": "table/operations/route.ts",
+      "norm_label": "request()"
+    },
+    {
+      "label": "activeTable",
+      "file_type": "code",
+      "source_file": "src/app/api/table/attention/acknowledge/route.test.ts",
+      "source_location": "L13",
+      "_origin": "ast",
+      "id": "src_app_api_table_attention_acknowledge_route_test_activetable",
+      "community": 209,
+      "community_name": "table/operations/route.ts",
+      "norm_label": "activetable"
+    },
+    {
+      "label": "acknowledge/route.ts",
+      "file_type": "code",
+      "source_file": "src/app/api/table/attention/acknowledge/route.ts",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "src_app_api_table_attention_acknowledge_route",
+      "community": 209,
+      "community_name": "table/operations/route.ts",
+      "norm_label": "acknowledge/route.ts"
+    },
+    {
+      "label": "POST()",
+      "file_type": "code",
+      "source_file": "src/app/api/table/attention/acknowledge/route.ts",
+      "source_location": "L7",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "src_app_api_table_attention_acknowledge_route_post",
+      "community": 209,
+      "community_name": "table/operations/route.ts",
+      "norm_label": "post()"
+    },
+    {
+      "label": "attention/route.test.ts",
+      "file_type": "code",
+      "source_file": "src/app/api/table/attention/route.test.ts",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "src_app_api_table_attention_route_test",
+      "community": 37,
+      "community_name": "guest-session.ts",
+      "norm_label": "attention/route.test.ts"
+    },
+    {
+      "label": "{ query, requireGuestSession }",
+      "file_type": "code",
+      "source_file": "src/app/api/table/attention/route.test.ts",
+      "source_location": "L3",
+      "_origin": "ast",
+      "id": "src_app_api_table_attention_route_test_query_requireguestsession",
+      "community": 37,
+      "community_name": "guest-session.ts",
+      "norm_label": "{ query, requireguestsession }"
+    },
+    {
+      "label": "request()",
+      "file_type": "code",
+      "source_file": "src/app/api/table/attention/route.test.ts",
+      "source_location": "L9",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "src_app_api_table_attention_route_test_request",
+      "community": 37,
+      "community_name": "guest-session.ts",
+      "norm_label": "request()"
     },
     {
       "label": "attention/route.ts",
@@ -4258,7 +4360,7 @@
       "_origin": "ast",
       "id": "src_app_api_table_checkout_route_test",
       "community": 209,
-      "community_name": "table-operations.ts",
+      "community_name": "table/operations/route.ts",
       "norm_label": "checkout/route.test.ts"
     },
     {
@@ -4269,7 +4371,7 @@
       "_origin": "ast",
       "id": "src_app_api_table_checkout_route_test_getpoolclient_requirerole_client",
       "community": 209,
-      "community_name": "table-operations.ts",
+      "community_name": "table/operations/route.ts",
       "norm_label": "{ getpoolclient, requirerole, client }"
     },
     {
@@ -4281,7 +4383,7 @@
       "_origin": "ast",
       "id": "src_app_api_table_checkout_route_test_requestfor",
       "community": 209,
-      "community_name": "table-operations.ts",
+      "community_name": "table/operations/route.ts",
       "norm_label": "requestfor()"
     },
     {
@@ -4292,7 +4394,7 @@
       "_origin": "ast",
       "id": "src_app_api_table_checkout_route",
       "community": 209,
-      "community_name": "table-operations.ts",
+      "community_name": "table/operations/route.ts",
       "norm_label": "checkout/route.ts"
     },
     {
@@ -4304,7 +4406,7 @@
       "_origin": "ast",
       "id": "src_app_api_table_checkout_route_post",
       "community": 209,
-      "community_name": "table-operations.ts",
+      "community_name": "table/operations/route.ts",
       "norm_label": "post()"
     },
     {
@@ -4420,7 +4522,7 @@
       "_origin": "ast",
       "id": "src_app_api_table_operations_route_test",
       "community": 209,
-      "community_name": "table-operations.ts",
+      "community_name": "table/operations/route.ts",
       "norm_label": "operations/route.test.ts"
     },
     {
@@ -4431,7 +4533,7 @@
       "_origin": "ast",
       "id": "src_app_api_table_operations_route_test_getpoolclient_requirerole_closegroup",
       "community": 209,
-      "community_name": "table-operations.ts",
+      "community_name": "table/operations/route.ts",
       "norm_label": "{ getpoolclient, requirerole, closegroup }"
     },
     {
@@ -4442,7 +4544,7 @@
       "_origin": "ast",
       "id": "src_app_api_table_operations_route",
       "community": 209,
-      "community_name": "table-operations.ts",
+      "community_name": "table/operations/route.ts",
       "norm_label": "table/operations/route.ts"
     },
     {
@@ -4453,7 +4555,7 @@
       "_origin": "ast",
       "id": "src_app_api_table_operations_route_messages",
       "community": 209,
-      "community_name": "table-operations.ts",
+      "community_name": "table/operations/route.ts",
       "norm_label": "messages"
     },
     {
@@ -4465,7 +4567,7 @@
       "_origin": "ast",
       "id": "src_app_api_table_operations_route_failure",
       "community": 209,
-      "community_name": "table-operations.ts",
+      "community_name": "table/operations/route.ts",
       "norm_label": "failure()"
     },
     {
@@ -4478,7 +4580,7 @@
       "_origin": "ast",
       "id": "src_app_api_table_operations_route_groupoperationresult",
       "community": 209,
-      "community_name": "table-operations.ts",
+      "community_name": "table/operations/route.ts",
       "norm_label": "groupoperationresult"
     },
     {
@@ -4490,7 +4592,7 @@
       "_origin": "ast",
       "id": "src_app_api_table_operations_route_runoncepertablegroup",
       "community": 209,
-      "community_name": "table-operations.ts",
+      "community_name": "table/operations/route.ts",
       "norm_label": "runoncepertablegroup()"
     },
     {
@@ -4502,7 +4604,7 @@
       "_origin": "ast",
       "id": "src_app_api_table_operations_route_post",
       "community": 209,
-      "community_name": "table-operations.ts",
+      "community_name": "table/operations/route.ts",
       "norm_label": "post()"
     },
     {
@@ -4512,8 +4614,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_app_api_table_orders_route",
-      "community": 170,
-      "community_name": "salon/route.ts",
+      "community": 37,
+      "community_name": "guest-session.ts",
       "norm_label": "orders/route.ts"
     },
     {
@@ -4524,8 +4626,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_app_api_table_orders_route_get",
-      "community": 170,
-      "community_name": "salon/route.ts",
+      "community": 37,
+      "community_name": "guest-session.ts",
       "norm_label": "get()"
     },
     {
@@ -4557,7 +4659,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_app_api_table_scan_route",
-      "community": 209,
+      "community": 208,
       "community_name": "table-operations.ts",
       "norm_label": "scan/route.ts"
     },
@@ -4569,7 +4671,7 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_app_api_table_scan_route_fingerprint",
-      "community": 209,
+      "community": 208,
       "community_name": "table-operations.ts",
       "norm_label": "fingerprint()"
     },
@@ -4581,7 +4683,7 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_app_api_table_scan_route_post",
-      "community": 209,
+      "community": 208,
       "community_name": "table-operations.ts",
       "norm_label": "post()"
     },
@@ -4783,39 +4885,61 @@
       "norm_label": "platformpage()"
     },
     {
+      "label": "page.test.ts",
+      "file_type": "code",
+      "source_file": "src/app/t/[table_id]/menu/page.test.ts",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "src_app_t_table_id_menu_page_test",
+      "community": 236,
+      "community_name": "page.test.ts",
+      "norm_label": "page.test.ts"
+    },
+    {
+      "label": "source",
+      "file_type": "code",
+      "source_file": "src/app/t/[table_id]/menu/page.test.ts",
+      "source_location": "L4",
+      "_origin": "ast",
+      "id": "src_app_t_table_id_menu_page_test_source",
+      "community": 236,
+      "community_name": "page.test.ts",
+      "norm_label": "source"
+    },
+    {
       "label": "menu/page.tsx",
       "file_type": "code",
       "source_file": "src/app/t/[table_id]/menu/page.tsx",
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_app_t_table_id_menu_page",
-      "community": 147,
-      "community_name": "isLocalDemo",
+      "community": 231,
+      "community_name": "menu/page.tsx",
       "norm_label": "menu/page.tsx"
     },
     {
       "label": "CartItem",
       "file_type": "code",
       "source_file": "src/app/t/[table_id]/menu/page.tsx",
-      "source_location": "L10",
+      "source_location": "L11",
       "_callable": true,
       "_callable_class": true,
       "_origin": "ast",
       "id": "src_app_t_table_id_menu_page_cartitem",
-      "community": 147,
-      "community_name": "isLocalDemo",
+      "community": 231,
+      "community_name": "menu/page.tsx",
       "norm_label": "cartitem"
     },
     {
       "label": "TableMenu()",
       "file_type": "code",
       "source_file": "src/app/t/[table_id]/menu/page.tsx",
-      "source_location": "L19",
+      "source_location": "L20",
       "_callable": true,
       "_origin": "ast",
       "id": "src_app_t_table_id_menu_page_tablemenu",
-      "community": 147,
-      "community_name": "isLocalDemo",
+      "community": 231,
+      "community_name": "menu/page.tsx",
       "norm_label": "tablemenu()"
     },
     {
@@ -5580,8 +5704,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_components_admin_menuimportpanel_staffjson",
-      "community": 141,
-      "community_name": "api-client.ts",
+      "community": 71,
+      "community_name": "MenuImportPanel.tsx",
       "norm_label": "staffjson()"
     },
     {
@@ -6571,8 +6695,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_lib_api_response",
-      "community": 113,
-      "community_name": "finalize/route.ts",
+      "community": 194,
+      "community_name": "jsonSuccess",
       "norm_label": "api-response.ts"
     },
     {
@@ -6585,7 +6709,7 @@
       "_origin": "ast",
       "id": "src_lib_api_response_apierrorcode",
       "community": 113,
-      "community_name": "finalize/route.ts",
+      "community_name": "admin/menu-import/route.ts",
       "norm_label": "apierrorcode"
     },
     {
@@ -6597,7 +6721,7 @@
       "_origin": "ast",
       "id": "src_lib_api_response_requestid",
       "community": 113,
-      "community_name": "finalize/route.ts",
+      "community_name": "admin/menu-import/route.ts",
       "norm_label": "requestid()"
     },
     {
@@ -6644,8 +6768,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_api_response_readjsonobject",
-      "community": 113,
-      "community_name": "finalize/route.ts",
+      "community": 137,
+      "community_name": "menu-import-analysis/route.ts",
       "norm_label": "readjsonobject()"
     },
     {
@@ -6704,8 +6828,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_auth_authclient",
-      "community": 155,
-      "community_name": "auth.ts",
+      "community": 224,
+      "community_name": "destination/route.ts",
       "norm_label": "authclient()"
     },
     {
@@ -6716,8 +6840,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_auth_requireauthenticateduser",
-      "community": 155,
-      "community_name": "auth.ts",
+      "community": 224,
+      "community_name": "destination/route.ts",
       "norm_label": "requireauthenticateduser()"
     },
     {
@@ -6858,7 +6982,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_lib_credential_separation_test",
-      "community": 209,
+      "community": 208,
       "community_name": "table-operations.ts",
       "norm_label": "credential-separation.test.ts"
     },
@@ -6870,9 +6994,93 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_credential_separation_test_reservationclient",
-      "community": 209,
+      "community": 208,
       "community_name": "table-operations.ts",
       "norm_label": "reservationclient()"
+    },
+    {
+      "label": "customer-menu.test.ts",
+      "file_type": "code",
+      "source_file": "src/lib/customer-menu.test.ts",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "src_lib_customer_menu_test",
+      "community": 231,
+      "community_name": "menu/page.tsx",
+      "norm_label": "customer-menu.test.ts"
+    },
+    {
+      "label": "customer-menu.ts",
+      "file_type": "code",
+      "source_file": "src/lib/customer-menu.ts",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "src_lib_customer_menu",
+      "community": 231,
+      "community_name": "menu/page.tsx",
+      "norm_label": "customer-menu.ts"
+    },
+    {
+      "label": "CustomerDish",
+      "file_type": "code",
+      "source_file": "src/lib/customer-menu.ts",
+      "source_location": "L1",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "src_lib_customer_menu_customerdish",
+      "community": 231,
+      "community_name": "menu/page.tsx",
+      "norm_label": "customerdish"
+    },
+    {
+      "label": "CatalogItem",
+      "file_type": "code",
+      "source_file": "src/lib/customer-menu.ts",
+      "source_location": "L12",
+      "_callable": true,
+      "_callable_class": true,
+      "_origin": "ast",
+      "id": "src_lib_customer_menu_catalogitem",
+      "community": 231,
+      "community_name": "menu/page.tsx",
+      "norm_label": "catalogitem"
+    },
+    {
+      "label": "optionalText()",
+      "file_type": "code",
+      "source_file": "src/lib/customer-menu.ts",
+      "source_location": "L22",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "src_lib_customer_menu_optionaltext",
+      "community": 231,
+      "community_name": "menu/page.tsx",
+      "norm_label": "optionaltext()"
+    },
+    {
+      "label": "customerDishFromCatalog()",
+      "file_type": "code",
+      "source_file": "src/lib/customer-menu.ts",
+      "source_location": "L26",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "src_lib_customer_menu_customerdishfromcatalog",
+      "community": 231,
+      "community_name": "menu/page.tsx",
+      "norm_label": "customerdishfromcatalog()"
+    },
+    {
+      "label": "formatCustomerPrice()",
+      "file_type": "code",
+      "source_file": "src/lib/customer-menu.ts",
+      "source_location": "L46",
+      "_callable": true,
+      "_origin": "ast",
+      "id": "src_lib_customer_menu_formatcustomerprice",
+      "community": 231,
+      "community_name": "menu/page.tsx",
+      "norm_label": "formatcustomerprice()"
     },
     {
       "label": "db.ts",
@@ -7125,8 +7333,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_lib_logger",
-      "community": 224,
-      "community_name": "logger.ts",
+      "community": 212,
+      "community_name": "finalize/route.ts",
       "norm_label": "logger.ts"
     },
     {
@@ -7138,8 +7346,8 @@
       "_callable_class": true,
       "_origin": "ast",
       "id": "src_lib_logger_logfields",
-      "community": 224,
-      "community_name": "logger.ts",
+      "community": 212,
+      "community_name": "finalize/route.ts",
       "norm_label": "logfields"
     },
     {
@@ -7150,8 +7358,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_logger_write",
-      "community": 224,
-      "community_name": "logger.ts",
+      "community": 212,
+      "community_name": "finalize/route.ts",
       "norm_label": "write()"
     },
     {
@@ -7161,8 +7369,8 @@
       "source_location": "L10",
       "_origin": "ast",
       "id": "src_lib_logger_logger",
-      "community": 224,
-      "community_name": "logger.ts",
+      "community": 212,
+      "community_name": "finalize/route.ts",
       "norm_label": "logger"
     },
     {
@@ -7173,7 +7381,7 @@
       "_origin": "ast",
       "id": "src_lib_menu_import_errors",
       "community": 113,
-      "community_name": "finalize/route.ts",
+      "community_name": "admin/menu-import/route.ts",
       "norm_label": "menu-import-errors.ts"
     },
     {
@@ -7186,7 +7394,7 @@
       "_origin": "ast",
       "id": "src_lib_menu_import_errors_databaseerror",
       "community": 113,
-      "community_name": "finalize/route.ts",
+      "community_name": "admin/menu-import/route.ts",
       "norm_label": "databaseerror"
     },
     {
@@ -7198,7 +7406,7 @@
       "_origin": "ast",
       "id": "src_lib_menu_import_errors_menuimportdatabasefailure",
       "community": 113,
-      "community_name": "finalize/route.ts",
+      "community_name": "admin/menu-import/route.ts",
       "norm_label": "menuimportdatabasefailure()"
     },
     {
@@ -7208,7 +7416,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_lib_menu_import_storage",
-      "community": 113,
+      "community": 212,
       "community_name": "finalize/route.ts",
       "norm_label": "menu-import-storage.ts"
     },
@@ -7219,7 +7427,7 @@
       "source_location": "L3",
       "_origin": "ast",
       "id": "src_lib_menu_import_storage_menuimportbucket",
-      "community": 113,
+      "community": 212,
       "community_name": "finalize/route.ts",
       "norm_label": "menuimportbucket"
     },
@@ -7232,7 +7440,7 @@
       "_origin": "ast",
       "id": "src_lib_menu_import_storage_menuimportstorage",
       "community": 212,
-      "community_name": "dispatcher.ts",
+      "community_name": "finalize/route.ts",
       "norm_label": "menuimportstorage()"
     },
     {
@@ -7244,7 +7452,7 @@
       "_origin": "ast",
       "id": "src_lib_menu_import_storage_ensuremenuimportbucket",
       "community": 113,
-      "community_name": "finalize/route.ts",
+      "community_name": "admin/menu-import/route.ts",
       "norm_label": "ensuremenuimportbucket()"
     },
     {
@@ -7299,8 +7507,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_lib_menu_import",
-      "community": 212,
-      "community_name": "dispatcher.ts",
+      "community": 232,
+      "community_name": "publish/route.ts",
       "norm_label": "menu-import.ts"
     },
     {
@@ -7311,7 +7519,7 @@
       "_origin": "ast",
       "id": "src_lib_menu_import_pdf_menu_max_bytes",
       "community": 212,
-      "community_name": "dispatcher.ts",
+      "community_name": "finalize/route.ts",
       "norm_label": "pdf_menu_max_bytes"
     },
     {
@@ -7321,8 +7529,8 @@
       "source_location": "L2",
       "_origin": "ast",
       "id": "src_lib_menu_import_pdfmenuimportstatuses",
-      "community": 212,
-      "community_name": "dispatcher.ts",
+      "community": 232,
+      "community_name": "publish/route.ts",
       "norm_label": "pdfmenuimportstatuses"
     },
     {
@@ -7334,8 +7542,8 @@
       "_callable_class": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_pdfmenuimportstatus",
-      "community": 212,
-      "community_name": "dispatcher.ts",
+      "community": 232,
+      "community_name": "publish/route.ts",
       "norm_label": "pdfmenuimportstatus"
     },
     {
@@ -7345,8 +7553,8 @@
       "source_location": "L4",
       "_origin": "ast",
       "id": "src_lib_menu_import_draftreviewstatuses",
-      "community": 212,
-      "community_name": "dispatcher.ts",
+      "community": 232,
+      "community_name": "publish/route.ts",
       "norm_label": "draftreviewstatuses"
     },
     {
@@ -7358,8 +7566,8 @@
       "_callable_class": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_draftreviewstatus",
-      "community": 212,
-      "community_name": "dispatcher.ts",
+      "community": 232,
+      "community_name": "publish/route.ts",
       "norm_label": "draftreviewstatus"
     },
     {
@@ -7371,8 +7579,8 @@
       "_callable_class": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_menuimportdraftresponse",
-      "community": 212,
-      "community_name": "dispatcher.ts",
+      "community": 232,
+      "community_name": "publish/route.ts",
       "norm_label": "menuimportdraftresponse"
     },
     {
@@ -7383,8 +7591,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_validatepdfupload",
-      "community": 212,
-      "community_name": "dispatcher.ts",
+      "community": 113,
+      "community_name": "admin/menu-import/route.ts",
       "norm_label": "validatepdfupload()"
     },
     {
@@ -7395,8 +7603,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_validatepublicationinput",
-      "community": 194,
-      "community_name": "jsonSuccess",
+      "community": 232,
+      "community_name": "publish/route.ts",
       "norm_label": "validatepublicationinput()"
     },
     {
@@ -7417,8 +7625,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_lib_menu_import_analyzer_version",
-      "community": 183,
-      "community_name": "analyzer-version.ts",
+      "community": 113,
+      "community_name": "admin/menu-import/route.ts",
       "norm_label": "analyzer-version.ts"
     },
     {
@@ -7428,8 +7636,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_lib_menu_import_analyzer_version_menu_import_analyzer_v3",
-      "community": 183,
-      "community_name": "analyzer-version.ts",
+      "community": 113,
+      "community_name": "admin/menu-import/route.ts",
       "norm_label": "menu_import_analyzer_v3"
     },
     {
@@ -7439,8 +7647,8 @@
       "source_location": "L2",
       "_origin": "ast",
       "id": "src_lib_menu_import_analyzer_version_menu_import_analyzer_v4",
-      "community": 183,
-      "community_name": "analyzer-version.ts",
+      "community": 113,
+      "community_name": "admin/menu-import/route.ts",
       "norm_label": "menu_import_analyzer_v4"
     },
     {
@@ -7463,8 +7671,8 @@
       "_callable_class": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_analyzer_version_menuimportanalyzerversion",
-      "community": 183,
-      "community_name": "analyzer-version.ts",
+      "community": 113,
+      "community_name": "admin/menu-import/route.ts",
       "norm_label": "menuimportanalyzerversion"
     },
     {
@@ -7476,8 +7684,8 @@
       "_callable_class": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_analyzer_version_menuimportanalyzeroption",
-      "community": 183,
-      "community_name": "analyzer-version.ts",
+      "community": 113,
+      "community_name": "admin/menu-import/route.ts",
       "norm_label": "menuimportanalyzeroption"
     },
     {
@@ -7487,8 +7695,8 @@
       "source_location": "L7",
       "_origin": "ast",
       "id": "src_lib_menu_import_analyzer_version_visual_analyzer_options",
-      "community": 183,
-      "community_name": "analyzer-version.ts",
+      "community": 113,
+      "community_name": "admin/menu-import/route.ts",
       "norm_label": "visual_analyzer_options"
     },
     {
@@ -7498,8 +7706,8 @@
       "source_location": "L11",
       "_origin": "ast",
       "id": "src_lib_menu_import_analyzer_version_text_only_analyzer_option",
-      "community": 183,
-      "community_name": "analyzer-version.ts",
+      "community": 113,
+      "community_name": "admin/menu-import/route.ts",
       "norm_label": "text_only_analyzer_option"
     },
     {
@@ -7510,8 +7718,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_analyzer_version_istextonlyanalyzerenabled",
-      "community": 183,
-      "community_name": "analyzer-version.ts",
+      "community": 113,
+      "community_name": "admin/menu-import/route.ts",
       "norm_label": "istextonlyanalyzerenabled()"
     },
     {
@@ -7522,8 +7730,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_analyzer_version_menuimportanalyzeroptions",
-      "community": 183,
-      "community_name": "analyzer-version.ts",
+      "community": 113,
+      "community_name": "admin/menu-import/route.ts",
       "norm_label": "menuimportanalyzeroptions()"
     },
     {
@@ -7535,7 +7743,7 @@
       "_origin": "ast",
       "id": "src_lib_menu_import_analyzer_version_resolverequestedanalyzerversion",
       "community": 113,
-      "community_name": "finalize/route.ts",
+      "community_name": "admin/menu-import/route.ts",
       "norm_label": "resolverequestedanalyzerversion()"
     },
     {
@@ -7547,7 +7755,7 @@
       "_origin": "ast",
       "id": "src_lib_menu_import_analyzer_version_resolvedefaultadminanalyzerversion",
       "community": 113,
-      "community_name": "finalize/route.ts",
+      "community_name": "admin/menu-import/route.ts",
       "norm_label": "resolvedefaultadminanalyzerversion()"
     },
     {
@@ -7558,8 +7766,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_analyzer_version_resolveanalyzerversion",
-      "community": 183,
-      "community_name": "analyzer-version.ts",
+      "community": 113,
+      "community_name": "admin/menu-import/route.ts",
       "norm_label": "resolveanalyzerversion()"
     },
     {
@@ -7843,7 +8051,7 @@
       "_origin": "ast",
       "id": "src_lib_menu_import_dispatcher",
       "community": 212,
-      "community_name": "dispatcher.ts",
+      "community_name": "finalize/route.ts",
       "norm_label": "dispatcher.ts"
     },
     {
@@ -7856,7 +8064,7 @@
       "_origin": "ast",
       "id": "src_lib_menu_import_dispatcher_job",
       "community": 212,
-      "community_name": "dispatcher.ts",
+      "community_name": "finalize/route.ts",
       "norm_label": "job"
     },
     {
@@ -7869,7 +8077,7 @@
       "_origin": "ast",
       "id": "src_lib_menu_import_dispatcher_menuimportdispatchresult",
       "community": 212,
-      "community_name": "dispatcher.ts",
+      "community_name": "finalize/route.ts",
       "norm_label": "menuimportdispatchresult"
     },
     {
@@ -7881,7 +8089,7 @@
       "_origin": "ast",
       "id": "src_lib_menu_import_dispatcher_verifyprivatepdf",
       "community": 212,
-      "community_name": "dispatcher.ts",
+      "community_name": "finalize/route.ts",
       "norm_label": "verifyprivatepdf()"
     },
     {
@@ -7893,7 +8101,7 @@
       "_origin": "ast",
       "id": "src_lib_menu_import_dispatcher_readprivatepdf",
       "community": 212,
-      "community_name": "dispatcher.ts",
+      "community_name": "finalize/route.ts",
       "norm_label": "readprivatepdf()"
     },
     {
@@ -7905,7 +8113,7 @@
       "_origin": "ast",
       "id": "src_lib_menu_import_dispatcher_dispatchmenuimportanalysis",
       "community": 212,
-      "community_name": "dispatcher.ts",
+      "community_name": "finalize/route.ts",
       "norm_label": "dispatchmenuimportanalysis()"
     },
     {
@@ -8558,8 +8766,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_lib_menu_import_lineage_test",
-      "community": 183,
-      "community_name": "analyzer-version.ts",
+      "community": 113,
+      "community_name": "admin/menu-import/route.ts",
       "norm_label": "lineage.test.ts"
     },
     {
@@ -8618,8 +8826,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_lineage_isserverlineageid",
-      "community": 207,
-      "community_name": "persistDraft",
+      "community": 113,
+      "community_name": "admin/menu-import/route.ts",
       "norm_label": "isserverlineageid()"
     },
     {
@@ -8654,8 +8862,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_lineage_safelineageprojection",
-      "community": 83,
-      "community_name": "adapter.ts",
+      "community": 110,
+      "community_name": "types.ts",
       "norm_label": "safelineageprojection()"
     },
     {
@@ -10077,8 +10285,8 @@
       "_callable_class": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_text_only_evaluation_textonlyrequestbudget",
-      "community": 218,
-      "community_name": "TextOnlyRequestBudget",
+      "community": 182,
+      "community_name": "text-only-evaluation.test.ts",
       "norm_label": "textonlyrequestbudget"
     },
     {
@@ -10089,8 +10297,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_text_only_evaluation_textonlyrequestbudget_consume",
-      "community": 218,
-      "community_name": "TextOnlyRequestBudget",
+      "community": 182,
+      "community_name": "text-only-evaluation.test.ts",
       "norm_label": ".consume()"
     },
     {
@@ -10101,8 +10309,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_text_only_evaluation_textonlyrequestbudget_count",
-      "community": 218,
-      "community_name": "TextOnlyRequestBudget",
+      "community": 182,
+      "community_name": "text-only-evaluation.test.ts",
       "norm_label": ".count()"
     },
     {
@@ -10113,8 +10321,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_text_only_evaluation_textonlyrequestbudget_remaining",
-      "community": 218,
-      "community_name": "TextOnlyRequestBudget",
+      "community": 182,
+      "community_name": "text-only-evaluation.test.ts",
       "norm_label": ".remaining()"
     },
     {
@@ -10688,8 +10896,8 @@
       "_callable_class": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_types_confidence",
-      "community": 41,
-      "community_name": "worker.ts",
+      "community": 102,
+      "community_name": "visual-analysis.ts",
       "norm_label": "confidence"
     },
     {
@@ -10779,8 +10987,8 @@
       "_callable_class": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_types_validationsignal",
-      "community": 102,
-      "community_name": "visual-analysis.ts",
+      "community": 110,
+      "community_name": "types.ts",
       "norm_label": "validationsignal"
     },
     {
@@ -11052,8 +11260,8 @@
       "_callable_class": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_types_extractedimage",
-      "community": 110,
-      "community_name": "types.ts",
+      "community": 41,
+      "community_name": "worker.ts",
       "norm_label": "extractedimage"
     },
     {
@@ -11764,8 +11972,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_v5_text_adapter_projectmetrics",
-      "community": 83,
-      "community_name": "adapter.ts",
+      "community": 138,
+      "community_name": "assisted-approval-policy.ts",
       "norm_label": "projectmetrics()"
     },
     {
@@ -12909,8 +13117,8 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_menu_import_worker_persistlineage",
-      "community": 207,
-      "community_name": "persistDraft",
+      "community": 83,
+      "community_name": "adapter.ts",
       "norm_label": "persistlineage()"
     },
     {
@@ -13272,7 +13480,7 @@
       "_origin": "ast",
       "id": "src_lib_table_assignment",
       "community": 208,
-      "community_name": "table/assign/route.ts",
+      "community_name": "table-operations.ts",
       "norm_label": "table-assignment.ts"
     },
     {
@@ -13285,7 +13493,7 @@
       "_origin": "ast",
       "id": "src_lib_table_assignment_tableforassignment",
       "community": 208,
-      "community_name": "table/assign/route.ts",
+      "community_name": "table-operations.ts",
       "norm_label": "tableforassignment"
     },
     {
@@ -13298,7 +13506,7 @@
       "_origin": "ast",
       "id": "src_lib_table_assignment_tableassignmenterror",
       "community": 208,
-      "community_name": "table/assign/route.ts",
+      "community_name": "table-operations.ts",
       "norm_label": "tableassignmenterror"
     },
     {
@@ -13310,7 +13518,7 @@
       "_origin": "ast",
       "id": "src_lib_table_assignment_tableassignmenterror_constructor",
       "community": 208,
-      "community_name": "table/assign/route.ts",
+      "community_name": "table-operations.ts",
       "norm_label": ".constructor()"
     },
     {
@@ -13322,7 +13530,7 @@
       "_origin": "ast",
       "id": "src_lib_table_assignment_normalizetableid",
       "community": 208,
-      "community_name": "table/assign/route.ts",
+      "community_name": "table-operations.ts",
       "norm_label": "normalizetableid()"
     },
     {
@@ -13334,7 +13542,7 @@
       "_origin": "ast",
       "id": "src_lib_table_assignment_assigntabletowaiter",
       "community": 208,
-      "community_name": "table/assign/route.ts",
+      "community_name": "table-operations.ts",
       "norm_label": "assigntabletowaiter()"
     },
     {
@@ -13344,7 +13552,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_lib_table_force_close_test",
-      "community": 209,
+      "community": 208,
       "community_name": "table-operations.ts",
       "norm_label": "table-force-close.test.ts"
     },
@@ -13355,7 +13563,7 @@
       "source_location": "L4",
       "_origin": "ast",
       "id": "src_lib_table_force_close_test_staff",
-      "community": 209,
+      "community": 208,
       "community_name": "table-operations.ts",
       "norm_label": "staff"
     },
@@ -13366,7 +13574,7 @@
       "source_location": "L5",
       "_origin": "ast",
       "id": "src_lib_table_force_close_test_table",
-      "community": 209,
+      "community": 208,
       "community_name": "table-operations.ts",
       "norm_label": "table"
     },
@@ -13377,7 +13585,7 @@
       "source_location": "L6",
       "_origin": "ast",
       "id": "src_lib_table_force_close_test_session",
-      "community": 209,
+      "community": 208,
       "community_name": "table-operations.ts",
       "norm_label": "session"
     },
@@ -13389,7 +13597,7 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_table_force_close_test_clientfor",
-      "community": 209,
+      "community": 208,
       "community_name": "table-operations.ts",
       "norm_label": "clientfor()"
     },
@@ -13401,7 +13609,7 @@
       "_origin": "ast",
       "id": "src_lib_table_operations_contract_test",
       "community": 208,
-      "community_name": "table/assign/route.ts",
+      "community_name": "table-operations.ts",
       "norm_label": "table-operations-contract.test.ts"
     },
     {
@@ -13412,7 +13620,7 @@
       "_origin": "ast",
       "id": "src_lib_table_operations_contract_test_waiter",
       "community": 208,
-      "community_name": "table/assign/route.ts",
+      "community_name": "table-operations.ts",
       "norm_label": "waiter"
     },
     {
@@ -13423,7 +13631,7 @@
       "_origin": "ast",
       "id": "src_lib_table_operations_contract_test_admin",
       "community": 208,
-      "community_name": "table/assign/route.ts",
+      "community_name": "table-operations.ts",
       "norm_label": "admin"
     },
     {
@@ -13435,7 +13643,7 @@
       "_origin": "ast",
       "id": "src_lib_table_operations_contract_test_clientwith",
       "community": 208,
-      "community_name": "table/assign/route.ts",
+      "community_name": "table-operations.ts",
       "norm_label": "clientwith()"
     },
     {
@@ -13446,7 +13654,7 @@
       "_origin": "ast",
       "id": "src_lib_table_operations_types",
       "community": 209,
-      "community_name": "table-operations.ts",
+      "community_name": "table/operations/route.ts",
       "norm_label": "table-operations-types.ts"
     },
     {
@@ -13457,7 +13665,7 @@
       "_origin": "ast",
       "id": "src_lib_table_operations_types_tableoperationnames",
       "community": 209,
-      "community_name": "table-operations.ts",
+      "community_name": "table/operations/route.ts",
       "norm_label": "tableoperationnames"
     },
     {
@@ -13470,7 +13678,7 @@
       "_origin": "ast",
       "id": "src_lib_table_operations_types_tableoperationname",
       "community": 209,
-      "community_name": "table-operations.ts",
+      "community_name": "table/operations/route.ts",
       "norm_label": "tableoperationname"
     },
     {
@@ -13483,7 +13691,7 @@
       "_origin": "ast",
       "id": "src_lib_table_operations_types_reservationstatus",
       "community": 209,
-      "community_name": "table-operations.ts",
+      "community_name": "table/operations/route.ts",
       "norm_label": "reservationstatus"
     },
     {
@@ -13496,7 +13704,7 @@
       "_origin": "ast",
       "id": "src_lib_table_operations_types_reservationaction",
       "community": 209,
-      "community_name": "table-operations.ts",
+      "community_name": "table/operations/route.ts",
       "norm_label": "reservationaction"
     },
     {
@@ -13509,7 +13717,7 @@
       "_origin": "ast",
       "id": "src_lib_table_operations_types_tableoperationaction",
       "community": 209,
-      "community_name": "table-operations.ts",
+      "community_name": "table/operations/route.ts",
       "norm_label": "tableoperationaction"
     },
     {
@@ -13522,7 +13730,7 @@
       "_origin": "ast",
       "id": "src_lib_table_operations_types_reservationinput",
       "community": 209,
-      "community_name": "table-operations.ts",
+      "community_name": "table/operations/route.ts",
       "norm_label": "reservationinput"
     },
     {
@@ -13535,7 +13743,7 @@
       "_origin": "ast",
       "id": "src_lib_table_operations_types_tableoperationinput",
       "community": 209,
-      "community_name": "table-operations.ts",
+      "community_name": "table/operations/route.ts",
       "norm_label": "tableoperationinput"
     },
     {
@@ -13548,7 +13756,7 @@
       "_origin": "ast",
       "id": "src_lib_table_operations_types_tableoperationerror",
       "community": 209,
-      "community_name": "table-operations.ts",
+      "community_name": "table/operations/route.ts",
       "norm_label": "tableoperationerror"
     },
     {
@@ -13560,7 +13768,7 @@
       "_origin": "ast",
       "id": "src_lib_table_operations_types_tableoperationerror_constructor",
       "community": 209,
-      "community_name": "table-operations.ts",
+      "community_name": "table/operations/route.ts",
       "norm_label": ".constructor()"
     },
     {
@@ -13570,7 +13778,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "src_lib_table_operations",
-      "community": 209,
+      "community": 208,
       "community_name": "table-operations.ts",
       "norm_label": "table-operations.ts"
     },
@@ -13583,7 +13791,7 @@
       "_callable_class": true,
       "_origin": "ast",
       "id": "src_lib_table_operations_lockedtable",
-      "community": 209,
+      "community": 208,
       "community_name": "table-operations.ts",
       "norm_label": "lockedtable"
     },
@@ -13596,7 +13804,7 @@
       "_callable_class": true,
       "_origin": "ast",
       "id": "src_lib_table_operations_activesession",
-      "community": 209,
+      "community": 208,
       "community_name": "table-operations.ts",
       "norm_label": "activesession"
     },
@@ -13609,7 +13817,7 @@
       "_origin": "ast",
       "id": "src_lib_table_operations_parseuuid",
       "community": 209,
-      "community_name": "table-operations.ts",
+      "community_name": "table/operations/route.ts",
       "norm_label": "parseuuid()"
     },
     {
@@ -13621,7 +13829,7 @@
       "_origin": "ast",
       "id": "src_lib_table_operations_parseuuidlist",
       "community": 209,
-      "community_name": "table-operations.ts",
+      "community_name": "table/operations/route.ts",
       "norm_label": "parseuuidlist()"
     },
     {
@@ -13632,7 +13840,7 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_table_operations_lockgroup",
-      "community": 209,
+      "community": 208,
       "community_name": "table-operations.ts",
       "norm_label": "lockgroup()"
     },
@@ -13644,7 +13852,7 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_table_operations_locksession",
-      "community": 209,
+      "community": 208,
       "community_name": "table-operations.ts",
       "norm_label": "locksession()"
     },
@@ -13656,7 +13864,7 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_table_operations_tableids",
-      "community": 209,
+      "community": 208,
       "community_name": "table-operations.ts",
       "norm_label": "tableids()"
     },
@@ -13668,7 +13876,7 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_table_operations_staffmayoperate",
-      "community": 209,
+      "community": 208,
       "community_name": "table-operations.ts",
       "norm_label": "staffmayoperate()"
     },
@@ -13680,7 +13888,7 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_table_operations_assertnoreservation",
-      "community": 209,
+      "community": 208,
       "community_name": "table-operations.ts",
       "norm_label": "assertnoreservation()"
     },
@@ -13692,7 +13900,7 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_table_operations_recordtableoperation",
-      "community": 209,
+      "community": 208,
       "community_name": "table-operations.ts",
       "norm_label": "recordtableoperation()"
     },
@@ -13705,7 +13913,7 @@
       "_origin": "ast",
       "id": "src_lib_table_operations_notifyassignmentchange",
       "community": 208,
-      "community_name": "table/assign/route.ts",
+      "community_name": "table-operations.ts",
       "norm_label": "notifyassignmentchange()"
     },
     {
@@ -13717,7 +13925,7 @@
       "_origin": "ast",
       "id": "src_lib_table_operations_assigngroup",
       "community": 208,
-      "community_name": "table/assign/route.ts",
+      "community_name": "table-operations.ts",
       "norm_label": "assigngroup()"
     },
     {
@@ -13728,7 +13936,7 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_table_operations_code",
-      "community": 209,
+      "community": 208,
       "community_name": "table-operations.ts",
       "norm_label": "code()"
     },
@@ -13740,7 +13948,7 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_table_operations_opaquesessionreference",
-      "community": 209,
+      "community": 208,
       "community_name": "table-operations.ts",
       "norm_label": "opaquesessionreference()"
     },
@@ -13752,7 +13960,7 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_table_operations_sessioncredentialhash",
-      "community": 209,
+      "community": 208,
       "community_name": "table-operations.ts",
       "norm_label": "sessioncredentialhash()"
     },
@@ -13764,7 +13972,7 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_table_operations_opentables",
-      "community": 209,
+      "community": 208,
       "community_name": "table-operations.ts",
       "norm_label": "opentables()"
     },
@@ -13776,7 +13984,7 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_table_operations_regeneratecode",
-      "community": 209,
+      "community": 208,
       "community_name": "table-operations.ts",
       "norm_label": "regeneratecode()"
     },
@@ -13788,7 +13996,7 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_table_operations_closegroup",
-      "community": 209,
+      "community": 208,
       "community_name": "table-operations.ts",
       "norm_label": "closegroup()"
     },
@@ -13800,7 +14008,7 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_table_operations_createorupdatereservation",
-      "community": 209,
+      "community": 208,
       "community_name": "table-operations.ts",
       "norm_label": "createorupdatereservation()"
     },
@@ -13812,7 +14020,7 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_table_operations_openreservationtables",
-      "community": 209,
+      "community": 208,
       "community_name": "table-operations.ts",
       "norm_label": "openreservationtables()"
     },
@@ -13824,7 +14032,7 @@
       "_callable": true,
       "_origin": "ast",
       "id": "src_lib_table_operations_recordinvalidtableaccessattempt",
-      "community": 209,
+      "community": 208,
       "community_name": "table-operations.ts",
       "norm_label": "recordinvalidtableaccessattempt()"
     },
@@ -13849,7 +14057,7 @@
       "_origin": "ast",
       "id": "src_lib_table_operations_changereservationstatus",
       "community": 209,
-      "community_name": "table-operations.ts",
+      "community_name": "table/operations/route.ts",
       "norm_label": "changereservationstatus()"
     },
     {
@@ -20875,8 +21083,8 @@
       "source_location": "L35",
       "_origin": "ast",
       "id": "openspec_changes_archive_2026_08_24_menu_import_v3_visual_architecture_specs_menu_import_visual_architecture_spec_requirement_independent_item_and_price_contract",
-      "community": 112,
-      "community_name": "ADDED Requirements",
+      "community": 235,
+      "community_name": "Requirement: Independent item and price contract",
       "norm_label": "requirement: independent item and price contract"
     },
     {
@@ -20886,8 +21094,8 @@
       "source_location": "L39",
       "_origin": "ast",
       "id": "openspec_changes_archive_2026_08_24_menu_import_v3_visual_architecture_specs_menu_import_visual_architecture_spec_scenario_single_price",
-      "community": 112,
-      "community_name": "ADDED Requirements",
+      "community": 235,
+      "community_name": "Requirement: Independent item and price contract",
       "norm_label": "scenario: single price"
     },
     {
@@ -20897,8 +21105,8 @@
       "source_location": "L43",
       "_origin": "ast",
       "id": "openspec_changes_archive_2026_08_24_menu_import_v3_visual_architecture_specs_menu_import_visual_architecture_spec_scenario_multiple_prices",
-      "community": 112,
-      "community_name": "ADDED Requirements",
+      "community": 235,
+      "community_name": "Requirement: Independent item and price contract",
       "norm_label": "scenario: multiple prices"
     },
     {
@@ -21139,8 +21347,8 @@
       "source_location": "L131",
       "_origin": "ast",
       "id": "openspec_changes_archive_2026_08_24_menu_import_v3_visual_architecture_specs_menu_import_visual_architecture_spec_requirement_durable_extraction_lineage",
-      "community": 185,
-      "community_name": "Requirement: Durable extraction lineage",
+      "community": 112,
+      "community_name": "ADDED Requirements",
       "norm_label": "requirement: durable extraction lineage"
     },
     {
@@ -21150,8 +21358,8 @@
       "source_location": "L135",
       "_origin": "ast",
       "id": "openspec_changes_archive_2026_08_24_menu_import_v3_visual_architecture_specs_menu_import_visual_architecture_spec_scenario_defective_item_investigation",
-      "community": 185,
-      "community_name": "Requirement: Durable extraction lineage",
+      "community": 112,
+      "community_name": "ADDED Requirements",
       "norm_label": "scenario: defective item investigation"
     },
     {
@@ -21161,8 +21369,8 @@
       "source_location": "L139",
       "_origin": "ast",
       "id": "openspec_changes_archive_2026_08_24_menu_import_v3_visual_architecture_specs_menu_import_visual_architecture_spec_scenario_privacy_and_cost_bounds",
-      "community": 185,
-      "community_name": "Requirement: Durable extraction lineage",
+      "community": 112,
+      "community_name": "ADDED Requirements",
       "norm_label": "scenario: privacy and cost bounds"
     },
     {
@@ -25090,6 +25298,523 @@
       "id": "openspec_changes_fix_table_session_code_and_forced_close_tasks_4_verification",
       "community": 226,
       "community_name": "fix-table-session-code-and-forced-close/tasks.md",
+      "norm_label": "4. verification"
+    },
+    {
+      "label": "improve-mobile-customer-ordering-and-attention/design.md",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/design.md",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_design",
+      "community": 218,
+      "community_name": "improve-mobile-customer-ordering-and-attention/design.md",
+      "norm_label": "improve-mobile-customer-ordering-and-attention/design.md"
+    },
+    {
+      "label": "Context",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/design.md",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_design_context",
+      "community": 218,
+      "community_name": "improve-mobile-customer-ordering-and-attention/design.md",
+      "norm_label": "context"
+    },
+    {
+      "label": "Goals / Non-Goals",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/design.md",
+      "source_location": "L5",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_design_goals_non_goals",
+      "community": 218,
+      "community_name": "improve-mobile-customer-ordering-and-attention/design.md",
+      "norm_label": "goals / non-goals"
+    },
+    {
+      "label": "Decisions",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/design.md",
+      "source_location": "L20",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_design_decisions",
+      "community": 218,
+      "community_name": "improve-mobile-customer-ordering-and-attention/design.md",
+      "norm_label": "decisions"
+    },
+    {
+      "label": "Use vertical mobile dish cards with an accessible detail sheet",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/design.md",
+      "source_location": "L22",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_design_use_vertical_mobile_dish_cards_with_an_accessible_detail_sheet",
+      "community": 218,
+      "community_name": "improve-mobile-customer-ordering-and-attention/design.md",
+      "norm_label": "use vertical mobile dish cards with an accessible detail sheet"
+    },
+    {
+      "label": "Normalize customer-facing menu presentation at the boundary",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/design.md",
+      "source_location": "L28",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_design_normalize_customer_facing_menu_presentation_at_the_boundary",
+      "community": 218,
+      "community_name": "improve-mobile-customer-ordering-and-attention/design.md",
+      "norm_label": "normalize customer-facing menu presentation at the boundary"
+    },
+    {
+      "label": "Keep customer calls guest-authenticated and add a staff acknowledgement operation",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/design.md",
+      "source_location": "L34",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_design_keep_customer_calls_guest_authenticated_and_add_a_staff_acknowledgement_operation",
+      "community": 218,
+      "community_name": "improve-mobile-customer-ordering-and-attention/design.md",
+      "norm_label": "keep customer calls guest-authenticated and add a staff acknowledgement operation"
+    },
+    {
+      "label": "Represent repeated customer calls as local UX state plus idempotent server state",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/design.md",
+      "source_location": "L40",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_design_represent_repeated_customer_calls_as_local_ux_state_plus_idempotent_server_state",
+      "community": 218,
+      "community_name": "improve-mobile-customer-ordering-and-attention/design.md",
+      "norm_label": "represent repeated customer calls as local ux state plus idempotent server state"
+    },
+    {
+      "label": "Risks / Trade-offs",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/design.md",
+      "source_location": "L46",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_design_risks_trade_offs",
+      "community": 218,
+      "community_name": "improve-mobile-customer-ordering-and-attention/design.md",
+      "norm_label": "risks / trade-offs"
+    },
+    {
+      "label": "Migration Plan",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/design.md",
+      "source_location": "L53",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_design_migration_plan",
+      "community": 218,
+      "community_name": "improve-mobile-customer-ordering-and-attention/design.md",
+      "norm_label": "migration plan"
+    },
+    {
+      "label": "improve-mobile-customer-ordering-and-attention/proposal.md",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/proposal.md",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_proposal",
+      "community": 233,
+      "community_name": "improve-mobile-customer-ordering-and-attention/proposal.md",
+      "norm_label": "improve-mobile-customer-ordering-and-attention/proposal.md"
+    },
+    {
+      "label": "Why",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/proposal.md",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_proposal_why",
+      "community": 233,
+      "community_name": "improve-mobile-customer-ordering-and-attention/proposal.md",
+      "norm_label": "why"
+    },
+    {
+      "label": "What Changes",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/proposal.md",
+      "source_location": "L5",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_proposal_what_changes",
+      "community": 233,
+      "community_name": "improve-mobile-customer-ordering-and-attention/proposal.md",
+      "norm_label": "what changes"
+    },
+    {
+      "label": "Capabilities",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/proposal.md",
+      "source_location": "L14",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_proposal_capabilities",
+      "community": 233,
+      "community_name": "improve-mobile-customer-ordering-and-attention/proposal.md",
+      "norm_label": "capabilities"
+    },
+    {
+      "label": "New Capabilities",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/proposal.md",
+      "source_location": "L16",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_proposal_new_capabilities",
+      "community": 233,
+      "community_name": "improve-mobile-customer-ordering-and-attention/proposal.md",
+      "norm_label": "new capabilities"
+    },
+    {
+      "label": "Modified Capabilities",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/proposal.md",
+      "source_location": "L20",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_proposal_modified_capabilities",
+      "community": 233,
+      "community_name": "improve-mobile-customer-ordering-and-attention/proposal.md",
+      "norm_label": "modified capabilities"
+    },
+    {
+      "label": "Impact",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/proposal.md",
+      "source_location": "L24",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_proposal_impact",
+      "community": 233,
+      "community_name": "improve-mobile-customer-ordering-and-attention/proposal.md",
+      "norm_label": "impact"
+    },
+    {
+      "label": "mobile-customer-ordering-experience/spec.md",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/mobile-customer-ordering-experience/spec.md",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_mobile_customer_ordering_experience_spec",
+      "community": 183,
+      "community_name": "ADDED Requirements",
+      "norm_label": "mobile-customer-ordering-experience/spec.md"
+    },
+    {
+      "label": "Purpose",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/mobile-customer-ordering-experience/spec.md",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_mobile_customer_ordering_experience_spec_purpose",
+      "community": 183,
+      "community_name": "ADDED Requirements",
+      "norm_label": "purpose"
+    },
+    {
+      "label": "ADDED Requirements",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/mobile-customer-ordering-experience/spec.md",
+      "source_location": "L5",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_mobile_customer_ordering_experience_spec_added_requirements",
+      "community": 183,
+      "community_name": "ADDED Requirements",
+      "norm_label": "added requirements"
+    },
+    {
+      "label": "Requirement: Mobile catalog presents complete dish information",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/mobile-customer-ordering-experience/spec.md",
+      "source_location": "L7",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_mobile_customer_ordering_experience_spec_requirement_mobile_catalog_presents_complete_dish_information",
+      "community": 183,
+      "community_name": "ADDED Requirements",
+      "norm_label": "requirement: mobile catalog presents complete dish information"
+    },
+    {
+      "label": "Scenario: Customer scans a category on a phone",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/mobile-customer-ordering-experience/spec.md",
+      "source_location": "L11",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_mobile_customer_ordering_experience_spec_scenario_customer_scans_a_category_on_a_phone",
+      "community": 183,
+      "community_name": "ADDED Requirements",
+      "norm_label": "scenario: customer scans a category on a phone"
+    },
+    {
+      "label": "Scenario: Dish has no image or description",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/mobile-customer-ordering-experience/spec.md",
+      "source_location": "L15",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_mobile_customer_ordering_experience_spec_scenario_dish_has_no_image_or_description",
+      "community": 183,
+      "community_name": "ADDED Requirements",
+      "norm_label": "scenario: dish has no image or description"
+    },
+    {
+      "label": "Scenario: Customer opens a dish detail",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/mobile-customer-ordering-experience/spec.md",
+      "source_location": "L19",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_mobile_customer_ordering_experience_spec_scenario_customer_opens_a_dish_detail",
+      "community": 183,
+      "community_name": "ADDED Requirements",
+      "norm_label": "scenario: customer opens a dish detail"
+    },
+    {
+      "label": "Requirement: Customer order journey preserves dish context",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/mobile-customer-ordering-experience/spec.md",
+      "source_location": "L23",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_mobile_customer_ordering_experience_spec_requirement_customer_order_journey_preserves_dish_context",
+      "community": 183,
+      "community_name": "ADDED Requirements",
+      "norm_label": "requirement: customer order journey preserves dish context"
+    },
+    {
+      "label": "Scenario: Customer reviews cart and submitted orders",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/mobile-customer-ordering-experience/spec.md",
+      "source_location": "L27",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_mobile_customer_ordering_experience_spec_scenario_customer_reviews_cart_and_submitted_orders",
+      "community": 183,
+      "community_name": "ADDED Requirements",
+      "norm_label": "scenario: customer reviews cart and submitted orders"
+    },
+    {
+      "label": "Scenario: Customer reviews account details",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/mobile-customer-ordering-experience/spec.md",
+      "source_location": "L31",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_mobile_customer_ordering_experience_spec_scenario_customer_reviews_account_details",
+      "community": 183,
+      "community_name": "ADDED Requirements",
+      "norm_label": "scenario: customer reviews account details"
+    },
+    {
+      "label": "Requirement: Customer waiter call provides confirmation without repetition",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/mobile-customer-ordering-experience/spec.md",
+      "source_location": "L35",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_mobile_customer_ordering_experience_spec_requirement_customer_waiter_call_provides_confirmation_without_repetition",
+      "community": 183,
+      "community_name": "ADDED Requirements",
+      "norm_label": "requirement: customer waiter call provides confirmation without repetition"
+    },
+    {
+      "label": "Scenario: Customer sends a waiter call",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/mobile-customer-ordering-experience/spec.md",
+      "source_location": "L39",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_mobile_customer_ordering_experience_spec_scenario_customer_sends_a_waiter_call",
+      "community": 183,
+      "community_name": "ADDED Requirements",
+      "norm_label": "scenario: customer sends a waiter call"
+    },
+    {
+      "label": "Scenario: Customer attempts a repeated call during cooldown",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/mobile-customer-ordering-experience/spec.md",
+      "source_location": "L43",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_mobile_customer_ordering_experience_spec_scenario_customer_attempts_a_repeated_call_during_cooldown",
+      "community": 183,
+      "community_name": "ADDED Requirements",
+      "norm_label": "scenario: customer attempts a repeated call during cooldown"
+    },
+    {
+      "label": "Scenario: Customer session is no longer active",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/mobile-customer-ordering-experience/spec.md",
+      "source_location": "L47",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_mobile_customer_ordering_experience_spec_scenario_customer_session_is_no_longer_active",
+      "community": 183,
+      "community_name": "ADDED Requirements",
+      "norm_label": "scenario: customer session is no longer active"
+    },
+    {
+      "label": "improve-mobile-customer-ordering-and-attention/specs/waiter-table-management/spec.md",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/waiter-table-management/spec.md",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_waiter_table_management_spec",
+      "community": 185,
+      "community_name": "Requirement: Table actions are limited by ownership",
+      "norm_label": "improve-mobile-customer-ordering-and-attention/specs/waiter-table-management/spec.md"
+    },
+    {
+      "label": "MODIFIED Requirements",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/waiter-table-management/spec.md",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_waiter_table_management_spec_modified_requirements",
+      "community": 185,
+      "community_name": "Requirement: Table actions are limited by ownership",
+      "norm_label": "modified requirements"
+    },
+    {
+      "label": "Requirement: Table actions are limited by ownership",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/waiter-table-management/spec.md",
+      "source_location": "L3",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_waiter_table_management_spec_requirement_table_actions_are_limited_by_ownership",
+      "community": 185,
+      "community_name": "Requirement: Table actions are limited by ownership",
+      "norm_label": "requirement: table actions are limited by ownership"
+    },
+    {
+      "label": "Scenario: Waiter activates an assigned available table",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/waiter-table-management/spec.md",
+      "source_location": "L7",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_waiter_table_management_spec_scenario_waiter_activates_an_assigned_available_table",
+      "community": 185,
+      "community_name": "Requirement: Table actions are limited by ownership",
+      "norm_label": "scenario: waiter activates an assigned available table"
+    },
+    {
+      "label": "Scenario: Waiter cannot activate another waiter's table",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/waiter-table-management/spec.md",
+      "source_location": "L11",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_waiter_table_management_spec_scenario_waiter_cannot_activate_another_waiter_s_table",
+      "community": 185,
+      "community_name": "Requirement: Table actions are limited by ownership",
+      "norm_label": "scenario: waiter cannot activate another waiter's table"
+    },
+    {
+      "label": "Scenario: Waiter releases only an owned table",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/waiter-table-management/spec.md",
+      "source_location": "L15",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_waiter_table_management_spec_scenario_waiter_releases_only_an_owned_table",
+      "community": 185,
+      "community_name": "Requirement: Table actions are limited by ownership",
+      "norm_label": "scenario: waiter releases only an owned table"
+    },
+    {
+      "label": "Scenario: Waiter cannot release another waiter's table",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/waiter-table-management/spec.md",
+      "source_location": "L19",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_waiter_table_management_spec_scenario_waiter_cannot_release_another_waiter_s_table",
+      "community": 185,
+      "community_name": "Requirement: Table actions are limited by ownership",
+      "norm_label": "scenario: waiter cannot release another waiter's table"
+    },
+    {
+      "label": "Scenario: Waiter acknowledges a call for an owned table",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/waiter-table-management/spec.md",
+      "source_location": "L23",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_waiter_table_management_spec_scenario_waiter_acknowledges_a_call_for_an_owned_table",
+      "community": 185,
+      "community_name": "Requirement: Table actions are limited by ownership",
+      "norm_label": "scenario: waiter acknowledges a call for an owned table"
+    },
+    {
+      "label": "Scenario: Waiter cannot acknowledge another waiter's call",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/waiter-table-management/spec.md",
+      "source_location": "L27",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_waiter_table_management_spec_scenario_waiter_cannot_acknowledge_another_waiter_s_call",
+      "community": 185,
+      "community_name": "Requirement: Table actions are limited by ownership",
+      "norm_label": "scenario: waiter cannot acknowledge another waiter's call"
+    },
+    {
+      "label": "Scenario: Administrator acknowledges a restaurant call",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/waiter-table-management/spec.md",
+      "source_location": "L31",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_waiter_table_management_spec_scenario_administrator_acknowledges_a_restaurant_call",
+      "community": 185,
+      "community_name": "Requirement: Table actions are limited by ownership",
+      "norm_label": "scenario: administrator acknowledges a restaurant call"
+    },
+    {
+      "label": "Scenario: Waiter cannot force-close a table",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/waiter-table-management/spec.md",
+      "source_location": "L35",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_waiter_table_management_spec_scenario_waiter_cannot_force_close_a_table",
+      "community": 185,
+      "community_name": "Requirement: Table actions are limited by ownership",
+      "norm_label": "scenario: waiter cannot force-close a table"
+    },
+    {
+      "label": "improve-mobile-customer-ordering-and-attention/tasks.md",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/tasks.md",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_tasks",
+      "community": 234,
+      "community_name": "improve-mobile-customer-ordering-and-attention/tasks.md",
+      "norm_label": "improve-mobile-customer-ordering-and-attention/tasks.md"
+    },
+    {
+      "label": "1. Customer menu data and interaction contract",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/tasks.md",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_tasks_1_customer_menu_data_and_interaction_contract",
+      "community": 234,
+      "community_name": "improve-mobile-customer-ordering-and-attention/tasks.md",
+      "norm_label": "1. customer menu data and interaction contract"
+    },
+    {
+      "label": "2. Mobile customer ordering experience",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/tasks.md",
+      "source_location": "L7",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_tasks_2_mobile_customer_ordering_experience",
+      "community": 234,
+      "community_name": "improve-mobile-customer-ordering-and-attention/tasks.md",
+      "norm_label": "2. mobile customer ordering experience"
+    },
+    {
+      "label": "3. Staff acknowledgement of customer calls",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/tasks.md",
+      "source_location": "L14",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_tasks_3_staff_acknowledgement_of_customer_calls",
+      "community": 234,
+      "community_name": "improve-mobile-customer-ordering-and-attention/tasks.md",
+      "norm_label": "3. staff acknowledgement of customer calls"
+    },
+    {
+      "label": "4. Verification",
+      "file_type": "document",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/tasks.md",
+      "source_location": "L21",
+      "_origin": "ast",
+      "id": "openspec_changes_improve_mobile_customer_ordering_and_attention_tasks_4_verification",
+      "community": 234,
+      "community_name": "improve-mobile-customer-ordering-and-attention/tasks.md",
       "norm_label": "4. verification"
     },
     {
@@ -40124,6 +40849,276 @@
       "target": "src_lib_table_operations_assigngroup"
     },
     {
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "src/app/api/table/attention/acknowledge/route.test.ts",
+      "source_location": "L10",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "src_app_api_table_attention_acknowledge_route_test",
+      "target": "src_app_api_table_attention_acknowledge_route",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "src/app/api/table/attention/acknowledge/route.test.ts",
+      "source_location": "L10",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "src_app_api_table_attention_acknowledge_route_test",
+      "target": "src_app_api_table_attention_acknowledge_route_post",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "src/app/api/table/attention/acknowledge/route.test.ts",
+      "source_location": "L13",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "src_app_api_table_attention_acknowledge_route_test",
+      "target": "src_app_api_table_attention_acknowledge_route_test_activetable",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "src/app/api/table/attention/acknowledge/route.test.ts",
+      "source_location": "L12",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "src_app_api_table_attention_acknowledge_route_test",
+      "target": "src_app_api_table_attention_acknowledge_route_test_request",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "src/app/api/table/attention/acknowledge/route.test.ts",
+      "source_location": "L3",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "src_app_api_table_attention_acknowledge_route_test",
+      "target": "src_app_api_table_attention_acknowledge_route_test_requirerole_getpoolclient_client",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "src/app/api/table/attention/acknowledge/route.ts",
+      "source_location": "L7",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "src_app_api_table_attention_acknowledge_route",
+      "target": "src_app_api_table_attention_acknowledge_route_post",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "src/app/api/table/attention/acknowledge/route.ts",
+      "source_location": "L2",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "src_app_api_table_attention_acknowledge_route",
+      "target": "src_lib_auth",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "src/app/api/table/attention/acknowledge/route.ts",
+      "source_location": "L2",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "src_app_api_table_attention_acknowledge_route",
+      "target": "src_lib_auth_isauthorizationfailure",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "src/app/api/table/attention/acknowledge/route.ts",
+      "source_location": "L2",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "src_app_api_table_attention_acknowledge_route",
+      "target": "src_lib_auth_requirerole",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "src/app/api/table/attention/acknowledge/route.ts",
+      "source_location": "L3",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "src_app_api_table_attention_acknowledge_route",
+      "target": "src_lib_db",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "src/app/api/table/attention/acknowledge/route.ts",
+      "source_location": "L3",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "src_app_api_table_attention_acknowledge_route",
+      "target": "src_lib_db_getpoolclient",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "src/app/api/table/attention/acknowledge/route.ts",
+      "source_location": "L4",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "src_app_api_table_attention_acknowledge_route",
+      "target": "src_lib_table_operations",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "src/app/api/table/attention/acknowledge/route.ts",
+      "source_location": "L4",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "src_app_api_table_attention_acknowledge_route",
+      "target": "src_lib_table_operations_parseuuid",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "src/app/api/table/attention/acknowledge/route.ts",
+      "source_location": "L5",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "src_app_api_table_attention_acknowledge_route",
+      "target": "src_lib_table_operations_types",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "src/app/api/table/attention/acknowledge/route.ts",
+      "source_location": "L5",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "src_app_api_table_attention_acknowledge_route",
+      "target": "src_lib_table_operations_types_tableoperationerror",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/app/api/table/attention/acknowledge/route.ts",
+      "source_location": "L9",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "src_app_api_table_attention_acknowledge_route_post",
+      "target": "src_lib_auth_isauthorizationfailure"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/app/api/table/attention/acknowledge/route.ts",
+      "source_location": "L8",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "src_app_api_table_attention_acknowledge_route_post",
+      "target": "src_lib_auth_requirerole"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/app/api/table/attention/acknowledge/route.ts",
+      "source_location": "L15",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "src_app_api_table_attention_acknowledge_route_post",
+      "target": "src_lib_db_getpoolclient"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/app/api/table/attention/acknowledge/route.ts",
+      "source_location": "L14",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "src_app_api_table_attention_acknowledge_route_post",
+      "target": "src_lib_table_operations_parseuuid"
+    },
+    {
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "src/app/api/table/attention/route.test.ts",
+      "source_location": "L7",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "src_app_api_table_attention_route_test",
+      "target": "src_app_api_table_attention_route",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "src/app/api/table/attention/route.test.ts",
+      "source_location": "L7",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "src_app_api_table_attention_route_test",
+      "target": "src_app_api_table_attention_route_post",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "src/app/api/table/attention/route.test.ts",
+      "source_location": "L3",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "src_app_api_table_attention_route_test",
+      "target": "src_app_api_table_attention_route_test_query_requireguestsession",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "src/app/api/table/attention/route.test.ts",
+      "source_location": "L9",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "src_app_api_table_attention_route_test",
+      "target": "src_app_api_table_attention_route_test_request",
+      "confidence_score": 1.0
+    },
+    {
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "src/app/api/table/attention/route.ts",
@@ -42528,8 +43523,19 @@
     {
       "relation": "contains",
       "confidence": "EXTRACTED",
+      "source_file": "src/app/t/[table_id]/menu/page.test.ts",
+      "source_location": "L4",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "src_app_t_table_id_menu_page_test",
+      "target": "src_app_t_table_id_menu_page_test_source",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
       "source_file": "src/app/t/[table_id]/menu/page.tsx",
-      "source_location": "L10",
+      "source_location": "L11",
       "weight": 1.0,
       "_origin": "ast",
       "source": "src_app_t_table_id_menu_page",
@@ -42540,7 +43546,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "src/app/t/[table_id]/menu/page.tsx",
-      "source_location": "L19",
+      "source_location": "L20",
       "weight": 1.0,
       "_origin": "ast",
       "source": "src_app_t_table_id_menu_page",
@@ -42569,6 +43575,54 @@
       "_origin": "ast",
       "source": "src_app_t_table_id_menu_page",
       "target": "src_components_demobar_demobar",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "src/app/t/[table_id]/menu/page.tsx",
+      "source_location": "L9",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "src_app_t_table_id_menu_page",
+      "target": "src_lib_customer_menu",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "src/app/t/[table_id]/menu/page.tsx",
+      "source_location": "L9",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "src_app_t_table_id_menu_page",
+      "target": "src_lib_customer_menu_customerdish",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "src/app/t/[table_id]/menu/page.tsx",
+      "source_location": "L9",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "src_app_t_table_id_menu_page",
+      "target": "src_lib_customer_menu_customerdishfromcatalog",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "src/app/t/[table_id]/menu/page.tsx",
+      "source_location": "L9",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "src_app_t_table_id_menu_page",
+      "target": "src_lib_customer_menu_formatcustomerprice",
       "confidence_score": 1.0
     },
     {
@@ -42625,7 +43679,19 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "src/app/t/[table_id]/menu/page.tsx",
-      "source_location": "L73",
+      "source_location": "L312",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "src_app_t_table_id_menu_page_tablemenu",
+      "target": "src_lib_customer_menu_formatcustomerprice"
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "src/app/t/[table_id]/menu/page.tsx",
+      "source_location": "L79",
       "weight": 1.0,
       "_origin": "ast",
       "source": "src_app_t_table_id_menu_page_tablemenu",
@@ -45072,7 +46138,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "src/components/admin/WaiterPanel.tsx",
-      "source_location": "L144",
+      "source_location": "L146",
       "weight": 1.0,
       "_origin": "ast",
       "source": "src_components_admin_waiterpanel_waiterpanel",
@@ -46123,6 +47189,109 @@
       "_origin": "ast",
       "source": "src_lib_credential_separation_test",
       "target": "src_lib_table_operations_openreservationtables",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "src/lib/customer-menu.test.ts",
+      "source_location": "L2",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "src_lib_customer_menu_test",
+      "target": "src_lib_customer_menu",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "src/lib/customer-menu.test.ts",
+      "source_location": "L2",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "src_lib_customer_menu_test",
+      "target": "src_lib_customer_menu_customerdishfromcatalog",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "src/lib/customer-menu.test.ts",
+      "source_location": "L2",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "src_lib_customer_menu_test",
+      "target": "src_lib_customer_menu_formatcustomerprice",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "src/lib/customer-menu.ts",
+      "source_location": "L12",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "src_lib_customer_menu",
+      "target": "src_lib_customer_menu_catalogitem",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "src/lib/customer-menu.ts",
+      "source_location": "L1",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "src_lib_customer_menu",
+      "target": "src_lib_customer_menu_customerdish",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "src/lib/customer-menu.ts",
+      "source_location": "L26",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "src_lib_customer_menu",
+      "target": "src_lib_customer_menu_customerdishfromcatalog",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "src/lib/customer-menu.ts",
+      "source_location": "L46",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "src_lib_customer_menu",
+      "target": "src_lib_customer_menu_formatcustomerprice",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "src/lib/customer-menu.ts",
+      "source_location": "L22",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "src_lib_customer_menu",
+      "target": "src_lib_customer_menu_optionaltext",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "src/lib/customer-menu.ts",
+      "source_location": "L27",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "src_lib_customer_menu_customerdishfromcatalog",
+      "target": "src_lib_customer_menu_optionaltext",
       "confidence_score": 1.0
     },
     {
@@ -69756,6 +70925,468 @@
     {
       "relation": "contains",
       "confidence": "EXTRACTED",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/design.md",
+      "source_location": "L1",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "openspec_changes_improve_mobile_customer_ordering_and_attention_design",
+      "target": "openspec_changes_improve_mobile_customer_ordering_and_attention_design_context",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/design.md",
+      "source_location": "L20",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "openspec_changes_improve_mobile_customer_ordering_and_attention_design",
+      "target": "openspec_changes_improve_mobile_customer_ordering_and_attention_design_decisions",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/design.md",
+      "source_location": "L5",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "openspec_changes_improve_mobile_customer_ordering_and_attention_design",
+      "target": "openspec_changes_improve_mobile_customer_ordering_and_attention_design_goals_non_goals",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/design.md",
+      "source_location": "L53",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "openspec_changes_improve_mobile_customer_ordering_and_attention_design",
+      "target": "openspec_changes_improve_mobile_customer_ordering_and_attention_design_migration_plan",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/design.md",
+      "source_location": "L46",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "openspec_changes_improve_mobile_customer_ordering_and_attention_design",
+      "target": "openspec_changes_improve_mobile_customer_ordering_and_attention_design_risks_trade_offs",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/design.md",
+      "source_location": "L34",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "openspec_changes_improve_mobile_customer_ordering_and_attention_design_decisions",
+      "target": "openspec_changes_improve_mobile_customer_ordering_and_attention_design_keep_customer_calls_guest_authenticated_and_add_a_staff_acknowledgement_operation",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/design.md",
+      "source_location": "L28",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "openspec_changes_improve_mobile_customer_ordering_and_attention_design_decisions",
+      "target": "openspec_changes_improve_mobile_customer_ordering_and_attention_design_normalize_customer_facing_menu_presentation_at_the_boundary",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/design.md",
+      "source_location": "L40",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "openspec_changes_improve_mobile_customer_ordering_and_attention_design_decisions",
+      "target": "openspec_changes_improve_mobile_customer_ordering_and_attention_design_represent_repeated_customer_calls_as_local_ux_state_plus_idempotent_server_state",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/design.md",
+      "source_location": "L22",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "openspec_changes_improve_mobile_customer_ordering_and_attention_design_decisions",
+      "target": "openspec_changes_improve_mobile_customer_ordering_and_attention_design_use_vertical_mobile_dish_cards_with_an_accessible_detail_sheet",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/proposal.md",
+      "source_location": "L14",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "openspec_changes_improve_mobile_customer_ordering_and_attention_proposal",
+      "target": "openspec_changes_improve_mobile_customer_ordering_and_attention_proposal_capabilities",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/proposal.md",
+      "source_location": "L24",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "openspec_changes_improve_mobile_customer_ordering_and_attention_proposal",
+      "target": "openspec_changes_improve_mobile_customer_ordering_and_attention_proposal_impact",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/proposal.md",
+      "source_location": "L5",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "openspec_changes_improve_mobile_customer_ordering_and_attention_proposal",
+      "target": "openspec_changes_improve_mobile_customer_ordering_and_attention_proposal_what_changes",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/proposal.md",
+      "source_location": "L1",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "openspec_changes_improve_mobile_customer_ordering_and_attention_proposal",
+      "target": "openspec_changes_improve_mobile_customer_ordering_and_attention_proposal_why",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/proposal.md",
+      "source_location": "L20",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "openspec_changes_improve_mobile_customer_ordering_and_attention_proposal_capabilities",
+      "target": "openspec_changes_improve_mobile_customer_ordering_and_attention_proposal_modified_capabilities",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/proposal.md",
+      "source_location": "L16",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "openspec_changes_improve_mobile_customer_ordering_and_attention_proposal_capabilities",
+      "target": "openspec_changes_improve_mobile_customer_ordering_and_attention_proposal_new_capabilities",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/mobile-customer-ordering-experience/spec.md",
+      "source_location": "L5",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_mobile_customer_ordering_experience_spec",
+      "target": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_mobile_customer_ordering_experience_spec_added_requirements",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/mobile-customer-ordering-experience/spec.md",
+      "source_location": "L1",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_mobile_customer_ordering_experience_spec",
+      "target": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_mobile_customer_ordering_experience_spec_purpose",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/mobile-customer-ordering-experience/spec.md",
+      "source_location": "L23",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_mobile_customer_ordering_experience_spec_added_requirements",
+      "target": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_mobile_customer_ordering_experience_spec_requirement_customer_order_journey_preserves_dish_context",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/mobile-customer-ordering-experience/spec.md",
+      "source_location": "L35",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_mobile_customer_ordering_experience_spec_added_requirements",
+      "target": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_mobile_customer_ordering_experience_spec_requirement_customer_waiter_call_provides_confirmation_without_repetition",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/mobile-customer-ordering-experience/spec.md",
+      "source_location": "L7",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_mobile_customer_ordering_experience_spec_added_requirements",
+      "target": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_mobile_customer_ordering_experience_spec_requirement_mobile_catalog_presents_complete_dish_information",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/mobile-customer-ordering-experience/spec.md",
+      "source_location": "L19",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_mobile_customer_ordering_experience_spec_requirement_mobile_catalog_presents_complete_dish_information",
+      "target": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_mobile_customer_ordering_experience_spec_scenario_customer_opens_a_dish_detail",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/mobile-customer-ordering-experience/spec.md",
+      "source_location": "L11",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_mobile_customer_ordering_experience_spec_requirement_mobile_catalog_presents_complete_dish_information",
+      "target": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_mobile_customer_ordering_experience_spec_scenario_customer_scans_a_category_on_a_phone",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/mobile-customer-ordering-experience/spec.md",
+      "source_location": "L15",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_mobile_customer_ordering_experience_spec_requirement_mobile_catalog_presents_complete_dish_information",
+      "target": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_mobile_customer_ordering_experience_spec_scenario_dish_has_no_image_or_description",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/mobile-customer-ordering-experience/spec.md",
+      "source_location": "L31",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_mobile_customer_ordering_experience_spec_requirement_customer_order_journey_preserves_dish_context",
+      "target": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_mobile_customer_ordering_experience_spec_scenario_customer_reviews_account_details",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/mobile-customer-ordering-experience/spec.md",
+      "source_location": "L27",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_mobile_customer_ordering_experience_spec_requirement_customer_order_journey_preserves_dish_context",
+      "target": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_mobile_customer_ordering_experience_spec_scenario_customer_reviews_cart_and_submitted_orders",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/mobile-customer-ordering-experience/spec.md",
+      "source_location": "L43",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_mobile_customer_ordering_experience_spec_requirement_customer_waiter_call_provides_confirmation_without_repetition",
+      "target": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_mobile_customer_ordering_experience_spec_scenario_customer_attempts_a_repeated_call_during_cooldown",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/mobile-customer-ordering-experience/spec.md",
+      "source_location": "L39",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_mobile_customer_ordering_experience_spec_requirement_customer_waiter_call_provides_confirmation_without_repetition",
+      "target": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_mobile_customer_ordering_experience_spec_scenario_customer_sends_a_waiter_call",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/mobile-customer-ordering-experience/spec.md",
+      "source_location": "L47",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_mobile_customer_ordering_experience_spec_requirement_customer_waiter_call_provides_confirmation_without_repetition",
+      "target": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_mobile_customer_ordering_experience_spec_scenario_customer_session_is_no_longer_active",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/waiter-table-management/spec.md",
+      "source_location": "L1",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_waiter_table_management_spec",
+      "target": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_waiter_table_management_spec_modified_requirements",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/waiter-table-management/spec.md",
+      "source_location": "L3",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_waiter_table_management_spec_modified_requirements",
+      "target": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_waiter_table_management_spec_requirement_table_actions_are_limited_by_ownership",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/waiter-table-management/spec.md",
+      "source_location": "L31",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_waiter_table_management_spec_requirement_table_actions_are_limited_by_ownership",
+      "target": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_waiter_table_management_spec_scenario_administrator_acknowledges_a_restaurant_call",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/waiter-table-management/spec.md",
+      "source_location": "L23",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_waiter_table_management_spec_requirement_table_actions_are_limited_by_ownership",
+      "target": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_waiter_table_management_spec_scenario_waiter_acknowledges_a_call_for_an_owned_table",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/waiter-table-management/spec.md",
+      "source_location": "L7",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_waiter_table_management_spec_requirement_table_actions_are_limited_by_ownership",
+      "target": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_waiter_table_management_spec_scenario_waiter_activates_an_assigned_available_table",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/waiter-table-management/spec.md",
+      "source_location": "L27",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_waiter_table_management_spec_requirement_table_actions_are_limited_by_ownership",
+      "target": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_waiter_table_management_spec_scenario_waiter_cannot_acknowledge_another_waiter_s_call",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/waiter-table-management/spec.md",
+      "source_location": "L11",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_waiter_table_management_spec_requirement_table_actions_are_limited_by_ownership",
+      "target": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_waiter_table_management_spec_scenario_waiter_cannot_activate_another_waiter_s_table",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/waiter-table-management/spec.md",
+      "source_location": "L35",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_waiter_table_management_spec_requirement_table_actions_are_limited_by_ownership",
+      "target": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_waiter_table_management_spec_scenario_waiter_cannot_force_close_a_table",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/waiter-table-management/spec.md",
+      "source_location": "L19",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_waiter_table_management_spec_requirement_table_actions_are_limited_by_ownership",
+      "target": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_waiter_table_management_spec_scenario_waiter_cannot_release_another_waiter_s_table",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/waiter-table-management/spec.md",
+      "source_location": "L15",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_waiter_table_management_spec_requirement_table_actions_are_limited_by_ownership",
+      "target": "openspec_changes_improve_mobile_customer_ordering_and_attention_specs_waiter_table_management_spec_scenario_waiter_releases_only_an_owned_table",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/tasks.md",
+      "source_location": "L1",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "openspec_changes_improve_mobile_customer_ordering_and_attention_tasks",
+      "target": "openspec_changes_improve_mobile_customer_ordering_and_attention_tasks_1_customer_menu_data_and_interaction_contract",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/tasks.md",
+      "source_location": "L7",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "openspec_changes_improve_mobile_customer_ordering_and_attention_tasks",
+      "target": "openspec_changes_improve_mobile_customer_ordering_and_attention_tasks_2_mobile_customer_ordering_experience",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/tasks.md",
+      "source_location": "L14",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "openspec_changes_improve_mobile_customer_ordering_and_attention_tasks",
+      "target": "openspec_changes_improve_mobile_customer_ordering_and_attention_tasks_3_staff_acknowledgement_of_customer_calls",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "openspec/changes/improve-mobile-customer-ordering-and-attention/tasks.md",
+      "source_location": "L21",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "openspec_changes_improve_mobile_customer_ordering_and_attention_tasks",
+      "target": "openspec_changes_improve_mobile_customer_ordering_and_attention_tasks_4_verification",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
       "source_file": "openspec/specs/admin-operations-and-data-reset/spec.md",
       "source_location": "L1",
       "weight": 1.0,
@@ -72340,5 +73971,5 @@
     }
   ],
   "hyperedges": [],
-  "built_at_commit": "3f7da0f4884d16f59031957d9f27978d63d62e4b"
+  "built_at_commit": "8612972afe9d9410717dc985b465a4b6bfacb2a0"
 }

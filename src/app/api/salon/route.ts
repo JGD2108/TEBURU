@@ -10,6 +10,8 @@ export async function GET(request: Request) {
     const { rows } = await query(`
       SELECT t.id, t.table_number, t.capacity, t.status, t.needs_attention,
         t.current_session_id, t.assigned_waiter_id,
+        CASE WHEN t.current_session_id IS NULL THEN NULL ELSE COALESCE(t.access_code, active_session.code) END AS session_access_code,
+        roulette.result AS payer_roulette,
         CASE WHEN assigned_waiter.user_id IS NULL THEN NULL ELSE json_build_object(
           'user_id', assigned_waiter.user_id,
           'name', assigned_waiter.name
@@ -44,6 +46,14 @@ export async function GET(request: Request) {
           ELSE '[]'::json
         END AS active_orders
       FROM tables t
+      LEFT JOIN sessions active_session ON active_session.id = t.current_session_id
+        AND active_session.restaurant_id = t.restaurant_id AND active_session.status = 'active'
+      LEFT JOIN LATERAL (
+        SELECT json_build_object('winner_name', winner.name, 'total', r.total, 'created_at', r.created_at) AS result
+        FROM table_payer_roulette_results r JOIN session_users winner ON winner.id = r.winner_session_user_id
+        WHERE r.session_id = t.current_session_id AND r.restaurant_id = t.restaurant_id
+        LIMIT 1
+      ) roulette ON true
       LEFT JOIN staff assigned_waiter
         ON assigned_waiter.user_id = t.assigned_waiter_id
        AND assigned_waiter.restaurant_id = t.restaurant_id

@@ -13,7 +13,10 @@ describe('mobile customer menu presentation', () => {
   });
 
   it('prevents repeated waiter calls for the specified cooldown', () => {
-    expect(source).toContain('60_000');
+  expect(source).toContain('60_000');
+  expect(source).toContain('/api/table/payer-roulette');
+  expect(source).toContain('Confirmar y girar');
+  expect(source).toContain('rouletteParticipantIds');
     expect(source).toContain('attentionCooldownSeconds');
     expect(source).toContain('Llamado enviado');
     expect(source).toContain('router.replace(`/t/${table_id}`)');

@@ -115,8 +115,8 @@
     "semantic_hash": ""
   },
   "src/app/api/salon/route.ts": {
-    "mtime": 1787699277.60789,
-    "ast_hash": "764aeda9ee11796f763a6153837d1a62",
+    "mtime": 1787774447.766924,
+    "ast_hash": "f9a7effbabcebaa2d3790609962faa08",
     "semantic_hash": ""
   },
   "src/app/api/staff/route.ts": {
@@ -155,8 +155,8 @@
     "semantic_hash": ""
   },
   "src/app/t/[table_id]/menu/page.tsx": {
-    "mtime": 1787755086.9794114,
-    "ast_hash": "782ebfb3b3edfedfde4ee776bf9c16da",
+    "mtime": 1787774641.2038174,
+    "ast_hash": "1ff2b896db3d9995502e03522a24ec4d",
     "semantic_hash": ""
   },
   "src/app/t/[table_id]/page.tsx": {
@@ -205,8 +205,8 @@
     "semantic_hash": ""
   },
   "src/components/admin/WaiterPanel.tsx": {
-    "mtime": 1787754774.389679,
-    "ast_hash": "6fdcd8126b4b614e34cc0740cbe4c7ee",
+    "mtime": 1787774447.769923,
+    "ast_hash": "f7c7103150a426d34dfa76616ed7ad97",
     "semantic_hash": ""
   },
   "src/lib/db.ts": {
@@ -1435,8 +1435,8 @@
     "semantic_hash": ""
   },
   "openspec/specs/waiter-table-management/spec.md": {
-    "mtime": 1787696147.5837128,
-    "ast_hash": "eab800f90b130fdef55778093ba2a800",
+    "mtime": 1787773589.1637273,
+    "ast_hash": "16d719b7d5d233da8918cd56619bc515",
     "semantic_hash": ""
   },
   "src/app/api/salon/route.test.ts": {
@@ -1510,8 +1510,8 @@
     "semantic_hash": ""
   },
   "src/app/api/table/scan/route.ts": {
-    "mtime": 1787752912.0393384,
-    "ast_hash": "bcc4e084eff4311fd8ad710608ed1e54",
+    "mtime": 1787774511.7984552,
+    "ast_hash": "08f867adb15e7b51bd38bc848dd98755",
     "semantic_hash": ""
   },
   "src/app/api/admin/reservations/route.test.ts": {
@@ -1695,8 +1695,8 @@
     "semantic_hash": ""
   },
   "src/app/t/[table_id]/menu/page.test.ts": {
-    "mtime": 1787754821.5564682,
-    "ast_hash": "68fe57c3a35f20d4cd4932a88e7ee8e5",
+    "mtime": 1787774569.9324327,
+    "ast_hash": "6ac908ce22e7c3cb39f13a0bd533c338",
     "semantic_hash": ""
   },
   "src/lib/customer-menu.test.ts": {
@@ -1709,34 +1709,89 @@
     "ast_hash": "209a014701a8c3c13bfb5b8723e79115",
     "semantic_hash": ""
   },
-  "openspec/changes/improve-mobile-customer-ordering-and-attention/.openspec.yaml": {
+  "src/app/api/table/payer-roulette/route.test.ts": {
+    "mtime": 1787774569.9294302,
+    "ast_hash": "ceefe81d13e43f0ec6001872013e4a1d",
+    "semantic_hash": ""
+  },
+  "src/app/api/table/payer-roulette/route.ts": {
+    "mtime": 1787774539.914209,
+    "ast_hash": "9f9b2ec3aef6544b6da7960e6cddd9a9",
+    "semantic_hash": ""
+  },
+  "supabase/migrations/20260826100000_add_table_payer_roulette.sql": {
+    "mtime": 1787774408.2648885,
+    "ast_hash": "cb46d7415ee1ddf5931ecf1112c0eadb",
+    "semantic_hash": ""
+  },
+  "openspec/changes/add-session-code-visibility-and-payer-roulette/.openspec.yaml": {
+    "mtime": 1787774153.9225163,
+    "ast_hash": "fa5eda85798b0a1fdda0e72821b38a3a",
+    "semantic_hash": ""
+  },
+  "openspec/changes/add-session-code-visibility-and-payer-roulette/design.md": {
+    "mtime": 1787774258.8404136,
+    "ast_hash": "deda36e62bd2367b72d3d99ea3bccd7c",
+    "semantic_hash": ""
+  },
+  "openspec/changes/add-session-code-visibility-and-payer-roulette/proposal.md": {
+    "mtime": 1787774174.3473754,
+    "ast_hash": "504c2d145458d3c15d5f00ca125ccf0b",
+    "semantic_hash": ""
+  },
+  "openspec/changes/add-session-code-visibility-and-payer-roulette/specs/mobile-customer-ordering-experience/spec.md": {
+    "mtime": 1787774224.2036922,
+    "ast_hash": "ce5f17bc67d95bf1fc9e5e35124124aa",
+    "semantic_hash": ""
+  },
+  "openspec/changes/add-session-code-visibility-and-payer-roulette/specs/table-payer-roulette/spec.md": {
+    "mtime": 1787774224.1925347,
+    "ast_hash": "219a4a86ca682f4f44a5f5287631749c",
+    "semantic_hash": ""
+  },
+  "openspec/changes/add-session-code-visibility-and-payer-roulette/specs/waiter-table-management/spec.md": {
+    "mtime": 1787774224.1964471,
+    "ast_hash": "64248e34751d6033055e3fafc059acf9",
+    "semantic_hash": ""
+  },
+  "openspec/changes/add-session-code-visibility-and-payer-roulette/tasks.md": {
+    "mtime": 1787774648.9139602,
+    "ast_hash": "f9a63604fc99d4e578c4629a1ddbabf2",
+    "semantic_hash": ""
+  },
+  "openspec/changes/archive/2026-08-26-improve-mobile-customer-ordering-and-attention/.openspec.yaml": {
     "mtime": 1787754373.4262643,
     "ast_hash": "fa5eda85798b0a1fdda0e72821b38a3a",
     "semantic_hash": ""
   },
-  "openspec/changes/improve-mobile-customer-ordering-and-attention/design.md": {
+  "openspec/changes/archive/2026-08-26-improve-mobile-customer-ordering-and-attention/design.md": {
     "mtime": 1787754470.975079,
     "ast_hash": "427d149aaafeb40af799ce65ab64db6e",
     "semantic_hash": ""
   },
-  "openspec/changes/improve-mobile-customer-ordering-and-attention/proposal.md": {
+  "openspec/changes/archive/2026-08-26-improve-mobile-customer-ordering-and-attention/proposal.md": {
     "mtime": 1787754401.480585,
     "ast_hash": "e23c5a6fe12352c4c6c97f58bb85b7ea",
     "semantic_hash": ""
   },
-  "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/mobile-customer-ordering-experience/spec.md": {
+  "openspec/changes/archive/2026-08-26-improve-mobile-customer-ordering-and-attention/specs/mobile-customer-ordering-experience/spec.md": {
     "mtime": 1787754470.9730778,
     "ast_hash": "2d1fdce7c7f1e3becddadb9e669881be",
     "semantic_hash": ""
   },
-  "openspec/changes/improve-mobile-customer-ordering-and-attention/specs/waiter-table-management/spec.md": {
+  "openspec/changes/archive/2026-08-26-improve-mobile-customer-ordering-and-attention/specs/waiter-table-management/spec.md": {
     "mtime": 1787754470.9740772,
     "ast_hash": "bffdcb77914f360bd4de86a6a3a0313f",
     "semantic_hash": ""
   },
-  "openspec/changes/improve-mobile-customer-ordering-and-attention/tasks.md": {
-    "mtime": 1787754495.742301,
-    "ast_hash": "43c1fd4f9db70d0acf716aeca77c3c42",
+  "openspec/changes/archive/2026-08-26-improve-mobile-customer-ordering-and-attention/tasks.md": {
+    "mtime": 1787755355.87913,
+    "ast_hash": "553917b5f6856cb6bdfb22e36277d1c6",
+    "semantic_hash": ""
+  },
+  "openspec/specs/mobile-customer-ordering-experience/spec.md": {
+    "mtime": 1787773589.1602113,
+    "ast_hash": "3c5722f72b443dd3533765ea25085c9f",
     "semantic_hash": ""
   }
 }

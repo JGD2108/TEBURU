@@ -43,10 +43,14 @@ export default function TableMenu() {
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchActive, setIsSearchActive] = useState(false);
   
-  // Estado para el minijuego de pago
   const [showMinigame, setShowMinigame] = useState(false);
   const [minigameWinner, setMinigameWinner] = useState('');
   const [bill, setBill] = useState<{ guests: { id: string; name: string; own_total: number }[]; total: number } | null>(null);
+  const [roulette, setRoulette] = useState<{ winner_name: string; total: number; participants: { id: string; name: string }[] } | null>(null);
+  const [rouletteParticipantIds, setRouletteParticipantIds] = useState<string[]>([]);
+  const [rouletteConfirming, setRouletteConfirming] = useState(false);
+  const [rouletteReview, setRouletteReview] = useState(false);
+  const [rouletteError, setRouletteError] = useState('');
   const [splitMode, setSplitMode] = useState<'own_items' | 'equal' | 'custom'>('own_items');
   const [customAmounts, setCustomAmounts] = useState<Record<string, string>>({});
   const [splitMessage, setSplitMessage] = useState('');
@@ -70,9 +74,10 @@ export default function TableMenu() {
   }, [router, table_id]);
 
   const loadBill = useCallback(async () => {
-    const [response, splitResponse] = await Promise.all([fetch('/api/table/bill'), fetch('/api/table/bill-splits')]);
+    const [response, splitResponse, rouletteResponse] = await Promise.all([fetch('/api/table/bill'), fetch('/api/table/bill-splits'), fetch('/api/table/payer-roulette')]);
     if (response.ok) setBill((await response.json()).data);
     if (splitResponse.ok) setSplitRequest((await splitResponse.json()).data);
+    if (rouletteResponse.ok) setRoulette((await rouletteResponse.json()).data);
   }, []);
 
   const requestSplit = async () => {
@@ -251,24 +256,28 @@ export default function TableMenu() {
       } else {
         alert("Error al enviar el pedido.");
       }
-    } catch (e) {
+    } catch {
       alert("Error de conexión.");
     }
   };
 
-  const playRoulette = () => {
-    setShowMinigame(true);
-    setMinigameWinner('');
-    // Simulamos que gira la ruleta y después de 2.5s selecciona a un perdedor/pagador
-    setTimeout(() => {
-      const players = ['Yo', 'Andrea', 'Juan'];
-      const random = players[Math.floor(Math.random() * players.length)];
-      setMinigameWinner(random);
-    }, 2500);
+  const openRoulette = () => {
+    if (myCart.length) { setRouletteError('Envía o elimina los artículos de tu carrito antes de jugar.'); return; }
+    setRouletteError(''); setRouletteReview(false); setRouletteParticipantIds(bill?.guests.map((guest) => guest.id) ?? []); setShowMinigame(true);
+  };
+  const spinRoulette = async () => {
+    if (!rouletteParticipantIds.length) { setRouletteError('Selecciona al menos un participante.'); return; }
+    setRouletteConfirming(true); setRouletteError('');
+    try {
+      const response = await fetch('/api/table/payer-roulette', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ participant_ids: rouletteParticipantIds }) });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || 'No se pudo girar la ruleta.');
+      setRoulette(payload.data); setMinigameWinner(payload.data.winner_name);
+    } catch (error) { setRouletteError(error instanceof Error ? error.message : 'No se pudo girar la ruleta.'); }
+    finally { setRouletteConfirming(false); }
   };
 
   const cartItemsCount = myCart.reduce((sum, item) => sum + item.qty, 0);
-  const globalTableTotal = myCart.reduce((sum, item) => sum + (item.price * item.qty), 0) + tableOrders.reduce((sum, order) => sum + (order.price * order.qty), 0);
   const attentionCooldownSeconds = Math.max(0, Math.ceil((attentionCooldownUntil - attentionNow) / 1_000));
 
   const renderMenuTab = () => {
@@ -432,6 +441,8 @@ export default function TableMenu() {
           Total Pendiente Mesa: <span>${tableTotal.toFixed(2)}</span>
         </div>
 
+        {roulette ? <div className={styles.tableTotalBadge} style={{ marginTop: '16px' }} role="status">Ruleta del destino: <span>{roulette.winner_name} pagará ${Number(roulette.total).toFixed(2)}</span><small style={{ display: 'block', marginTop: 6 }}>Participaron: {roulette.participants.map((participant) => participant.name).join(', ')}</small></div> : <><button className={styles.payBtnGame} style={{ width: '100%', marginTop: '16px' }} onClick={openRoulette} disabled={!bill || bill.total <= 0}>🎲 Jugar ruleta: alguien paga el total</button>{rouletteError && <p className={styles.sectionSubtitle}>{rouletteError}</p>}</>}
+
         <h2 className={styles.sectionTitle} style={{marginTop: '24px'}}>Dividir la cuenta</h2>
         <p className={styles.sectionSubtitle}>Elige el desglose y se lo enviaremos a tu mesero.</p>
         
@@ -521,25 +532,26 @@ export default function TableMenu() {
         </div>
       )}
 
-      {/* Modal Minijuego */}
       {showMinigame && (
         <div className={styles.modalOverlay}>
-          <div className={`${styles.modalContent} animate-fade-up`} style={{textAlign: 'center', padding: '48px 24px'}}>
+          <div className={`${styles.modalContent} animate-fade-up`} role="dialog" aria-modal="true" aria-labelledby="roulette-title" style={{textAlign: 'center', padding: '36px 24px'}}>
             <button className={styles.modalClose} onClick={() => setShowMinigame(false)}><X size={24} /></button>
-            <h2 className={styles.modalTitle} style={{marginBottom: '24px'}}>Ruleta del Destino 🎲</h2>
-            
+            <h2 id="roulette-title" className={styles.modalTitle} style={{marginBottom: '16px'}}>Ruleta del Destino 🎲</h2>
             {!minigameWinner ? (
-              <div className={styles.rouletteSpinning}>
-                <Dices size={64} className={styles.spinningIcon} color="var(--primary)" />
-                <p style={{marginTop: '16px'}}>Eligiendo a la víctima...</p>
+              <div>
+                <p className={styles.modalSubtitle}>Elige quiénes participarán. Solo se puede girar una vez por mesa.</p>
+                {!rouletteReview ? <><button className="btn-secondary" style={{ width: '100%', margin: '12px 0', textAlign: 'left' }} onClick={() => setRouletteParticipantIds(bill?.guests.map((guest) => guest.id) ?? [])}>Seleccionar a todos</button><div style={{ display: 'grid', gap: 8, textAlign: 'left' }}>{bill?.guests.map((guest) => <label key={guest.id} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: 10, borderRadius: 8, background: 'rgba(255,255,255,.05)' }}><input type="checkbox" checked={rouletteParticipantIds.includes(guest.id)} onChange={() => setRouletteParticipantIds((current) => current.includes(guest.id) ? current.filter((id) => id !== guest.id) : [...current, guest.id])} /> {guest.name}</label>)}</div></> : <div className={styles.tableTotalBadge}>Participarán: {bill?.guests.filter((guest) => rouletteParticipantIds.includes(guest.id)).map((guest) => guest.name).join(', ')}</div>}
+                {rouletteError && <p className={styles.sectionSubtitle}>{rouletteError}</p>}
+                <button className="btn-primary" style={{ width: '100%', marginTop: 20 }} disabled={rouletteConfirming} onClick={() => rouletteReview ? void spinRoulette() : setRouletteReview(true)}>{rouletteConfirming ? <span className={styles.rouletteSpinning}><Dices size={20} className={styles.spinningIcon} /> Girando…</span> : rouletteReview ? 'Confirmar y girar' : 'Revisar selección'}</button>
+                {rouletteReview && <button className="btn-secondary" style={{ width: '100%', marginTop: 8 }} onClick={() => setRouletteReview(false)}>Cambiar participantes</button>}
               </div>
             ) : (
               <div className="animate-fade-up">
                 <div style={{fontSize: '4rem', marginBottom: '16px'}}>😭</div>
                 <h3 style={{fontSize: '1.5rem', color: 'var(--text-main)', marginBottom: '8px'}}>
-                  {minigameWinner === 'Yo' ? '¡Te toca pagar!' : `¡Le toca pagar a ${minigameWinner}!`}
+                  ¡Le toca pagar a {minigameWinner}!
                 </h3>
-                <p style={{color: 'var(--text-muted)'}}>Prepara la billetera, son ${globalTableTotal.toFixed(2)}</p>
+                <p style={{color: 'var(--text-muted)'}}>Total al momento del giro: ${Number(roulette?.total ?? 0).toFixed(2)}</p>
                 <button className="btn-primary" style={{ width: '100%', marginTop: '24px' }} onClick={() => setShowMinigame(false)}>
                   Aceptar Destino
                 </button>

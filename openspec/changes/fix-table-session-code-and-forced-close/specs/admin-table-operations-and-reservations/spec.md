@@ -92,6 +92,10 @@ El sistema MUST registrar asignaciones, reasignaciones, desasignaciones, apertur
 - **WHEN** una operación administrativa de mesa termina correctamente
 - **THEN** aparece en el historial con el actor, momento, operación, alcance y resultado
 
+#### Scenario: Platform administrator performs a tenant operation
+- **WHEN** un superadministrador opera un restaurante sin pertenecer a su tabla de personal
+- **THEN** la operación conserva su identidad autenticada en la auditoría sin crear una referencia de personal inválida ni impedir la transacción
+
 #### Scenario: Failed operation is not recorded as successful
 - **WHEN** una operación falla o es rechazada
 - **THEN** no se registra como cambio exitoso ni deja asignaciones, sesiones o reservas parcialmente modificadas

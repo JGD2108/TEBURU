@@ -38,6 +38,22 @@ describe('table operations contracts', () => {
     expect(client.query).toHaveBeenCalledTimes(1);
   });
 
+  it('normalizes a platform administrator actor in assignment notifications', async () => {
+    const platformAdmin = { ...admin, userId: 'platform-admin-a', isPlatformAdmin: true };
+    const client = clientWith([
+      [{ id: 'table-a', table_number: 1, status: 'available', current_session_id: null, assigned_waiter_id: 'waiter-old' }],
+      [{ '?column?': 1 }],
+      [],
+      [],
+      [],
+    ]);
+
+    await assignGroup(client as never, platformAdmin, 'table-a', 'waiter-new');
+
+    const notification = client.query.mock.calls.find(([sql]) => typeof sql === 'string' && sql.includes('INSERT INTO table_assignment_notifications'));
+    expect(notification?.[0]).toContain('SELECT s.user_id FROM staff s WHERE s.user_id = $3 AND s.restaurant_id = $1');
+  });
+
   it('requires compatible ownership when opening a group', async () => {
     const client = clientWith([[{ id: 'table-a', table_number: 1, status: 'available', current_session_id: null, assigned_waiter_id: 'waiter-a' }, { id: 'table-b', table_number: 2, status: 'available', current_session_id: null, assigned_waiter_id: 'waiter-b' }], []]);
     await expect(openTables(client as never, admin, ['table-a', 'table-b'], 'staff')).rejects.toMatchObject({ code: 'GROUP_CONFLICT' });

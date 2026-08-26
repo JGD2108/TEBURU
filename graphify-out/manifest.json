@@ -1460,8 +1460,8 @@
     "semantic_hash": ""
   },
   "src/lib/table-operations-contract.test.ts": {
-    "mtime": 1787695885.617557,
-    "ast_hash": "2ca286bae33cc43a0a1c8b7f79d08e20",
+    "mtime": 1787753524.7155087,
+    "ast_hash": "651df29e8b48be5da0ef085c8f593573",
     "semantic_hash": ""
   },
   "src/components/admin/TableOperationsPanel.tsx": {
@@ -1480,8 +1480,8 @@
     "semantic_hash": ""
   },
   "src/lib/table-operations.ts": {
-    "mtime": 1787752912.044338,
-    "ast_hash": "f2a2584e8820c31d13152c7c0ff3ef77",
+    "mtime": 1787753524.7074945,
+    "ast_hash": "c499da979c295a8890397c1384867c36",
     "semantic_hash": ""
   },
   "src/app/api/admin/reservations/route.ts": {
@@ -1495,8 +1495,8 @@
     "semantic_hash": ""
   },
   "src/app/api/admin/table-operations/route.ts": {
-    "mtime": 1787752912.0463383,
-    "ast_hash": "46f3b6b2b213617ce6ff3e8bd4e8ed20",
+    "mtime": 1787753599.6007817,
+    "ast_hash": "71a219a9135dc64152485bd8dc95750f",
     "semantic_hash": ""
   },
   "src/app/api/table/notifications/route.ts": {
@@ -1640,8 +1640,8 @@
     "semantic_hash": ""
   },
   "src/lib/table-force-close.test.ts": {
-    "mtime": 1787752989.7977676,
-    "ast_hash": "f068ea4710284f9fb3c4840655301c6d",
+    "mtime": 1787753524.7125075,
+    "ast_hash": "a31a5a7f642327208342ed7cbc9387df",
     "semantic_hash": ""
   },
   "openspec/changes/fix-table-session-code-and-forced-close/.openspec.yaml": {
@@ -1660,13 +1660,13 @@
     "semantic_hash": ""
   },
   "openspec/changes/fix-table-session-code-and-forced-close/specs/admin-table-operations-and-reservations/spec.md": {
-    "mtime": 1787752689.1150162,
-    "ast_hash": "d7a37474fde27f3c88f6029ebbab7dd5",
+    "mtime": 1787753599.6037781,
+    "ast_hash": "eb5db3e1ef1ebd78787062e0ea84fc04",
     "semantic_hash": ""
   },
   "openspec/changes/fix-table-session-code-and-forced-close/tasks.md": {
-    "mtime": 1787752708.2786973,
-    "ast_hash": "32cd00f0f1c05473ef85bfc721ffdd7e",
+    "mtime": 1787753524.7185075,
+    "ast_hash": "2f8e03e3e5757cc7ba5c3eeb12b21d18",
     "semantic_hash": ""
   },
   "openspec/specs/admin-operations-and-data-reset/spec.md": {

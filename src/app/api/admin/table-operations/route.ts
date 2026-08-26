@@ -22,7 +22,11 @@ export async function GET(request: Request) {
         FROM tables t LEFT JOIN staff w ON w.user_id = t.assigned_waiter_id AND w.restaurant_id = t.restaurant_id WHERE t.restaurant_id = $1 ORDER BY t.table_number`, [staff.restaurantId]),
       query(`SELECT user_id, name FROM staff WHERE restaurant_id = $1 AND role = 'waiter' ORDER BY name`, [staff.restaurantId]),
       query(`SELECT r.id, r.customer_name, r.party_size, r.starts_at, r.ends_at, r.status, r.notes, ARRAY_AGG(t.table_number ORDER BY t.table_number) AS table_numbers FROM table_reservations r JOIN reservation_tables rt ON rt.reservation_id = r.id JOIN tables t ON t.id = rt.table_id WHERE r.restaurant_id = $1 AND r.ends_at > now() - interval '1 day' GROUP BY r.id ORDER BY r.starts_at`, [staff.restaurantId]),
-      query(`SELECT e.id, e.created_at, e.operation AS action, e.reason, e.table_ids::text AS scope, s.name AS actor_name FROM table_operation_events e LEFT JOIN staff s ON s.user_id = e.actor_staff_id AND s.restaurant_id = e.restaurant_id WHERE e.restaurant_id = $1 ORDER BY e.created_at DESC LIMIT 100`, [staff.restaurantId]),
+      query(`SELECT e.id, e.created_at, e.operation AS action, e.reason, e.table_ids::text AS scope,
+        COALESCE(s.name, CASE WHEN e.metadata ? 'authenticated_actor_user_id' THEN 'Soporte Teburu' END) AS actor_name
+        FROM table_operation_events e
+        LEFT JOIN staff s ON s.user_id = e.actor_staff_id AND s.restaurant_id = e.restaurant_id
+        WHERE e.restaurant_id = $1 ORDER BY e.created_at DESC LIMIT 100`, [staff.restaurantId]),
     ]);
     const activeGroups = await getOperationalProjection(client, staff.restaurantId);
     const warnings = await client.query(`SELECT w.id, w.reservation_id, w.table_ids, w.kind, w.created_at FROM table_reservation_warnings w WHERE w.restaurant_id = $1 AND w.acknowledged_at IS NULL ORDER BY w.created_at DESC`, [staff.restaurantId]);

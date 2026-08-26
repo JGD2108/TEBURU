@@ -16,9 +16,10 @@
 - [x] 3.2 Correct the forced-close transaction so approved pending items, orders, session, grouped tables, and audit event commit together or all roll back.
 - [x] 3.3 Return safe, actionable domain errors for expected forced-close failures instead of a generic internal-server error.
 - [x] 3.4 Add regression tests for successful forced close, incomplete approval, forbidden waiter attempts, and rollback after an injected persistence failure.
+- [x] 3.5 Normalize platform-administrator audit actors against tenant staff records so forced close and assignment notifications cannot violate staff foreign keys.
 
 ## 4. Verification
 
 - [x] 4.1 Run focused unit and route tests for QR/session, table operations, and notifications.
-- [ ] 4.2 Run lint, type/build validation, and the migration verification applicable to any identified schema dependency.
+- [x] 4.2 Run lint, type/build validation, and the migration verification applicable to any identified schema dependency.
 - [ ] 4.3 Perform an end-to-end manual verification: QR scan, staff code visibility, admin and waiter floor loading, and forced close of a grouped table session.

@@ -66,11 +66,17 @@ export async function recordTableOperation(client: PoolClient, args: {
   restaurantId: string; actorId: string | null; operation: string; tableIds: string[]; sessionId?: string | null;
   reservationId?: string | null; reason?: string | null; previous?: unknown; next?: unknown; metadata?: unknown; result?: 'success' | 'rejected';
 }) {
+  const baseMetadata = args.metadata && typeof args.metadata === 'object' && !Array.isArray(args.metadata)
+    ? args.metadata as Record<string, unknown>
+    : {};
+  const metadata = args.actorId
+    ? { ...baseMetadata, authenticated_actor_user_id: args.actorId }
+    : baseMetadata;
   await client.query(
     `INSERT INTO table_operation_events (restaurant_id, actor_staff_id, operation, result, table_ids, session_id, reservation_id, reason, previous_state, next_state, metadata)
-     VALUES ($1, $2, $3, $4, $5::uuid[], $6, $7, $8, $9::jsonb, $10::jsonb, $11::jsonb)`,
+     VALUES ($1, (SELECT s.user_id FROM staff s WHERE s.user_id = $2 AND s.restaurant_id = $1 LIMIT 1), $3, $4, $5::uuid[], $6, $7, $8, $9::jsonb, $10::jsonb, $11::jsonb)`,
     [args.restaurantId, args.actorId, args.operation, args.result ?? 'success', args.tableIds, args.sessionId ?? null, args.reservationId ?? null,
-      args.reason ?? null, JSON.stringify(args.previous ?? {}), JSON.stringify(args.next ?? {}), JSON.stringify(args.metadata ?? {})],
+      args.reason ?? null, JSON.stringify(args.previous ?? {}), JSON.stringify(args.next ?? {}), JSON.stringify(metadata)],
   );
 }
 
@@ -80,7 +86,7 @@ async function notifyAssignmentChange(client: PoolClient, staff: StaffSession, i
   const kind = previousWaiterId && nextWaiterId ? 'reassigned' : nextWaiterId ? 'assigned' : 'unassigned';
   await client.query(
     `INSERT INTO table_assignment_notifications (restaurant_id, recipient_staff_id, actor_staff_id, table_ids, session_id, kind)
-     SELECT $1, unnest($2::uuid[]), $3, $4::uuid[], $5, $6`,
+     SELECT $1, unnest($2::uuid[]), (SELECT s.user_id FROM staff s WHERE s.user_id = $3 AND s.restaurant_id = $1 LIMIT 1), $4::uuid[], $5, $6`,
     [staff.restaurantId, recipients, staff.userId, ids, sessionId, kind],
   );
 }

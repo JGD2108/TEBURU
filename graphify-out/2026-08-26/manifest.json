@@ -80,8 +80,8 @@
     "semantic_hash": ""
   },
   "src/app/admin/page.tsx": {
-    "mtime": 1787697834.5085843,
-    "ast_hash": "9da5d50140917a5e24545cc30a0ebda7",
+    "mtime": 1787752912.0523374,
+    "ast_hash": "e7fe3244b99c0135f4661be8749a975a",
     "semantic_hash": ""
   },
   "src/app/admin/reset-password/page.tsx": {
@@ -205,8 +205,8 @@
     "semantic_hash": ""
   },
   "src/components/admin/WaiterPanel.tsx": {
-    "mtime": 1787699224.324955,
-    "ast_hash": "7fc8f36cda8877eaf0b37bdc77b83881",
+    "mtime": 1787752912.0503356,
+    "ast_hash": "87bd3174d9f8af73b9e6f09012f44f90",
     "semantic_hash": ""
   },
   "src/lib/db.ts": {
@@ -220,8 +220,8 @@
     "semantic_hash": "3b1e49185e62cb89c63fb9d301512d3c"
   },
   "src/lib/supabase.ts": {
-    "mtime": 1786894956.0609307,
-    "ast_hash": "2979f9dba67639aa2c2d0b9d2cbec237",
+    "mtime": 1787699951.560381,
+    "ast_hash": "64abfb8deb14aec975455d928b9a488b",
     "semantic_hash": ""
   },
   "src/types/database.types.ts": {
@@ -349,11 +349,6 @@
     "ast_hash": "4c40c081a13fef681fb0026d0345f1f1",
     "semantic_hash": ""
   },
-  "src/components/admin/StationsPanel.tsx": {
-    "mtime": 1786053700.463263,
-    "ast_hash": "b68da2fde5f3a9596ca54caab586182e",
-    "semantic_hash": ""
-  },
   "supabase/migrations/202608060100_kitchen_stations_and_item_workflow.sql": {
     "mtime": 1786052514.7328959,
     "ast_hash": "067fda43967ba4e4dd77efd88540f532",
@@ -440,8 +435,8 @@
     "semantic_hash": ""
   },
   "src/app/api/admin/overview/route.ts": {
-    "mtime": 1787697869.4544842,
-    "ast_hash": "f6b782ed3881aec7f1298070af239dca",
+    "mtime": 1787699942.509388,
+    "ast_hash": "ec6c25d4c808cd90428b579bb46937a3",
     "semantic_hash": ""
   },
   "src/app/api/admin/routes.test.ts": {
@@ -1365,8 +1360,8 @@
     "semantic_hash": ""
   },
   "openspec/specs/order-item-display-and-kitchen-sync/spec.md": {
-    "mtime": 1787677695.358253,
-    "ast_hash": "9c234bf1b3f80fa33e41646e28378ee9",
+    "mtime": 1787751737.573726,
+    "ast_hash": "cdb39a2f6b6f2ecd6f9274318d6b8ed3",
     "semantic_hash": ""
   },
   "src/app/api/kds/route.test.ts": {
@@ -1375,8 +1370,8 @@
     "semantic_hash": ""
   },
   "src/components/admin/WaiterPanel.test.ts": {
-    "mtime": 1787686312.946711,
-    "ast_hash": "5428037f807be68e1860ce28e333ac3e",
+    "mtime": 1787752940.5331154,
+    "ast_hash": "915d56fee8bb6233f942bca39ffa948a",
     "semantic_hash": ""
   },
   "src/lib/ready-item-alerts.ts": {
@@ -1465,13 +1460,13 @@
     "semantic_hash": ""
   },
   "src/lib/table-operations-contract.test.ts": {
-    "mtime": 1787695885.617557,
-    "ast_hash": "2ca286bae33cc43a0a1c8b7f79d08e20",
+    "mtime": 1787753524.7155087,
+    "ast_hash": "651df29e8b48be5da0ef085c8f593573",
     "semantic_hash": ""
   },
   "src/components/admin/TableOperationsPanel.tsx": {
-    "mtime": 1787699213.1620996,
-    "ast_hash": "b760b2ec7bf5cb1ac9a12650e765a51d",
+    "mtime": 1787752912.0483384,
+    "ast_hash": "0c5deb68137358f8f37d0a7782af6b82",
     "semantic_hash": ""
   },
   "src/lib/table-operations-types.ts": {
@@ -1485,8 +1480,8 @@
     "semantic_hash": ""
   },
   "src/lib/table-operations.ts": {
-    "mtime": 1787699243.014093,
-    "ast_hash": "8917df267837601136dbc735c7632600",
+    "mtime": 1787753524.7074945,
+    "ast_hash": "c499da979c295a8890397c1384867c36",
     "semantic_hash": ""
   },
   "src/app/api/admin/reservations/route.ts": {
@@ -1500,8 +1495,8 @@
     "semantic_hash": ""
   },
   "src/app/api/admin/table-operations/route.ts": {
-    "mtime": 1787699277.6038744,
-    "ast_hash": "b89d147df5427e9fefdafc0785cb611f",
+    "mtime": 1787752912.0463383,
+    "ast_hash": "46f3b6b2b213617ce6ff3e8bd4e8ed20",
     "semantic_hash": ""
   },
   "src/app/api/table/notifications/route.ts": {
@@ -1510,13 +1505,13 @@
     "semantic_hash": ""
   },
   "src/app/api/table/operations/route.ts": {
-    "mtime": 1787699312.2196085,
-    "ast_hash": "03fdd1cb1a0313eb5edf177ee45b0fae",
+    "mtime": 1787752940.5281155,
+    "ast_hash": "833ab92722b29c5fd6117792abc6cd17",
     "semantic_hash": ""
   },
   "src/app/api/table/scan/route.ts": {
-    "mtime": 1787699260.6305685,
-    "ast_hash": "45eebbfa9c6b4f485cb185ea586855e9",
+    "mtime": 1787752912.0393384,
+    "ast_hash": "bcc4e084eff4311fd8ad710608ed1e54",
     "semantic_hash": ""
   },
   "src/app/api/admin/reservations/route.test.ts": {
@@ -1600,8 +1595,8 @@
     "semantic_hash": ""
   },
   "openspec/specs/admin-table-operations-and-reservations/spec.md": {
-    "mtime": 1787696119.2373395,
-    "ast_hash": "b78845dfc25ac975cfb36d4ff169ec78",
+    "mtime": 1787751737.569726,
+    "ast_hash": "9c340d53aad4a5151342fc5ce66f4cf2",
     "semantic_hash": ""
   },
   "src/lib/operational-projection.ts": {
@@ -1620,13 +1615,68 @@
     "semantic_hash": ""
   },
   "supabase/migrations/20260825230535_add_reservation_session_credentials.sql": {
-    "mtime": 1787699243.0107293,
-    "ast_hash": "4dd284415cbed2e8d36ee1dd2110ab87",
+    "mtime": 1787699723.6634293,
+    "ast_hash": "69d8d16e81e3f73000dc69b46b41b528",
     "semantic_hash": ""
   },
   "pnpm-workspace.yaml": {
     "mtime": 1787699069.101604,
     "ast_hash": "f584551a880071bcd35e2963769f6868",
+    "semantic_hash": ""
+  },
+  "src/app/api/table/operations/route.test.ts": {
+    "mtime": 1787752989.7957685,
+    "ast_hash": "5913e3167d2b3da65c364c55dbc8fffc",
+    "semantic_hash": ""
+  },
+  "src/app/api/table/scan/route.test.ts": {
+    "mtime": 1787752940.5311203,
+    "ast_hash": "76a6ecc3d5dc647215845248bdae90ca",
+    "semantic_hash": ""
+  },
+  "src/components/admin/TableOperationsPanel.test.ts": {
+    "mtime": 1787752940.5341213,
+    "ast_hash": "e94eabdcd99c45ac552be5462c0418ce",
+    "semantic_hash": ""
+  },
+  "src/lib/table-force-close.test.ts": {
+    "mtime": 1787753524.7125075,
+    "ast_hash": "a31a5a7f642327208342ed7cbc9387df",
+    "semantic_hash": ""
+  },
+  "openspec/changes/fix-table-session-code-and-forced-close/.openspec.yaml": {
+    "mtime": 1787752599.5454547,
+    "ast_hash": "fa5eda85798b0a1fdda0e72821b38a3a",
+    "semantic_hash": ""
+  },
+  "openspec/changes/fix-table-session-code-and-forced-close/design.md": {
+    "mtime": 1787752689.1267815,
+    "ast_hash": "4b2415fdaa434d80f404ffd9642c9e17",
+    "semantic_hash": ""
+  },
+  "openspec/changes/fix-table-session-code-and-forced-close/proposal.md": {
+    "mtime": 1787752689.1123319,
+    "ast_hash": "57c36ab11153d676d8ff4129744875a5",
+    "semantic_hash": ""
+  },
+  "openspec/changes/fix-table-session-code-and-forced-close/specs/admin-table-operations-and-reservations/spec.md": {
+    "mtime": 1787752689.1150162,
+    "ast_hash": "d7a37474fde27f3c88f6029ebbab7dd5",
+    "semantic_hash": ""
+  },
+  "openspec/changes/fix-table-session-code-and-forced-close/tasks.md": {
+    "mtime": 1787753524.7185075,
+    "ast_hash": "2f8e03e3e5757cc7ba5c3eeb12b21d18",
+    "semantic_hash": ""
+  },
+  "openspec/specs/admin-operations-and-data-reset/spec.md": {
+    "mtime": 1787751725.6080205,
+    "ast_hash": "f980736910ef97e0e97fafe68d685ad5",
+    "semantic_hash": ""
+  },
+  "openspec/specs/kitchen-status-board-and-waiter-alerts/spec.md": {
+    "mtime": 1787751725.617022,
+    "ast_hash": "e0742598ab3fb25e6ed5cf342f0dd0ee",
     "semantic_hash": ""
   }
 }

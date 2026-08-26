@@ -1,16 +1,16 @@
 # Graph Report - teburuapp  (2026-08-26)
 
 ## Corpus Check
-- 320 files · ~177,179 words
+- 320 files · ~177,447 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 2439 nodes · 3887 edges · 230 communities (176 shown, 54 thin omitted)
+- 2440 nodes · 3889 edges · 231 communities (176 shown, 55 thin omitted)
 - Extraction: 100% EXTRACTED · 0% INFERRED · 0% AMBIGUOUS · INFERRED: 4 edges (avg confidence: 0.5)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `dba572c7`
+- Built from commit: `3f7da0f4`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -136,7 +136,7 @@
 - public.menu_import_analysis_runs
 - ADDED Requirements
 - ADDED Requirements
-- dispatcher.ts
+- menu-import-analysis/route.ts
 - assisted-approval-policy.ts
 - Requirement: Advisory V5 decision metadata
 - extractTextDocument
@@ -180,7 +180,7 @@
 - executeTextOnlyEvaluation
 - Requirement: Kitchen receives and reflects order updates promptly
 - text-only-evaluation.test.ts
-- v5-worker.test.ts
+- analyzer-version.ts
 - ADDED Requirements
 - Requirement: Durable extraction lineage
 - KitchenPanel.test.ts
@@ -203,28 +203,29 @@
 - WaiterPanel.ready-alerts.test.ts
 - supabase-realtime-security.test.ts
 - fix-reset-reservations-and-order-consistency/tasks.md
-- provider.test.ts
+- persistDraft
 - table/assign/route.ts
 - table-operations.ts
-- worker.test.ts
+- provider.test.ts
 - fix-table-session-code-and-forced-close/design.md
-- menu-import.ts
+- dispatcher.ts
 - table-activation.ts
-- persistDraft
-- menuImportStorage
-- metrics.ts
+- decodeGeminiVisualDocument
+- table-operations/route.ts
+- v5-worker.test.ts
 - TextOnlyRequestBudget
 - Requirement: Lineage retention policy
-- jspdf
+- metrics.ts
 - pdfjs-dist
 - fix-table-session-code-and-forced-close/proposal.md
 - sessions
-- destination/route.ts
-- bulk/route.ts
+- logger.ts
+- worker.test.ts
 - fix-table-session-code-and-forced-close/tasks.md
 - Requirement: Bounded and observable call budgets
 - scan/route.test.ts
 - TableOperationsPanel.test.ts
+- jspdf
 
 ## God Nodes (most connected - your core abstractions)
 1. `isAuthorizationFailure()` - 103 edges
@@ -241,23 +242,23 @@
 ## Surprising Connections (you probably didn't know these)
 - `TablesManagerPanel()` --references--> `jspdf`  [EXTRACTED]
   src/components/admin/TablesManagerPanel.tsx → package.json
+- `AdminDashboard()` --calls--> `isLocalDemo()`  [EXTRACTED]
+  src/app/admin/page.tsx → src/lib/demo.ts
 - `GET()` --calls--> `query()`  [EXTRACTED]
   src/app/api/health/route.ts → src/lib/db.ts
 - `AdminLogin()` --calls--> `isLocalDemo()`  [EXTRACTED]
   src/app/admin/login/page.tsx → src/lib/demo.ts
-- `AdminDashboard()` --calls--> `isLocalDemo()`  [EXTRACTED]
-  src/app/admin/page.tsx → src/lib/demo.ts
 - `providerDecision()` --calls--> `parseProviderDecisionMetadata()`  [EXTRACTED]
   src/app/api/admin/menu-import/[id]/approve-all/route.ts → src/lib/menu-import/assisted-approval-policy.ts
 
 ## Import Cycles
 - None detected.
 
-## Communities (230 total, 54 thin omitted)
+## Communities (231 total, 55 thin omitted)
 
 ### Community 0 - "full-document-evaluation.ts"
-Cohesion: 0.09
-Nodes (33): baseReport(), buildFullDocumentRequest(), classifyFullDocument(), countFullDocumentPdfPages(), emptyMetrics(), errorClass(), EvaluationClassification, executeFullDocumentEvaluation() (+25 more)
+Cohesion: 0.08
+Nodes (35): baseReport(), buildFullDocumentRequest(), classifyFullDocument(), countFullDocumentPdfPages(), emptyMetrics(), errorClass(), EvaluationClassification, executeFullDocumentEvaluation() (+27 more)
 
 ### Community 1 - "Requirements"
 Cohesion: 0.07
@@ -281,7 +282,7 @@ Nodes (24): For /graphify add and --watch, For /graphify query, For the commit h
 
 ### Community 6 - "Requirement: Administrators have an operational table board"
 Cohesion: 0.07
-Nodes (26): MODIFIED Requirements, Requirement: Administrators have an operational table board, Requirement: Normal and forced closure preserve order accountability, Requirement: Table operations are auditable and notify responsibility changes, Requirement: Table sessions open through QR or staff action, Scenario: Administrative floor does not request waiter notifications, Scenario: Administrator filters the floor by operational state, Scenario: Administrator force-closes item by item (+18 more)
+Nodes (27): MODIFIED Requirements, Requirement: Administrators have an operational table board, Requirement: Normal and forced closure preserve order accountability, Requirement: Table operations are auditable and notify responsibility changes, Requirement: Table sessions open through QR or staff action, Scenario: Administrative floor does not request waiter notifications, Scenario: Administrator filters the floor by operational state, Scenario: Administrator force-closes item by item (+19 more)
 
 ### Community 7 - "schema.sql"
 Cohesion: 0.50
@@ -336,8 +337,8 @@ Cohesion: 0.29
 Nodes (6): Available subagents, graphify, Subagents for OpenSpec changes, This is NOT the Next.js you know, Using subagents with `openspec apply`, When to spawn each subagent
 
 ### Community 37 - "guest-session.ts"
-Cohesion: 0.11
-Nodes (26): POST(), { getPoolClient, requireGuestSession, client }, POST(), GET(), GET(), POST(), fingerprint(), POST() (+18 more)
+Cohesion: 0.12
+Nodes (25): POST(), { getPoolClient, requireGuestSession, client }, POST(), GET(), GET(), POST(), fingerprint(), POST() (+17 more)
 
 ### Community 39 - "restaurants"
 Cohesion: 0.06
@@ -345,7 +346,7 @@ Nodes (45): snapshot_order_item_stations, menu_categories, menu_items, order_ite
 
 ### Community 41 - "worker.ts"
 Cohesion: 0.11
-Nodes (25): MENU_IMPORT_ANALYZER_V5, V5TextFailureResult, analysisMetrics(), AnalysisResultWithStructureLineage, ANALYZER_VERSION, analyzeVisualPdf(), CategoryProjectionMetrics, claimNextExecution() (+17 more)
+Nodes (26): MENU_IMPORT_ANALYZER_V5, Confidence, V5TextFailureResult, analysisMetrics(), AnalysisResultWithStructureLineage, ANALYZER_VERSION, analyzeVisualPdf(), CategoryProjectionMetrics (+18 more)
 
 ### Community 42 - "Operación de Teburu"
 Cohesion: 0.29
@@ -380,8 +381,8 @@ Cohesion: 0.08
 Nodes (23): ADDED Requirements, Purpose, Requirement: Advisory model decision with server authority, Requirement: Category-grouped draft view and All filter, Requirement: Explicit publication and immediate refresh, Requirement: Safe audit and compatibility, Requirement: Server-derived bulk-approval eligibility, Requirement: Transactional approve-all action (+15 more)
 
 ### Community 64 - "admin/page.tsx"
-Cohesion: 0.24
-Nodes (10): HistoryPanel(), formatMenuPrice(), MenuPanel(), Metrics, OverviewPanel(), SettingsPanel(), StaffPanel(), TablesManagerPanel() (+2 more)
+Cohesion: 0.21
+Nodes (12): AdminDashboard(), HistoryPanel(), formatMenuPrice(), MenuPanel(), Metrics, OverviewPanel(), SettingsPanel(), StaffPanel() (+4 more)
 
 ### Community 70 - "Requirements"
 Cohesion: 0.06
@@ -389,7 +390,7 @@ Nodes (32): menu-import-text-only-evaluation Specification, Purpose, Requirement
 
 ### Community 71 - "MenuImportPanel.tsx"
 Cohesion: 0.06
-Nodes (56): CategoryGroup, explicitStatus(), ExtractionIssue, ExtractionStatus, groupProjectedItems(), issueLabel(), issueReasons(), isTextOnlyV5Analyzer() (+48 more)
+Nodes (55): CategoryGroup, explicitStatus(), ExtractionIssue, ExtractionStatus, groupProjectedItems(), issueLabel(), issueReasons(), isTextOnlyV5Analyzer() (+47 more)
 
 ### Community 72 - "Decisions"
 Cohesion: 0.11
@@ -444,24 +445,24 @@ Cohesion: 0.17
 Nodes (11): 10. Opt-in runner and live execution, 11. Verification and handoff, 1. Evaluation contract and compatible types, 2. Deterministic preflight and payload integrity, 3. One-request budget guard, 4. Native PDF request builder, 5. Structural document validation, 6. Canonical decode, server IDs, and semantic validation (+3 more)
 
 ### Community 85 - "provider.ts"
-Cohesion: 0.08
-Nodes (37): BOX_SCHEMA, CanvasModule, confidence(), CONFIDENCE_VALUES, cropVisualPage(), decodedPrice(), decodeGeminiVisualDocument(), extractEmbeddedImages() (+29 more)
+Cohesion: 0.07
+Nodes (47): boundedEnv(), BOX_SCHEMA, buildGeminiRequestBody(), callGemini(), CanvasModule, confidence(), configuredOcr(), configuredRenderLimits() (+39 more)
 
 ### Community 86 - "approve-all/route.ts"
 Cohesion: 0.12
 Nodes (24): ApproveAllContext, DraftRow, DraftVersionMap, draftVersions(), GET(), hasValidationReasons(), ImportRow, object() (+16 more)
 
 ### Community 87 - "isAuthorizationFailure"
-Cohesion: 0.13
-Nodes (31): POST(), { requireRole, query }, DELETE(), GET(), POST(), GET(), PATCH(), DELETE() (+23 more)
+Cohesion: 0.15
+Nodes (28): POST(), { requireRole, query }, DELETE(), GET(), POST(), GET(), PATCH(), { requireRole, query } (+20 more)
 
 ### Community 88 - "Decisions"
 Cohesion: 0.17
 Nodes (11): 1. Recommendation is evidence, not authority, 2. Versioned server eligibility policy, 3. Atomic bulk endpoint, 4. Approval and publication remain separate, 5. Category-first V5 operator UI, 6. Reuse existing storage before schema changes, Context, Decisions (+3 more)
 
 ### Community 89 - "db.ts"
-Cohesion: 0.11
-Nodes (18): GET(), GET(), dynamic, GET(), nextStatuses, POST(), priorities, { getPoolClient, requireRole, client } (+10 more)
+Cohesion: 0.08
+Nodes (22): DELETE(), GET(), POST(), { requireRole, getPoolClient, query }, dynamic, GET(), BulkItem, POST() (+14 more)
 
 ### Community 91 - "images/route.ts"
 Cohesion: 0.38
@@ -501,7 +502,7 @@ Nodes (3): Event-driven menu analysis, Visual architecture rollout and provider 
 
 ### Community 102 - "visual-analysis.ts"
 Cohesion: 0.09
-Nodes (34): NormalizedBBox, ObservedPrice, PixelBBox, applyValidation(), bboxIoU(), bboxOverlap(), clipNormalizedBox(), DeduplicationPolicy (+26 more)
+Nodes (33): PageText, ValidationSignal, applyValidation(), bboxIoU(), bboxOverlap(), clipNormalizedBox(), DeduplicationPolicy, DEFAULT_DEDUPLICATION_POLICY (+25 more)
 
 ### Community 104 - "run-menu-import-live-evaluation.mjs"
 Cohesion: 0.25
@@ -521,15 +522,15 @@ Nodes (13): 1. Dedicated text-only evaluator boundary, 2. TextDocument preserves
 
 ### Community 110 - "types.ts"
 Cohesion: 0.07
-Nodes (31): MenuImportIdFactory, AnalysisAttemptId, AnalysisResult, AnalysisRunId, AuxiliaryTextEvidence, Confidence, DocumentMetadata, ExtractedImage (+23 more)
+Nodes (31): MenuImportIdFactory, AnalysisAttemptId, AnalysisResult, AnalysisRunId, AuxiliaryTextEvidence, DocumentMetadata, ExtractedImage, ExtractedItemId (+23 more)
 
 ### Community 112 - "ADDED Requirements"
 Cohesion: 0.25
 Nodes (7): ADDED Requirements, Purpose, Requirement: Independent item and price contract, Requirement: Provenance survives normalization and persistence, Scenario: Multiple prices, Scenario: Review of a rejected or ambiguous item, Scenario: Single price
 
 ### Community 113 - "finalize/route.ts"
-Cohesion: 0.15
-Nodes (23): Authorization, POST(), StorageObjectInfo, validateStoredPdf(), verifyAuthorizedUpload(), GET(), POST(), ApiErrorCode (+15 more)
+Cohesion: 0.25
+Nodes (16): Authorization, POST(), StorageObjectInfo, validateStoredPdf(), verifyAuthorizedUpload(), POST(), POST(), ApiErrorCode (+8 more)
 
 ### Community 117 - "2026-08-24-menu-import-full-document-evaluation-spike/proposal.md"
 Cohesion: 0.29
@@ -559,10 +560,6 @@ Nodes (11): 10. Opt-in live evaluation and handoff, 11. Verification and isolati
 Cohesion: 0.29
 Nodes (6): Capabilities, Impact, Modified Capabilities, New Capabilities, What Changes, Why
 
-### Community 125 - "GeminiRateScheduler"
-Cohesion: 0.22
-Nodes (5): GeminiRateScheduler, callGemini(), configuredOcr(), GeminiCallResult, sha256Text()
-
 ### Community 126 - "2026-08-24-menu-import-v5-assisted-approval-ui/proposal.md"
 Cohesion: 0.29
 Nodes (6): Capabilities, Impact, Modified Capabilities, New Capabilities, What Changes, Why
@@ -583,9 +580,9 @@ Nodes (16): ADDED Requirements, Purpose, Requirement: Authorized administrators 
 Cohesion: 0.11
 Nodes (18): ADDED Requirements, Purpose, Requirement: Occupied table assignment keeps session ownership consistent, Requirement: Table actions are limited by ownership, Requirement: Waiters can see the complete restaurant floor, Requirement: Waiters can self-assign unowned tables, Scenario: Assignment does not split grouped tables, Scenario: Repeated self-assignment is idempotent (+10 more)
 
-### Community 137 - "dispatcher.ts"
-Cohesion: 0.17
-Nodes (13): authorized(), POST(), { getPoolClient, menuImportStorage, processMenuImportExecution }, job, validPayload(), WebhookPayload, LogFields, logger (+5 more)
+### Community 137 - "menu-import-analysis/route.ts"
+Cohesion: 0.31
+Nodes (6): authorized(), POST(), { getPoolClient, menuImportStorage, processMenuImportExecution }, job, validPayload(), WebhookPayload
 
 ### Community 138 - "assisted-approval-policy.ts"
 Cohesion: 0.13
@@ -600,8 +597,8 @@ Cohesion: 0.14
 Nodes (12): extractTextDocument(), loadTextOnlyPdfJs(), MAX_GENERATE_CONTENT_REQUESTS, pageEvaluationReport(), preflightTextDocument(), readTextOnlyPdf(), TextCanonicalDocument, TARGET_PAGES (+4 more)
 
 ### Community 141 - "api-client.ts"
-Cohesion: 0.20
-Nodes (11): accessDestination(), AdminLogin(), AuthStep, ApiClientError, ApiErrorBody, isJsonResponse(), readApiResponse(), requireApiSuccess() (+3 more)
+Cohesion: 0.18
+Nodes (12): accessDestination(), AdminLogin(), AuthStep, staffJson(), ApiClientError, ApiErrorBody, isJsonResponse(), readApiResponse() (+4 more)
 
 ### Community 143 - "2026-08-21-menu-import-text-only-evaluation-spike/proposal.md"
 Cohesion: 0.29
@@ -620,8 +617,8 @@ Cohesion: 0.05
 Nodes (43): Purpose, Requirement: Administrators have an operational table board, Requirement: Authorized administrators manage table responsibility, Requirement: Normal and forced closure preserve order accountability, Requirement: Reservations control scheduled table access, Requirement: Table operations are auditable and notify responsibility changes, Requirement: Table sessions open through QR or staff action, Requirements (+35 more)
 
 ### Community 147 - "isLocalDemo"
-Cohesion: 0.17
-Nodes (15): AdminDashboard(), emptyForm, PlatformPage(), Restaurant, CartItem, TableMenu(), TableLogin(), DemoBar() (+7 more)
+Cohesion: 0.20
+Nodes (13): emptyForm, PlatformPage(), Restaurant, CartItem, TableMenu(), TableLogin(), DemoBar(), links (+5 more)
 
 ### Community 148 - "Requirement: Kitchen receives and reflects order updates promptly"
 Cohesion: 0.11
@@ -652,8 +649,8 @@ Cohesion: 0.08
 Nodes (23): MODIFIED Requirements, Requirement: Administrators have an operational table board, Requirement: Reservations control scheduled table access, Scenario: Administrator creates an identifiable reservation, Scenario: Administrator filters the floor by operational state, Scenario: Administrator performs bulk table actions, Scenario: Administrator starts a new reservation, Scenario: Create a reservation for grouped tables (+15 more)
 
 ### Community 155 - "auth.ts"
-Cohesion: 0.12
-Nodes (18): POST(), { requirePlatformRestaurantScope, getPoolClient }, PATCH(), authAdmin(), GET(), POST(), slugify(), GET() (+10 more)
+Cohesion: 0.11
+Nodes (20): POST(), { requirePlatformRestaurantScope, getPoolClient }, PATCH(), authAdmin(), GET(), POST(), slugify(), GET() (+12 more)
 
 ### Community 156 - "v5-v4-comparison.ts"
 Cohesion: 0.50
@@ -693,7 +690,7 @@ Nodes (9): 1. La lectura devuelve todas las mesas, las acciones autorizan por se
 
 ### Community 170 - "salon/route.ts"
 Cohesion: 0.19
-Nodes (9): GET(), GET(), { query, requireRole }, { query, requireGuestSession, requireRole }, GET(), { query, requireRole }, StaffSession, canReceiveReadyItemAlert() (+1 more)
+Nodes (9): GET(), { query, requireRole }, { query, requireGuestSession, requireRole }, GET(), { query, requireRole }, GET(), StaffSession, canReceiveReadyItemAlert() (+1 more)
 
 ### Community 171 - "Requirement: Retry outcomes are not automatically accepted"
 Cohesion: 0.67
@@ -724,8 +721,8 @@ Cohesion: 0.40
 Nodes (4): 1. Authorization and deletion contract, 2. Transactional cleanup, 3. Administrator interface, 4. Verification
 
 ### Community 178 - "WaiterPanel.tsx"
-Cohesion: 0.15
-Nodes (12): MenuRow, OnboardingPage(), parseMenu(), AssignmentNotice, OrderItem, OrderRecord, orderStatusLabel(), ReadyAlert (+4 more)
+Cohesion: 0.25
+Nodes (8): AssignmentNotice, OrderItem, OrderRecord, orderStatusLabel(), ReadyAlert, SalonPayload, TableRecord, WaiterPanel()
 
 ### Community 179 - "executeTextOnlyEvaluation"
 Cohesion: 0.25
@@ -739,9 +736,9 @@ Nodes (7): MODIFIED Requirements, Requirement: Kitchen receives and reflects ord
 Cohesion: 0.15
 Nodes (10): buildTextOnlyRequest(), serializeTextDocument(), TEXT_DOCUMENT_SERIALIZER_VERSION, TEXT_ONLY_API_VERSION, TEXT_ONLY_DEFAULT_MODEL, TEXT_ONLY_MAX_OUTPUT_TOKENS, TEXT_ONLY_RESPONSE_SCHEMA, TextMenuDocument (+2 more)
 
-### Community 183 - "v5-worker.test.ts"
-Cohesion: 0.33
-Nodes (5): { analyzeV5Text }, { getPoolClient }, projectionOutcome(), successOutcome(), v5Job
+### Community 183 - "analyzer-version.ts"
+Cohesion: 0.27
+Nodes (9): isTextOnlyAnalyzerEnabled(), MENU_IMPORT_ANALYZER_V3, MENU_IMPORT_ANALYZER_V4, MenuImportAnalyzerOption, menuImportAnalyzerOptions(), MenuImportAnalyzerVersion, resolveAnalyzerVersion(), TEXT_ONLY_ANALYZER_OPTION (+1 more)
 
 ### Community 184 - "ADDED Requirements"
 Cohesion: 0.15
@@ -752,8 +749,8 @@ Cohesion: 0.67
 Nodes (3): Requirement: Durable extraction lineage, Scenario: Defective item investigation, Scenario: Privacy and cost bounds
 
 ### Community 187 - "KitchenPanel.tsx"
-Cohesion: 0.18
-Nodes (10): ConnectionState, KitchenItem, KitchenPanel(), KitchenStatus, lanes, nextPriority, Priority, priorityLabels (+2 more)
+Cohesion: 0.13
+Nodes (14): MenuRow, OnboardingPage(), parseMenu(), ConnectionState, KitchenItem, KitchenPanel(), KitchenStatus, lanes (+6 more)
 
 ### Community 188 - "add-kitchen-status-board-and-waiter-ready-alerts/proposal.md"
 Cohesion: 0.29
@@ -780,8 +777,8 @@ Cohesion: 0.17
 Nodes (11): 1. Servicio transaccional único para operaciones de mesa, 2. Sesión creada por QR o personal con código visible al staff, 3. Reservas por grupo y ventana de tiempo, 4. Tablero separado por intención, 5. Cierre normal y cierre forzado por plato, 6. Notificaciones internas y auditoría, Context, Decisions (+3 more)
 
 ### Community 194 - "jsonSuccess"
-Cohesion: 0.22
-Nodes (19): DELETE(), PATCH(), POST(), POST(), boundedFailure(), deletableImportStatuses, DELETE(), GET() (+11 more)
+Cohesion: 0.21
+Nodes (18): DELETE(), PATCH(), POST(), POST(), boundedFailure(), deletableImportStatuses, DELETE(), GET() (+10 more)
 
 ### Community 195 - "fix-reset-reservations-and-order-consistency/design.md"
 Cohesion: 0.17
@@ -815,61 +812,65 @@ Nodes (6): Capabilities, Impact, Modified Capabilities, New Capabilities, What C
 Cohesion: 0.29
 Nodes (6): 1. Reset y autorización, 2. Proyección de mesas y pedidos, 3. Configuración y ciclo de reservas, 4. Experiencia de Operación y Reservas, 5. Verificación, 6. Separación segura de credenciales de reserva y sesión
 
-### Community 207 - "provider.test.ts"
-Cohesion: 0.11
-Nodes (25): analyzePdf(), boundedEnv(), buildGeminiRequestBody(), configuredRenderLimits(), createGeminiTextStructurer(), createGeminiVisualStructurer(), createPdfAnalysisProvider(), decodeGeminiItems() (+17 more)
+### Community 207 - "persistDraft"
+Cohesion: 0.33
+Nodes (10): isServerLineageId(), ALLOWED_ASSET_TYPES, bbox(), confidenceScore(), extractionAttributes(), json(), normalizedCategoryName(), persistDraft() (+2 more)
 
 ### Community 208 - "table/assign/route.ts"
-Cohesion: 0.33
-Nodes (7): DELETE(), messages, POST(), assignTableToWaiter(), normalizeTableId(), TableAssignmentError, TableForAssignment
+Cohesion: 0.20
+Nodes (11): DELETE(), messages, POST(), assignTableToWaiter(), normalizeTableId(), TableAssignmentError, TableForAssignment, assignGroup() (+3 more)
 
 ### Community 209 - "table-operations.ts"
 Cohesion: 0.07
-Nodes (48): messages, POST(), { requireRole, getPoolClient, activateTables, client }, POST(), { getPoolClient, requireRole, client }, failure(), GroupOperationResult, messages (+40 more)
+Nodes (44): messages, POST(), { requireRole, getPoolClient, activateTables, client }, POST(), { getPoolClient, requireRole, client }, failure(), GroupOperationResult, messages (+36 more)
 
-### Community 210 - "worker.test.ts"
-Cohesion: 0.40
-Nodes (3): { getPoolClient }, job, provider
+### Community 210 - "provider.test.ts"
+Cohesion: 0.24
+Nodes (9): analyzePdf(), installNodeCanvasGlobals(), installPdfJsWorkerHandler(), loadNodePdfJs(), selectPageEvidence(), renderedPage, visualOutput, DEFAULT_RETRY_BUDGET (+1 more)
 
 ### Community 211 - "fix-table-session-code-and-forced-close/design.md"
 Cohesion: 0.20
 Nodes (9): Cierre forzado como una única unidad transaccional observable, Cobertura de regresión basada en contratos, Consultas condicionadas por rol, Context, Decisions, Goals / Non-Goals, Migration Plan, Proyección de código separada del endpoint público (+1 more)
 
-### Community 212 - "menu-import.ts"
-Cohesion: 0.29
-Nodes (6): DraftReviewStatus, draftReviewStatuses, MenuImportDraftResponse, PDF_MENU_MAX_BYTES, PdfMenuImportStatus, pdfMenuImportStatuses
+### Community 212 - "dispatcher.ts"
+Cohesion: 0.18
+Nodes (13): dispatchMenuImportAnalysis(), Job, MenuImportDispatchResult, readPrivatePdf(), verifyPrivatePdf(), DraftReviewStatus, draftReviewStatuses, MenuImportDraftResponse (+5 more)
 
 ### Community 213 - "table-activation.ts"
 Cohesion: 0.36
 Nodes (5): POST(), activateTables(), normalizeTableIds(), TableActivationError, TableForActivation
 
-### Community 215 - "persistDraft"
+### Community 215 - "decodeGeminiVisualDocument"
+Cohesion: 0.28
+Nodes (8): CONFIDENCE_VALUES, decodedPrice(), decodeGeminiVisualDocument(), record(), stringArray(), stringRecord(), reconcileVisualDocument(), page
+
+### Community 216 - "table-operations/route.ts"
+Cohesion: 0.62
+Nodes (4): GET(), GET(), getOperationalProjection(), evaluateReservationLifecycle()
+
+### Community 217 - "v5-worker.test.ts"
 Cohesion: 0.33
-Nodes (10): isServerLineageId(), ALLOWED_ASSET_TYPES, bbox(), confidenceScore(), extractionAttributes(), json(), normalizedCategoryName(), persistDraft() (+2 more)
-
-### Community 216 - "menuImportStorage"
-Cohesion: 0.42
-Nodes (6): authorized(), GET(), POST, ensureMenuImportBucket(), menuImportBucket, menuImportStorage()
-
-### Community 217 - "metrics.ts"
-Cohesion: 0.40
-Nodes (4): computeMenuImportMetrics(), AnalysisMetrics, ExtractedMenuItem, LineageEvent
+Nodes (5): { analyzeV5Text }, { getPoolClient }, projectionOutcome(), successOutcome(), v5Job
 
 ### Community 219 - "Requirement: Lineage retention policy"
 Cohesion: 0.67
 Nodes (3): Requirement: Lineage retention policy, Scenario: Lineage is inspected, Scenario: Raw payload expires
 
+### Community 220 - "metrics.ts"
+Cohesion: 0.40
+Nodes (4): computeMenuImportMetrics(), AnalysisMetrics, ExtractedMenuItem, LineageEvent
+
 ### Community 222 - "fix-table-session-code-and-forced-close/proposal.md"
 Cohesion: 0.29
 Nodes (6): Capabilities, Impact, Modified Capabilities, New Capabilities, What Changes, Why
 
-### Community 224 - "destination/route.ts"
-Cohesion: 0.38
-Nodes (5): AccessRow, GET(), { requireAuthenticatedUser, query, logger }, authClient(), requireAuthenticatedUser()
+### Community 224 - "logger.ts"
+Cohesion: 0.21
+Nodes (8): AccessRow, GET(), { requireAuthenticatedUser, query, logger }, authorized(), GET(), POST, LogFields, logger
 
-### Community 225 - "bulk/route.ts"
-Cohesion: 0.33
-Nodes (4): BulkItem, POST(), { getPoolClient, requireRole, client }, transitions
+### Community 225 - "worker.test.ts"
+Cohesion: 0.40
+Nodes (3): { getPoolClient }, job, provider
 
 ### Community 226 - "fix-table-session-code-and-forced-close/tasks.md"
 Cohesion: 0.40
@@ -880,23 +881,23 @@ Cohesion: 0.67
 Nodes (3): Requirement: Bounded and observable call budgets, Scenario: Provider transient failure, Scenario: Semantic budget is exhausted
 
 ## Knowledge Gaps
-- **1188 isolated node(s):** `required`, `missing`, `eslintConfig`, `name`, `version` (+1183 more)
+- **1189 isolated node(s):** `required`, `missing`, `eslintConfig`, `name`, `version` (+1184 more)
   These have ≤1 connection - possible missing edges or undocumented components.
-- **54 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **55 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `getPoolClient()` connect `db.ts` to `bulk/route.ts`, `jsonSuccess`, `guest-session.ts`, `dispatcher.ts`, `worker.ts`, `table/assign/route.ts`, `finalize/route.ts`, `table-operations.ts`, `table-activation.ts`, `approve-all/route.ts`, `isAuthorizationFailure`, `auth.ts`?**
+- **Why does `getPoolClient()` connect `db.ts` to `jsonSuccess`, `guest-session.ts`, `worker.ts`, `table/assign/route.ts`, `finalize/route.ts`, `table-operations.ts`, `dispatcher.ts`, `table-activation.ts`, `approve-all/route.ts`, `table-operations/route.ts`, `auth.ts`?**
   _High betweenness centrality (0.022) - this node is a cross-community bridge._
 - **Why does `PdfAnalysisProvider` connect `PdfAnalysisProvider` to `worker.ts`, `provider.ts`, `types.ts`?**
   _High betweenness centrality (0.010) - this node is a cross-community bridge._
-- **Why does `isAuthorizationFailure()` connect `isAuthorizationFailure` to `destination/route.ts`, `bulk/route.ts`, `jsonSuccess`, `dispatcher.ts`, `salon/route.ts`, `auth.ts`, `table/assign/route.ts`, `finalize/route.ts`, `table-operations.ts`, `table-activation.ts`, `approve-all/route.ts`, `menuImportStorage`, `db.ts`, `images/route.ts`?**
+- **Why does `isAuthorizationFailure()` connect `isAuthorizationFailure` to `logger.ts`, `jsonSuccess`, `salon/route.ts`, `auth.ts`, `table/assign/route.ts`, `finalize/route.ts`, `table-operations.ts`, `table-activation.ts`, `approve-all/route.ts`, `table-operations/route.ts`, `db.ts`, `images/route.ts`?**
   _High betweenness centrality (0.007) - this node is a cross-community bridge._
 - **What connects `required`, `missing`, `eslintConfig` to the rest of the system?**
-  _1188 weakly-connected nodes found - possible documentation gaps or missing edges._
+  _1189 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `full-document-evaluation.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.08773784355179703 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.08405797101449275 - nodes in this community are weakly interconnected._
 - **Should `Requirements` be split into smaller, more focused modules?**
   _Cohesion score 0.07142857142857142 - nodes in this community are weakly interconnected._
 - **Should `dependencies` be split into smaller, more focused modules?**

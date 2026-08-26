@@ -1495,8 +1495,8 @@
     "semantic_hash": ""
   },
   "src/app/api/admin/table-operations/route.ts": {
-    "mtime": 1787752912.0463383,
-    "ast_hash": "46f3b6b2b213617ce6ff3e8bd4e8ed20",
+    "mtime": 1787753599.6007817,
+    "ast_hash": "71a219a9135dc64152485bd8dc95750f",
     "semantic_hash": ""
   },
   "src/app/api/table/notifications/route.ts": {
@@ -1660,8 +1660,8 @@
     "semantic_hash": ""
   },
   "openspec/changes/fix-table-session-code-and-forced-close/specs/admin-table-operations-and-reservations/spec.md": {
-    "mtime": 1787752689.1150162,
-    "ast_hash": "d7a37474fde27f3c88f6029ebbab7dd5",
+    "mtime": 1787753599.6037781,
+    "ast_hash": "eb5db3e1ef1ebd78787062e0ea84fc04",
     "semantic_hash": ""
   },
   "openspec/changes/fix-table-session-code-and-forced-close/tasks.md": {

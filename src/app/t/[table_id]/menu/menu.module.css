@@ -659,3 +659,60 @@
   border: 2px solid var(--bg-base);
   animation: fadeUp 0.2s ease-out forwards;
 }
+
+/* Customer menu: editorial food cards designed for a one-hand phone flow. */
+.itemsGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.itemCard {
+  height: auto;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(165deg, var(--bg-surface-elevated), var(--bg-surface));
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, .18);
+}
+
+.itemDetailTrigger {
+  display: block;
+  padding: 0;
+  text-align: left;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.itemDetailTrigger:focus-visible,
+.addButtonLarge:focus-visible,
+.modalClose:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.itemImageContainer { width: 100%; min-width: 0; height: auto; aspect-ratio: 1 / .78; }
+.itemImage, .itemImageFallback { width: 100%; height: 100%; object-fit: cover; }
+.itemImageFallback, .detailImageFallback { display: grid; place-items: center; color: var(--text-muted); background: radial-gradient(circle at 25% 15%, rgba(255,255,255,.13), transparent 40%), #252029; font-size: .82rem; }
+.itemInfo { padding: 13px 13px 4px; min-height: 104px; }
+.itemName { font-size: 1rem; line-height: 1.2; -webkit-line-clamp: 2; }
+.itemDesc { margin: 6px 0 0; flex: 0; font-size: .83rem; }
+.itemFooter { width: 100%; padding: 10px 12px 13px; gap: 8px; border-top: 1px solid rgba(255,255,255,.06); }
+.itemPrice { margin: 0; font-size: 1rem; }
+.addButtonLarge { min-height: 44px; padding: 9px 13px; background: var(--primary); color: white; }
+.featuredTag { margin-bottom: 7px; padding: 4px 8px; font-size: .68rem; box-shadow: none; }
+
+.dishDetail { padding: 0; overflow: hidden; max-height: min(760px, 90vh); }
+.detailImage, .detailImageFallback { width: 100%; height: 230px; object-fit: cover; }
+.detailBody { padding: 22px 20px 24px; overflow-y: auto; }
+.detailDescription { color: var(--text-muted); line-height: 1.55; margin: 12px 0; }
+.detailPrice { color: var(--accent); font-size: 1.35rem; font-weight: 800; margin: 12px 0 0; }
+
+@media (min-width: 700px) {
+  .itemsGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+  .itemName { font-size: 1.1rem; }
+}

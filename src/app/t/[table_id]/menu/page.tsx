@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useState, useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Bell, Users, ShoppingBag, Receipt, Search, ArrowRight, UserCircle2, Star, Minus, Plus, X, Dices } from 'lucide-react';
 import styles from './menu.module.css';
 import DemoBar from '@/components/DemoBar';
 import { demoMenu, demoOrders, isLocalDemo } from '@/lib/demo';
+import { customerDishFromCatalog, formatCustomerPrice, type CustomerDish } from '@/lib/customer-menu';
 
 type CartItem = {
   cart_id: string; 
@@ -24,7 +25,7 @@ export default function TableMenu() {
   const [activeCategory, setActiveCategory] = useState('Recomendados');
   const [activeTab, setActiveTab] = useState('menu');
   
-  const [dbItems, setDbItems] = useState<any[]>([]);
+  const [dbItems, setDbItems] = useState<CustomerDish[]>([]);
   const [dbCategories, setDbCategories] = useState<string[]>(['Recomendados']);
   const [loadingDb, setLoadingDb] = useState(true);
   
@@ -51,6 +52,11 @@ export default function TableMenu() {
   const [splitMessage, setSplitMessage] = useState('');
   const [splitRequest, setSplitRequest] = useState<{ status: string; total: number } | null>(null);
   const [attentionMessage, setAttentionMessage] = useState('');
+  const [attentionCooldownUntil, setAttentionCooldownUntil] = useState(0);
+  const [attentionNow, setAttentionNow] = useState(0);
+  const [isCallingWaiter, setIsCallingWaiter] = useState(false);
+  const [selectedDish, setSelectedDish] = useState<CustomerDish | null>(null);
+  const detailCloseRef = useRef<HTMLButtonElement>(null);
 
   const loadTableOrders = useCallback(async () => {
     const response = await fetch('/api/table/orders');
@@ -84,18 +90,61 @@ export default function TableMenu() {
   };
 
   const callWaiter = async () => {
-    if (isLocalDemo()) { setAttentionMessage('Tu mesero demo recibió el llamado.'); return; }
-    const response = await fetch('/api/table/attention', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ table_id, needs_attention: true }),
-    });
-    setAttentionMessage(response.ok ? 'Tu mesero recibio el llamado.' : 'No se pudo llamar al mesero.');
+    if (isCallingWaiter || attentionCooldownUntil > Date.now()) return;
+    setIsCallingWaiter(true);
+    try {
+      if (isLocalDemo()) {
+        setAttentionMessage('Tu mesero demo recibió el llamado.');
+      } else {
+        const response = await fetch('/api/table/attention', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ table_id }),
+        });
+        if (response.status === 401) {
+          router.replace(`/t/${table_id}`);
+          return;
+        }
+        if (!response.ok) {
+          setAttentionMessage('No se pudo llamar al mesero. Inténtalo de nuevo.');
+          return;
+        }
+        setAttentionMessage('Llamado enviado. Tu mesero ya fue avisado.');
+      }
+      const expiresAt = Date.now() + 60_000;
+      window.sessionStorage.setItem(`teburu-attention-${table_id}`, String(expiresAt));
+      setAttentionCooldownUntil(expiresAt);
+      setAttentionNow(Date.now());
+    } finally {
+      setIsCallingWaiter(false);
+    }
   };
+
+  useEffect(() => {
+    const saved = Number(window.sessionStorage.getItem(`teburu-attention-${table_id}`));
+    if (Number.isFinite(saved) && saved > Date.now()) {
+      setAttentionCooldownUntil(saved);
+      setAttentionNow(Date.now());
+    }
+  }, [table_id]);
+
+  useEffect(() => {
+    if (attentionCooldownUntil <= Date.now()) return;
+    const timer = window.setInterval(() => setAttentionNow(Date.now()), 1_000);
+    return () => window.clearInterval(timer);
+  }, [attentionCooldownUntil]);
+
+  useEffect(() => {
+    if (!selectedDish) return;
+    detailCloseRef.current?.focus();
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') setSelectedDish(null); };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [selectedDish]);
 
   useEffect(() => {
     async function loadMenu() {
       if (isLocalDemo()) {
-        setDbItems(demoMenu.map((item) => ({ ...item, ingredients: item.id === 'arepa' ? ['cebolla', 'queso'] : [], isFeatured: item.id === 'arepa' })));
+        setDbItems(demoMenu.map((item) => ({ id: item.id, name: item.name, description: item.desc ?? null, price: item.price, category: item.cat, imageUrl: item.image ?? null, ingredients: item.id === 'arepa' ? ['cebolla', 'queso'] : [], isFeatured: item.id === 'arepa' })));
         setDbCategories(['Recomendados', 'Principales', 'Postres']);
         setCustomerName('Valentina');
         setTableOrders(demoOrders);
@@ -110,16 +159,7 @@ export default function TableMenu() {
       const itemsData = catalogResponse.ok ? catalog.items : [];
         
       if (itemsData) {
-        const formattedItems = itemsData.map((item: any) => ({
-          id: item.id,
-          name: item.name,
-          desc: item.description,
-          price: Number(item.price),
-          cat: item.category.name,
-          image: item.image_url,
-          ingredients: item.modifiable_ingredients ? item.modifiable_ingredients.split(',') : [],
-          isFeatured: item.category.name === 'Recomendados'
-        }));
+        const formattedItems = itemsData.map(customerDishFromCatalog);
         setDbItems(formattedItems);
       }
       setLoadingDb(false);
@@ -144,7 +184,7 @@ export default function TableMenu() {
     return () => window.clearInterval(interval);
   }, [loadBill, loadTableOrders, sessionReady]);
 
-  const handleAddClick = (item: any) => {
+  const handleAddClick = (item: CustomerDish) => {
     if (item.ingredients && item.ingredients.length > 0) {
       setCustomizationItem(item);
       setExcludedIngredients([]);
@@ -166,7 +206,7 @@ export default function TableMenu() {
     setCustomizationItem(null);
   };
 
-  const addToCart = (item: any, notes: string) => {
+  const addToCart = (item: CustomerDish, notes: string) => {
     setMyCart(prev => {
       const existing = prev.find(i => i.menu_item_id === item.id && i.notes === notes);
       if (existing) {
@@ -229,6 +269,7 @@ export default function TableMenu() {
 
   const cartItemsCount = myCart.reduce((sum, item) => sum + item.qty, 0);
   const globalTableTotal = myCart.reduce((sum, item) => sum + (item.price * item.qty), 0) + tableOrders.reduce((sum, order) => sum + (order.price * order.qty), 0);
+  const attentionCooldownSeconds = Math.max(0, Math.ceil((attentionCooldownUntil - attentionNow) / 1_000));
 
   const renderMenuTab = () => {
     if (loadingDb) return <div className="screen-centered">Cargando menú delicioso...</div>;
@@ -236,11 +277,11 @@ export default function TableMenu() {
     const filteredItems = searchQuery.trim() !== ''
       ? dbItems.filter(item => 
           item.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-          (item.desc && item.desc.toLowerCase().includes(searchQuery.toLowerCase()))
+          (item.description && item.description.toLowerCase().includes(searchQuery.toLowerCase()))
         )
       : (activeCategory === 'Recomendados' 
           ? dbItems.filter(item => item.isFeatured)
-          : dbItems.filter(item => item.cat === activeCategory || activeCategory === 'Todos'));
+          : dbItems.filter(item => item.category === activeCategory || activeCategory === 'Todos'));
 
     return (
       <>
@@ -255,45 +296,24 @@ export default function TableMenu() {
         )}
         
         <div className={styles.itemsGrid}>
-          {filteredItems.map(item => {
-            if (item.isFeatured) {
-              return (
-                <div key={item.id} className={styles.featuredCard} style={{ backgroundImage: item.image ? `url(${item.image})` : 'linear-gradient(135deg, #28222b, #151216)' }}>
-                  <div className={styles.featuredOverlay}>
-                    <div className={styles.featuredTag}><Star size={14} fill="currentColor" /> Recomendado del Chef</div>
-                    <div className={styles.featuredContent}>
-                      <div>
-                        <h3 className={styles.featuredName}>{item.name}</h3>
-                        <p className={styles.featuredDesc}>{item.desc}</p>
-                        <p className={styles.featuredPrice}>${item.price.toFixed(2)}</p>
-                      </div>
-                      <button className={styles.addButtonLarge} onClick={() => handleAddClick(item)}>Agregar</button>
-                    </div>
-                  </div>
-                </div>
-              );
-            }
-
-            return (
-              <div key={item.id} className={styles.itemCard}>
+          {filteredItems.map((item) => (
+            <article key={item.id} className={styles.itemCard}>
+              <button className={styles.itemDetailTrigger} onClick={() => setSelectedDish(item)} aria-label={`Ver detalles de ${item.name}`}>
                 <div className={styles.itemImageContainer}>
-                  {item.image ? (
-                    <img src={item.image} alt={item.name} className={styles.itemImage} />
-                  ) : (
-                    <div className={styles.itemImage} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', fontSize: '0.8rem' }}>Sin imagen</div>
-                  )}
+                  {item.imageUrl ? <img src={item.imageUrl} alt="" className={styles.itemImage} /> : <div className={styles.itemImageFallback}>Sin imagen</div>}
                 </div>
                 <div className={styles.itemInfo}>
+                  {item.isFeatured && <span className={styles.featuredTag}><Star size={13} fill="currentColor" /> Recomendado</span>}
                   <h3 className={styles.itemName}>{item.name}</h3>
-                  <p className={styles.itemDesc}>{item.desc}</p>
-                  <div className={styles.itemFooter}>
-                    <p className={styles.itemPrice}>${item.price.toFixed(2)}</p>
-                    <button className={styles.addButtonSmall} onClick={() => handleAddClick(item)}>+</button>
-                  </div>
+                  {item.description && <p className={styles.itemDesc}>{item.description}</p>}
                 </div>
+              </button>
+              <div className={styles.itemFooter}>
+                <p className={styles.itemPrice}>{formatCustomerPrice(item.price)}</p>
+                <button className={styles.addButtonLarge} onClick={() => handleAddClick(item)}>Agregar</button>
               </div>
-            );
-          })}
+            </article>
+          ))}
         </div>
       </>
     );
@@ -450,6 +470,22 @@ export default function TableMenu() {
     <div className={styles.container}><DemoBar active="guest" />
       {toastMessage && <div className={styles.toast}>{toastMessage}</div>}
 
+      {selectedDish && (
+        <div className={styles.modalOverlay} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedDish(null); }}>
+          <section className={`${styles.modalContent} ${styles.dishDetail} animate-fade-up`} role="dialog" aria-modal="true" aria-labelledby="dish-detail-title">
+            <button ref={detailCloseRef} className={styles.modalClose} aria-label="Cerrar detalle del plato" onClick={() => setSelectedDish(null)}><X size={24} /></button>
+            {selectedDish.imageUrl ? <img src={selectedDish.imageUrl} alt="" className={styles.detailImage} /> : <div className={styles.detailImageFallback}>Sin imagen disponible</div>}
+            <div className={styles.detailBody}>
+              {selectedDish.isFeatured && <span className={styles.featuredTag}><Star size={13} fill="currentColor" /> Recomendado</span>}
+              <h2 id="dish-detail-title" className={styles.modalTitle}>{selectedDish.name}</h2>
+              {selectedDish.description && <p className={styles.detailDescription}>{selectedDish.description}</p>}
+              <p className={styles.detailPrice}>{formatCustomerPrice(selectedDish.price)}</p>
+              <button className="btn-primary" style={{ width: '100%', marginTop: '20px' }} onClick={() => { const dish = selectedDish; setSelectedDish(null); handleAddClick(dish); }}>Agregar al pedido</button>
+            </div>
+          </section>
+        </div>
+      )}
+
       {/* Modal Customización */}
       {customizationItem && (
         <div className={styles.modalOverlay}>
@@ -553,7 +589,7 @@ export default function TableMenu() {
             <h2 className={styles.sectionTitle}>Tu mesa</h2>
             <p className={styles.sectionSubtitle}>Revisa lo pedido por el grupo o solicita ayuda.</p>
             <div className={styles.tableOrdersList}>{tableOrders.map((order, index) => <div key={index} className={styles.tableOrderCard}><div className={styles.tableOrderHeader}><UserCircle2 size={18}/><strong>{order.user}</strong><span className={styles.statusBadge}>{{ pending: 'Recibido', preparing: 'En preparación', ready: 'Listo', delivered: 'Entregado', cancelled: 'Cancelado' }[order.item_status as string] ?? order.status}</span></div><div>{order.qty}x {order.item_name ?? order.item ?? 'Platillo sin nombre'}</div></div>)}</div>
-            <button className="btn-primary" style={{ width: '100%', marginTop: '24px' }} onClick={() => void callWaiter()}><Bell size={18}/> Llamar al mesero</button>
+            <button className="btn-primary" style={{ width: '100%', marginTop: '24px' }} disabled={isCallingWaiter || attentionCooldownSeconds > 0} onClick={() => void callWaiter()}><Bell size={18}/>{attentionCooldownSeconds > 0 ? `Llamado enviado · ${attentionCooldownSeconds}s` : isCallingWaiter ? 'Enviando llamado…' : 'Llamar al mesero'}</button>
             {attentionMessage && <p className={styles.sectionSubtitle} style={{ marginTop: '12px' }}>{attentionMessage}</p>}
           </div>
         )}

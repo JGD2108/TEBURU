@@ -29,4 +29,10 @@ describe('WaiterPanel ready-alert contract', () => {
   it('requests assignment notifications only for waiter sessions', () => {
     expect(source).toContain("role === 'waiter' ? staffFetch('/api/table/notifications')");
   });
+
+  it('acknowledges customer calls through the staff-only endpoint', () => {
+    expect(source).toContain("staffFetch('/api/table/attention/acknowledge'");
+    expect(source).not.toContain("staffFetch('/api/table/attention',");
+    expect(source).toContain("role === 'admin' || owned");
+  });
 });

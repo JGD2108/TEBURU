@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { staffFetch } from '@/lib/api-client';
 import { kitchenWorkflowEnabled } from '@/lib/features';
-import { LogOut, LayoutDashboard, Settings, UtensilsCrossed, Users, Grid, ChefHat, BookOpen, Armchair, Workflow, Globe2, CalendarClock } from 'lucide-react';
+import { LogOut, LayoutDashboard, Settings, UtensilsCrossed, Users, Grid, ChefHat, BookOpen, Armchair, Globe2, CalendarClock } from 'lucide-react';
 
 import MenuPanel from '@/components/admin/MenuPanel';
 import StaffPanel from '@/components/admin/StaffPanel';
@@ -15,7 +15,6 @@ import OverviewPanel from '@/components/admin/OverviewPanel';
 import WaiterPanel from '@/components/admin/WaiterPanel';
 import HistoryPanel from '@/components/admin/HistoryPanel';
 import KitchenPanel from '@/components/admin/KitchenPanel';
-import StationsPanel from '@/components/admin/StationsPanel';
 import TableOperationsPanel from '@/components/admin/TableOperationsPanel';
 import DemoWorkspace from '@/components/DemoWorkspace';
 import { isLocalDemo, type DemoRole } from '@/lib/demo';
@@ -108,7 +107,6 @@ export default function AdminDashboard() {
               <NavButton id="operations" icon={CalendarClock} label="Operación y Reservas" />
               <NavButton id="history" icon={BookOpen} label="Historial de Cajas" />
               {kitchenWorkflowEnabled && <NavButton id="kds" icon={ChefHat} label="Monitor Cocina (KDS)" />}
-              {kitchenWorkflowEnabled && <NavButton id="stations" icon={Workflow} label="Estaciones de Cocina" />}
               <NavButton id="settings" icon={Settings} label="Ajustes Globales" />
             </>
           )}
@@ -141,7 +139,6 @@ export default function AdminDashboard() {
         {staffData?.role === 'admin' && activeTab === 'operations' && <TableOperationsPanel />}
         {staffData?.role === 'admin' && activeTab === 'history' && <HistoryPanel />}
         {kitchenWorkflowEnabled && staffData?.role === 'admin' && activeTab === 'kds' && <KitchenPanel />}
-        {kitchenWorkflowEnabled && staffData?.role === 'admin' && activeTab === 'stations' && <StationsPanel />}
 
         {/* Waiter View */}
         {staffData?.role === 'waiter' && activeTab === 'tables' && <WaiterPanel />}

@@ -76,10 +76,8 @@ test('admin and kitchen cancel pending units while the ready unit stays in the g
     expect((await update((await linesInSession())[0], 'ready', 1)).ok()).toBeTruthy();
     await signIn(page, adminEmail, adminPassword);
     await page.getByRole('button', { name: 'Salón y Mesas', exact: true }).click();
-    const cardHeading = page.getByRole('heading', { name: `Mesa ${tableNumber}`, exact: true });
-    const orderToggle = page.getByRole('button', { name: 'Pedidos activos (1)', exact: true });
-    const tableCard = page.locator('div').filter({ has: cardHeading }).filter({ has: orderToggle }).last();
-    await tableCard.getByRole('button', { name: 'Pedidos activos (1)', exact: true }).click();
+    const tableCard = page.getByRole('region', { name: `Mesa ${tableNumber}`, exact: true });
+    await tableCard.getByRole('button', { name: 'Pedidos de la sesión (1)', exact: true }).click();
     const salonLine = tableCard.getByRole('listitem').filter({ hasText: note }).last();
     await submitCancellation(page, salonLine, 'Ingrediente no disponible');
     await expect(salonLine).toContainText('2 pendientes');

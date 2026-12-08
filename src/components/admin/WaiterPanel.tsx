@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { staffFetch } from '@/lib/api-client';
 import type { ClosureBalance } from '@/lib/table-operations-types';
-import type { ReadyItemAlert } from '@/lib/ready-item-alerts';
+import type { DeliveryAlert, ReadyCourseAlert, ReadyItemAlert } from '@/lib/ready-item-alerts';
 import { supabase } from '@/lib/supabase';
+import type { DeliveryMode } from '@/lib/service-eligibility';
 import ServiceCancellation from './ServiceCancellation';
 import DeliveryHistory, { type DeliveryHistoryEntry } from './DeliveryHistory';
 import { AlertCircle, BellRing, CheckCircle2, ChevronDown, ChevronRight, Key, PackageCheck, QrCode, RefreshCw, UserPlus, X } from 'lucide-react';
@@ -13,27 +14,34 @@ type TableRecord = {
   needs_attention?: boolean; assigned_waiter_id?: string | null; assigned_waiter_name?: string | null;
   assigned_waiter?: { name?: string | null; email?: string | null } | null; assigned_to_me?: boolean; is_owned?: boolean; is_assigned_to_current_staff?: boolean;
   group_table_numbers?: number[]; active_orders?: OrderRecord[];
-  current_session_id?: string | null; assignment_revision?: string | null; can_correct_deliveries?: boolean;
+  current_session_id?: string | null; assignment_revision?: string | null; can_correct_deliveries?: boolean; can_manage_delivery?: boolean;
 };
-type OrderItem = { id?: string; item_id?: string; order_item_id?: string; quantity?: number; ready_quantity?: number; served_quantity?: number; pending_quantity?: number; item_name?: string | null; menu_item?: string | null; notes?: string | null; special_instructions?: string | null; status?: string | null; kitchen_status?: string | null; version?: number; delivery_history?: DeliveryHistoryEntry[] };
-type OrderRecord = { order_id: string; customer_name?: string | null; status?: string | null; notes?: string | null; items?: OrderItem[] };
+type OrderItem = { service_course_name?: string; id?: string; item_id?: string; order_item_id?: string; quantity?: number; ready_quantity?: number; served_quantity?: number; pending_quantity?: number; item_name?: string | null; menu_item?: string | null; notes?: string | null; special_instructions?: string | null; status?: string | null; kitchen_status?: string | null; version?: number; delivery_history?: DeliveryHistoryEntry[] };
+type OrderRecord = { order_id: string; delivery_mode: DeliveryMode; delivery_mode_locked: boolean; service_revision: string; customer_name?: string | null; status?: string | null; notes?: string | null; items?: OrderItem[] };
 type CheckoutAttempt = { table_id: string; session_id: string; operation_id: string };
-type DeliveryAttempt = { alert: ReadyItemAlert; quantity: number; operationId: string };
+type DeliveryAttempt = {
+  path: '/api/orders/deliver' | '/api/orders/delivery-mode';
+  method: 'POST' | 'PATCH';
+  body: Record<string, string | number>;
+};
 type AssignmentNotice = { id: string; kind: string; table_ids?: string[]; created_at: string };
-type SalonPayload = { data?: TableRecord[]; ready_item_alerts?: ReadyItemAlert[]; error?: string };
+type SalonPayload = { data?: TableRecord[]; ready_item_alerts?: ReadyItemAlert[]; ready_course_alerts?: ReadyCourseAlert[]; error?: string };
 
 const selfAssignEndpoint = '/api/table/assign';
 const orderStatusLabel = (status?: string | null) => ({ pending: 'Pendiente', preparing: 'En preparación', ready: 'Listo para entregar', delivered: 'Entregado', cancelled: 'Cancelado' }[status ?? ''] ?? status ?? 'Sin estado');
 
+const alertKey = (alert: DeliveryAlert) => alert.kind === 'item' ? alert.order_item_id : `${alert.order_id}:${alert.service_course_id}`;
+const deliveryModeLabel: Record<DeliveryMode, string> = { as_ready: 'A medida que estén listos', by_course: 'Por tiempo de servicio' };
+
 function DeliveryConfirmation({ alert, disabled, onConfirm }: {
-  alert: ReadyItemAlert;
+  alert: DeliveryAlert;
   disabled: boolean;
-  onConfirm: (alert: ReadyItemAlert, quantity: number) => void;
+  onConfirm: (alert: DeliveryAlert, quantity: number) => void;
 }) {
   const [requestedQuantity, setRequestedQuantity] = useState(1);
-  const quantity = Math.min(requestedQuantity, alert.servable_quantity);
+  const quantity = alert.kind === 'course' ? alert.servable_quantity : Math.min(requestedQuantity, alert.servable_quantity);
   return <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-    {alert.servable_quantity > 1 && <input
+    {alert.kind === 'item' && alert.servable_quantity > 1 && <input
       type="number" min={1} max={alert.servable_quantity} value={quantity || ''}
       style={{ width: '4rem' }} disabled={disabled}
       aria-label={`Unidades a servir de ${alert.item_name}`}
@@ -43,11 +51,11 @@ function DeliveryConfirmation({ alert, disabled, onConfirm }: {
       className="btn-primary" disabled={disabled || !Number.isInteger(quantity) || quantity < 1}
       onClick={() => onConfirm(alert, quantity)}
       style={{ display: 'flex', alignItems: 'center', gap: 6 }}
-    ><PackageCheck size={16} /> Confirmar entrega</button>
+    ><PackageCheck size={16} /> {alert.kind === 'course' ? 'Entregar tiempo completo' : 'Confirmar entrega'}</button>
   </div>;
 }
 
-export default function WaiterPanel({ role }: { role: 'admin' | 'waiter' }) {
+export default function WaiterPanel({ role, restaurantId }: { role: 'admin' | 'waiter'; restaurantId: string }) {
   const [tables, setTables] = useState<TableRecord[]>([]);
   const [billSplits, setBillSplits] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -55,7 +63,7 @@ export default function WaiterPanel({ role }: { role: 'admin' | 'waiter' }) {
   const [openTableIds, setOpenTableIds] = useState<string[]>([]);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [assigningTableId, setAssigningTableId] = useState<string | null>(null);
-  const [readyAlerts, setReadyAlerts] = useState<ReadyItemAlert[]>([]);
+  const [readyAlerts, setReadyAlerts] = useState<DeliveryAlert[]>([]);
   const [checkoutBusy, setCheckoutBusy] = useState(false);
   const [checkoutRetry, setCheckoutRetry] = useState<CheckoutAttempt | null>(null);
   const [checkoutFeedback, setCheckoutFeedback] = useState<string | null>(null);
@@ -67,32 +75,44 @@ export default function WaiterPanel({ role }: { role: 'admin' | 'waiter' }) {
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [assignmentNotices, setAssignmentNotices] = useState<AssignmentNotice[]>([]);
-  const seenReadyItemIds = useRef(new Set<string>());
+  const seenAlertIds = useRef(new Set<string>());
+  const latestLoad = useRef(0);
 
   const isOwnedByMe = useCallback((table: TableRecord) => table.is_assigned_to_current_staff === true || table.assigned_to_me === true || table.is_owned === true || (Boolean(currentUserId) && table.assigned_waiter_id === currentUserId), [currentUserId]);
 
   const loadTables = useCallback(async () => {
+    const load = ++latestLoad.current;
     setLoading(true);
     try {
       const [res, billsRes, noticesRes] = await Promise.all([staffFetch('/api/salon'), staffFetch('/api/bill-splits'), role === 'waiter' ? staffFetch('/api/table/notifications') : Promise.resolve(null)]);
       const payload = await res.json() as SalonPayload;
       if (!res.ok) throw new Error(payload.error || 'No se pudo actualizar el salón');
+      if (load !== latestLoad.current) return;
       if (Array.isArray(payload.data)) { setTables(payload.data); setSyncError(null); }
-      const alertsByOrderItemId = new Map((payload.ready_item_alerts ?? []).map((alert) => [alert.order_item_id, alert]));
-      const nextAlerts = [...alertsByOrderItemId.values()];
-      if (nextAlerts.some((alert) => !seenReadyItemIds.current.has(alert.order_item_id))) setAlertsOpen(true);
-      seenReadyItemIds.current = new Set(nextAlerts.map((alert) => alert.order_item_id));
+      const nextAlerts = [...(payload.ready_item_alerts ?? []), ...(payload.ready_course_alerts ?? [])];
+      if (nextAlerts.some((alert) => !seenAlertIds.current.has(alertKey(alert)))) setAlertsOpen(true);
+      seenAlertIds.current = new Set(nextAlerts.map(alertKey));
       setReadyAlerts(nextAlerts);
-      if (billsRes.ok) setBillSplits((await billsRes.json()).data ?? []);
-      if (noticesRes?.ok) setAssignmentNotices((await noticesRes.json()).data ?? []);
-    } catch (err) { setSyncError(err instanceof Error ? err.message : 'No se pudo sincronizar el salón'); } finally { setLoading(false); }
+
+      const [bills, notices] = await Promise.all([
+        billsRes.ok ? billsRes.json() : null, noticesRes?.ok ? noticesRes.json() : null,
+      ]);
+      if (load === latestLoad.current) {
+        if (bills) setBillSplits(bills.data ?? []);
+        if (notices) setAssignmentNotices(notices.data ?? []);
+      }
+    } catch (err) {
+      if (load === latestLoad.current) setSyncError(err instanceof Error ? err.message : 'No se pudo sincronizar el salón');
+    } finally {
+      if (load === latestLoad.current) setLoading(false);
+    }
   }, [role]);
 
   useEffect(() => {
     void supabase.auth.getSession().then(({ data }) => setCurrentUserId(data.session?.user.id ?? null));
     void loadTables();
     const interval = setInterval(() => void loadTables(), 10000);
-    return () => clearInterval(interval);
+    return () => { latestLoad.current++; clearInterval(interval); };
   }, [loadTables]);
 
   useEffect(() => {
@@ -102,11 +122,11 @@ export default function WaiterPanel({ role }: { role: 'admin' | 'waiter' }) {
       refreshTimer = window.setTimeout(() => void loadTables(), 250);
     };
     const channel = supabase.channel('teburu-waiter-ready-items')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'order_items' }, refreshFromRealtime)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, refreshFromRealtime)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'order_items', filter: `restaurant_id=eq.${restaurantId}` }, refreshFromRealtime)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders', filter: `restaurant_id=eq.${restaurantId}` }, refreshFromRealtime)
       .subscribe();
     return () => { window.clearTimeout(refreshTimer); void supabase.removeChannel(channel); };
-  }, [loadTables]);
+  }, [loadTables, restaurantId]);
 
   const assignmentLabel = (table: TableRecord) => !table.assigned_waiter_id ? 'Sin asignar' : isOwnedByMe(table) ? 'Asignada a mí' : `Asignada a ${table.assigned_waiter_name || table.assigned_waiter?.name || table.assigned_waiter?.email || 'otro mesero'}`;
 
@@ -176,35 +196,50 @@ export default function WaiterPanel({ role }: { role: 'admin' | 'waiter' }) {
     if (!window.confirm(`¿Cerrar la sesión de las mesas ${numbers.join(', ')} y liberarlas para el siguiente servicio?`)) return;
     void checkout({ table_id: table.id, session_id: table.current_session_id, operation_id: crypto.randomUUID() });
   };
-  const deliverItem = async (attempt: DeliveryAttempt) => {
+  const submitDelivery = async (attempt: DeliveryAttempt) => {
     if (deliveryInFlight.current) return;
     deliveryInFlight.current = true;
     setDeliveryBusy(true);
     setDeliveryError(null);
-    const { alert, quantity, operationId } = attempt;
     try {
-      const res = await staffFetch('/api/orders/deliver', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          session_id: alert.session_id, order_id: alert.order_id, order_item_id: alert.order_item_id,
-          assignment_revision: alert.assignment_revision, version: alert.version, quantity, operation_id: operationId,
-        }),
+      const res = await staffFetch(attempt.path, {
+        method: attempt.method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(attempt.body),
       });
       const payload = await res.json() as { error?: string };
-      if (res.status >= 500) throw new Error(payload.error || 'No se pudo confirmar la entrega');
+      if (res.status >= 500) throw new Error(payload.error);
       setDeliveryRetry(null);
-      if (!res.ok) setDeliveryError(payload.error || 'No se pudo confirmar la entrega');
+      if (!res.ok) setDeliveryError(payload.error || 'No se pudo actualizar la entrega');
       await loadTables();
     } catch {
       setDeliveryRetry(attempt);
-      setDeliveryError('No se pudo recuperar el recibo de la entrega.');
+      setDeliveryError('No se pudo confirmar la acción de entrega.');
     } finally {
       deliveryInFlight.current = false;
       setDeliveryBusy(false);
     }
   };
-  const confirmDelivery = (alert: ReadyItemAlert, quantity: number) => {
-    void deliverItem({ alert, quantity, operationId: crypto.randomUUID() });
+
+  const confirmDelivery = (alert: DeliveryAlert, quantity: number) => {
+    const { session_id, order_id, assignment_revision, service_revision } = alert;
+    void submitDelivery({
+      path: '/api/orders/deliver', method: 'POST',
+      body: {
+        session_id, order_id, assignment_revision, service_revision, operation_id: crypto.randomUUID(),
+        ...(alert.kind === 'item' ? { order_item_id: alert.order_item_id, version: alert.version, quantity }
+          : { service_course_id: alert.service_course_id }),
+      },
+    });
+  };
+
+  const changeDeliveryMode = (table: TableRecord, order: OrderRecord, delivery_mode: DeliveryMode) => {
+    if (!table.current_session_id || !table.assignment_revision) return;
+    void submitDelivery({
+      path: '/api/orders/delivery-mode', method: 'PATCH',
+      body: {
+        session_id: table.current_session_id, assignment_revision: table.assignment_revision,
+        order_id: order.order_id, service_revision: order.service_revision, delivery_mode, operation_id: crypto.randomUUID(),
+      },
+    });
   };
   const deliveryDisabled = deliveryBusy || deliveryRetry !== null;
 
@@ -228,7 +263,7 @@ export default function WaiterPanel({ role }: { role: 'admin' | 'waiter' }) {
       {checkoutFeedback} {checkoutRetry && <button className="btn-secondary" disabled={checkoutBusy} onClick={() => void checkout(checkoutRetry)}>Reintentar cierre</button>}
     </div>}
     {deliveryError && <div role="status" style={{ marginBottom: 12 }}>
-      {deliveryError} {deliveryRetry && <button className="btn-secondary" disabled={deliveryBusy} onClick={() => void deliverItem(deliveryRetry)}>Reintentar confirmación</button>}
+      {deliveryError} {deliveryRetry && <button className="btn-secondary" disabled={deliveryBusy} onClick={() => void submitDelivery(deliveryRetry)}>Reintentar</button>}
     </div>}
     {alertsOpen && <section aria-label="Alertas de platos listos" style={{ marginBottom: 24, padding: 16, borderRadius: 12, border: '1px solid #2ed573', background: 'rgba(46,213,115,.08)' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginBottom: readyAlerts.length ? 12 : 0 }}>
@@ -236,8 +271,12 @@ export default function WaiterPanel({ role }: { role: 'admin' | 'waiter' }) {
         <button className="btn-secondary" onClick={() => setAlertsOpen(false)} aria-label="Cerrar alertas"><X size={16} /></button>
       </div>
       {readyAlerts.length ? <div style={{ display: 'grid', gap: 8 }}>
-        {readyAlerts.map((alert) => <article key={alert.order_item_id} style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: 10, borderRadius: 8, background: 'var(--bg-surface)' }}>
-          <span><strong>Mesa {alert.table_number}</strong> · {alert.item_name || 'Platillo sin nombre'} · {alert.servable_quantity} listas · {alert.pending_quantity} pendientes</span>
+        {readyAlerts.map((alert) => <article key={alertKey(alert)} style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: 10, borderRadius: 8, background: 'var(--bg-surface)' }}>
+          <div>
+            <strong>Mesa {alert.table_number}</strong> · {alert.kind === 'course' ? alert.service_course_name : alert.item_name} · {alert.servable_quantity} listas
+            {alert.kind === 'item' ? ` · ${alert.pending_quantity} pendientes`
+              : <div>{alert.lines.map(({ item_name, quantity }) => `${quantity}× ${item_name}`).join(', ')}</div>}
+          </div>
           <DeliveryConfirmation alert={alert} disabled={deliveryDisabled} onConfirm={confirmDelivery} />
         </article>)}
       </div> : <p style={{ margin: 0, color: 'var(--text-muted)' }}>No hay platos listos pendientes para tus mesas.</p>}
@@ -259,9 +298,24 @@ export default function WaiterPanel({ role }: { role: 'admin' | 'waiter' }) {
                   <strong style={{ color: 'var(--primary)' }}>{order.customer_name || 'Cliente'}</strong>
                   <span style={{ color: order.status === 'ready' ? '#2ed573' : '#ffa502' }}>{orderStatusLabel(order.status)}</span>
                 </div>
+                {table.can_manage_delivery && !order.delivery_mode_locked &&
+                  order.items?.some((item) => (item.pending_quantity ?? 0) > 0) ?
+                  <label style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 8 }}>
+                    Modalidad de entrega
+                    <select value={order.delivery_mode} disabled={deliveryDisabled}
+                      onChange={(event) => changeDeliveryMode(table, order, event.target.value as DeliveryMode)}>
+                      {Object.entries(deliveryModeLabel).map(([mode, label]) => <option key={mode} value={mode}>{label}</option>)}
+                    </select>
+                  </label> : <div style={{ marginTop: 8 }}>{deliveryModeLabel[order.delivery_mode]}</div>}
+                {readyAlerts.filter((entry) => entry.kind === 'course' && entry.order_id === order.order_id).map((alert) =>
+                  <div key={alertKey(alert)} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 8 }}>
+                    <strong>{alert.service_course_name} · {alert.servable_quantity} listas</strong>
+                    <DeliveryConfirmation alert={alert} disabled={deliveryDisabled} onConfirm={confirmDelivery} />
+                  </div>,
+                )}
                 <ul style={{ margin: '8px 0', paddingLeft: 18 }}>
                   {order.items?.map((item, index) => {
-                    const alert = readyAlerts.find((entry) => entry.order_item_id === item.order_item_id);
+                    const alert = readyAlerts.find((entry) => entry.kind === 'item' && entry.order_item_id === item.order_item_id);
                     const correctionTarget = table.can_correct_deliveries && table.current_session_id &&
                       table.assignment_revision && item.order_item_id && item.version !== undefined
                       ? {
@@ -271,6 +325,7 @@ export default function WaiterPanel({ role }: { role: 'admin' | 'waiter' }) {
                       : null;
                     return <li key={item.order_item_id ?? `${order.order_id}-${index}`}>
                       {item.quantity ?? 1}× {item.item_name ?? item.menu_item ?? 'Platillo sin nombre'}
+                      {item.service_course_name && ` · ${item.service_course_name}`}
                       {item.notes || item.special_instructions ? ` · ${item.notes ?? item.special_instructions}` : ''}
                       {item.pending_quantity !== undefined && <div>{item.served_quantity ?? 0} servidas · {item.pending_quantity} pendientes</div>}
                       {role === 'admin' && table.current_session_id && item.order_item_id && item.version !== undefined &&

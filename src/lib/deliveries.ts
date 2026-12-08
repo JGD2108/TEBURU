@@ -161,7 +161,8 @@ export async function lockServiceItem(client: PoolClient, restaurantId: string, 
 }
 
 export async function recordServiceEvent(client: PoolClient, staff: StaffSession, args: {
-  item: Pick<ServiceItem, 'id' | 'order_id'>;
+  item: { id: string | null; order_id: string };
+  occurredAt?: Date;
   eventType: string;
   fromStatus?: string;
   toStatus?: string;
@@ -170,11 +171,11 @@ export async function recordServiceEvent(client: PoolClient, staff: StaffSession
   const { rows } = await client.query<{ id: string; created_at: Date }>(
     `INSERT INTO order_events
        (order_id, order_item_id, actor_staff_id, event_type, from_status, to_status, metadata, created_at)
-     VALUES ($1, $2, (SELECT user_id FROM staff WHERE user_id = $3 AND restaurant_id = $4), $5, $6, $7, $8::jsonb, statement_timestamp())
+     VALUES ($1, $2, (SELECT user_id FROM staff WHERE user_id = $3 AND restaurant_id = $4), $5, $6, $7, $8::jsonb, COALESCE($9, statement_timestamp()))
      RETURNING id, created_at`,
     [args.item.order_id, args.item.id, staff.userId, staff.restaurantId, args.eventType,
       args.fromStatus ?? null, args.toStatus ?? null,
-      JSON.stringify({ ...args.metadata, authenticated_actor_user_id: staff.userId })],
+      JSON.stringify({ ...args.metadata, authenticated_actor_user_id: staff.userId }), args.occurredAt ?? null],
   );
   return { id: rows[0].id, created_at: rows[0].created_at.toISOString() };
 }

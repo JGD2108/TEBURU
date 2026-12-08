@@ -23,7 +23,7 @@ export default function AdminDashboard() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [userEmail, setUserEmail] = useState<string | null>(null);
-  const [staffData, setStaffData] = useState<{ name: string, role: string, isPlatformAdmin: boolean } | null>(null);
+  const [staffData, setStaffData] = useState<{ name: string, role: string, isPlatformAdmin: boolean, restaurantId: string } | null>(null);
   
   // Navigation State
   const [activeTab, setActiveTab] = useState('overview');
@@ -38,7 +38,7 @@ export default function AdminDashboard() {
 
       if (response.ok) {
         const { data: staff } = await response.json();
-        setStaffData(staff as { name: string, role: string, isPlatformAdmin: boolean });
+        setStaffData(staff as { name: string, role: string, isPlatformAdmin: boolean, restaurantId: string });
         // Set default tab based on role
         if (staff.role === 'waiter') setActiveTab('tables');
         if (staff.role === 'kitchen' && kitchenWorkflowEnabled) setActiveTab('kds');
@@ -135,13 +135,13 @@ export default function AdminDashboard() {
         {staffData?.role === 'admin' && activeTab === 'staff' && <StaffPanel />}
         {staffData?.role === 'admin' && activeTab === 'settings' && <SettingsPanel isPlatformAdmin={staffData.isPlatformAdmin} />}
         {staffData?.role === 'admin' && activeTab === 'admin_tables' && <TablesManagerPanel />}
-        {staffData?.role === 'admin' && activeTab === 'tables' && <WaiterPanel role="admin" />}
+        {staffData?.role === 'admin' && activeTab === 'tables' && <WaiterPanel role="admin" restaurantId={staffData.restaurantId} />}
         {staffData?.role === 'admin' && activeTab === 'operations' && <TableOperationsPanel />}
         {staffData?.role === 'admin' && activeTab === 'history' && <HistoryPanel />}
         {kitchenWorkflowEnabled && staffData?.role === 'admin' && activeTab === 'kds' && <KitchenPanel />}
 
         {/* Waiter View */}
-        {staffData?.role === 'waiter' && activeTab === 'tables' && <WaiterPanel role="waiter" />}
+        {staffData?.role === 'waiter' && activeTab === 'tables' && <WaiterPanel role="waiter" restaurantId={staffData.restaurantId} />}
 
         {/* Kitchen View */}
         {kitchenWorkflowEnabled && staffData?.role === 'kitchen' && activeTab === 'kds' && <KitchenPanel />}

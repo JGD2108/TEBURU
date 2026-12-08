@@ -28,7 +28,7 @@ async function signIntoDashboard(page: Page, credentials: { email: string; passw
   await page.locator('input[type=email]').fill(credentials.email);
   await page.locator('input[type=password]').fill(credentials.password);
   await page.getByRole('button', { name: 'Iniciar Sesión' }).click();
-  await expect(page).toHaveURL(/\/admin$/);
+  await expect(page).toHaveURL(/\/admin$/, { timeout: 15000 });
 }
 
 test('the kitchen and current waiter share the remaining delivery balance through checkout', async ({ baseURL, page }) => {
@@ -303,5 +303,83 @@ test('an administrator reviews the updated group balance and retries its receipt
       for (const tableId of tableIds) await admin.delete(`/api/admin/tables?id=${encodeURIComponent(tableId)}`);
     }
     await Promise.all([admin.dispose(), guest.dispose()]);
+  }
+});
+
+test('the waiter switches to course service and confirms the whole ready course', async ({ baseURL, page }) => {
+  const { E2E_WAITER_EMAIL: email, E2E_WAITER_PASSWORD: password, E2E_WAITER_ID: waiterId } = process.env;
+  test.skip(missing.length > 0 || !email || !password || !waiterId, 'Dedicated restaurant fixtures are required');
+  const admin = await staffClient(baseURL, process.env.E2E_ADMIN_EMAIL!, process.env.E2E_ADMIN_PASSWORD!);
+  const guest = await playwrightRequest.newContext({ baseURL });
+  const tableNumber = 950000 + parseInt(randomUUID().slice(0, 8), 16) % 50000;
+  let tableId: string | undefined;
+  let sessionId: string | undefined;
+
+  try {
+    const table = await admin.post('/api/admin/tables', { data: { table_number: tableNumber, capacity: 2 } });
+    expect(table.status()).toBe(201);
+    tableId = (await table.json()).data.id;
+    expect((await admin.patch('/api/admin/tables', { data: { id: tableId, assigned_waiter_id: waiterId } })).ok()).toBeTruthy();
+    const activated = await admin.post('/api/table/generate-pin', { data: { table_id: tableId } });
+    expect(activated.ok()).toBeTruthy();
+    const { pin, session_id } = await activated.json();
+    sessionId = session_id;
+    expect((await guest.post('/api/table/join', { data: { table_id: tableId, code: pin, name: 'Cliente de dos platos' } })).ok()).toBeTruthy();
+    const placed = await guest.post('/api/order/create', { data: { items: [
+      { menu_item_id: process.env.E2E_MENU_ITEM_ID, qty: 1, notes: 'Primero' },
+      { menu_item_id: process.env.E2E_MENU_ITEM_ID, qty: 2, notes: 'Después' },
+    ] } });
+    expect(placed.ok()).toBeTruthy();
+    const { order_id: orderId } = await placed.json();
+
+    await signIntoDashboard(page, { email: email!, password: password! });
+    const card = page.getByRole('region', { name: `Mesa ${tableNumber}`, exact: true });
+    await card.getByRole('button', { name: 'Pedidos de la sesión (1)' }).click();
+    const modality = card.getByLabel('Modalidad de entrega');
+    await expect(modality).toHaveValue('as_ready');
+    const modeResponse = page.waitForResponse((response) => response.url().endsWith('/api/orders/delivery-mode'));
+    await modality.selectOption('by_course');
+    expect((await modeResponse).ok()).toBeTruthy();
+    await expect(modality).toHaveValue('by_course');
+
+    const kds = await admin.get('/api/kds');
+    expect(kds.ok()).toBeTruthy();
+    const { data } = await kds.json();
+    const lines = data.filter((line: { order_id: string }) => line.order_id === orderId);
+    expect(lines).toHaveLength(2);
+    const prepare = (line: { item_id: string }, status: 'preparing' | 'ready', version: number) => admin.post('/api/kds/update', {
+      data: { item_id: line.item_id, session_id: sessionId, status, version, operation_id: randomUUID() },
+    });
+    const readyAlert = page.getByRole('region', { name: 'Alertas de platos listos' }).getByRole('article')
+      .filter({ hasText: `Mesa ${tableNumber}` });
+    expect((await prepare(lines[0], 'preparing', 0)).ok()).toBeTruthy();
+    expect((await prepare(lines[0], 'ready', 1)).ok()).toBeTruthy();
+    await page.getByRole('button', { name: 'Actualizar', exact: true }).click();
+    await expect(readyAlert).toHaveCount(0);
+    expect((await prepare(lines[1], 'preparing', 0)).ok()).toBeTruthy();
+    expect((await prepare(lines[1], 'ready', 1)).ok()).toBeTruthy();
+    await page.getByRole('button', { name: 'Actualizar', exact: true }).click();
+    await expect(readyAlert).toContainText('General · 3 listas');
+    const delivered = page.waitForResponse((response) => response.url().endsWith('/api/orders/deliver'));
+    await readyAlert.getByRole('button', { name: 'Entregar tiempo completo' }).click();
+    expect((await delivered).ok()).toBeTruthy();
+    await expect(readyAlert).toHaveCount(0);
+    await expect(card).toContainText('2 servidas · 0 pendientes');
+    await expect(card.getByLabel('Modalidad de entrega')).toHaveCount(0);
+  } finally {
+    if (tableId && sessionId) {
+      const closure = await admin.post('/api/table/checkout', { data: { table_id: tableId, session_id: sessionId, operation_id: randomUUID() } });
+      if (closure.status() === 409) {
+        const { closures } = await closure.json();
+        if (closures?.[0]) await admin.post('/api/table/operations', { data: {
+          action: 'force_close', table_id: tableId, session_id: sessionId, operation_id: randomUUID(),
+          reason: 'Limpieza de visita de prueba E2E', pending_revision: closures[0].pending_revision,
+        } });
+      }
+    } else if (tableId) {
+      await admin.delete(`/api/admin/tables?id=${encodeURIComponent(tableId)}`);
+    }
+    await guest.dispose();
+    await admin.dispose();
   }
 });

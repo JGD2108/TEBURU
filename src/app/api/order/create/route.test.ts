@@ -24,12 +24,12 @@ describe('POST /api/order/create', () => {
     getPoolClient.mockResolvedValue(client);
   });
 
-  it('snapshots the validated restaurant menu name with price, quantity and notes', async () => {
+  it('snapshots the validated restaurant menu name with price, course, quantity and notes', async () => {
     client.query.mockImplementation(async (sql: string) => {
       if (sql.includes('FROM tables')) return { rows: [{ id: 'table-1', current_session_id: 'session-1' }], rowCount: 1 };
       if (sql.includes('FROM sessions')) return { rows: [{ id: 'session-1', status: 'active' }], rowCount: 1 };
       if (sql.includes('INSERT INTO orders')) return { rows: [{ id: 'order-1' }], rowCount: 1 };
-      if (sql.includes('SELECT price, name')) return { rows: [{ price: '12.50', name: 'Ramen histórico' }], rowCount: 1 };
+      if (sql.includes('SELECT mi.id, mi.price, mi.name')) return { rows: [{ id: 'menu-1', price: '12.50', name: 'Ramen histórico', service_course_id: 'course-1', service_course_name: 'Fuertes', service_course_order: 2 }], rowCount: 1 };
       return { rows: [], rowCount: 1 };
     });
 
@@ -38,9 +38,9 @@ describe('POST /api/order/create', () => {
     expect(response.status).toBe(200);
     expect(client.query).toHaveBeenCalledWith(
       expect.stringContaining('item_name'),
-      ['restaurant-1', 'order-1', 'menu-1', 'Ramen histórico', 2, 'sin cebolla', '12.50']
+      ['restaurant-1', 'order-1', 'menu-1', 'Ramen histórico', 2, 'sin cebolla', '12.50', 'course-1', 'Fuertes', 2]
     );
-    expect(client.query).toHaveBeenCalledWith(expect.stringContaining('restaurant_id = $2'), ['menu-1', 'restaurant-1']);
+    expect(client.query).toHaveBeenCalledWith(expect.stringContaining('restaurant_id = $1'), ['restaurant-1', ['menu-1']]);
     expect(client.query).toHaveBeenCalledWith('COMMIT');
   });
 
@@ -55,7 +55,7 @@ describe('POST /api/order/create', () => {
       if (sql.includes('FROM tables')) return { rows: [{ id: 'table-1', current_session_id: 'session-1' }], rowCount: 1 };
       if (sql.includes('FROM sessions')) return { rows: [{ id: 'session-1', status: 'active' }], rowCount: 1 };
       if (sql.includes('INSERT INTO orders')) return { rows: [{ id: 'order-1' }], rowCount: 1 };
-      if (sql.includes('SELECT price, name')) return { rows: [], rowCount: 0 };
+      if (sql.includes('SELECT mi.id, mi.price, mi.name')) return { rows: [], rowCount: 0 };
       return { rows: [], rowCount: 1 };
     });
 

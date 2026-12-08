@@ -3,6 +3,7 @@ import { staffFetch } from '@/lib/api-client';
 import type { ClosureBalance } from '@/lib/table-operations-types';
 import type { ReadyItemAlert } from '@/lib/ready-item-alerts';
 import { supabase } from '@/lib/supabase';
+import ServiceCancellation from './ServiceCancellation';
 import DeliveryHistory, { type DeliveryHistoryEntry } from './DeliveryHistory';
 import { AlertCircle, BellRing, CheckCircle2, ChevronDown, ChevronRight, Key, PackageCheck, QrCode, RefreshCw, UserPlus, X } from 'lucide-react';
 
@@ -272,6 +273,12 @@ export default function WaiterPanel({ role }: { role: 'admin' | 'waiter' }) {
                       {item.quantity ?? 1}× {item.item_name ?? item.menu_item ?? 'Platillo sin nombre'}
                       {item.notes || item.special_instructions ? ` · ${item.notes ?? item.special_instructions}` : ''}
                       {item.pending_quantity !== undefined && <div>{item.served_quantity ?? 0} servidas · {item.pending_quantity} pendientes</div>}
+                      {role === 'admin' && table.current_session_id && item.order_item_id && item.version !== undefined &&
+                        item.pending_quantity !== undefined && item.pending_quantity > 0 && <ServiceCancellation
+                          itemId={item.order_item_id} sessionId={table.current_session_id}
+                          itemName={item.item_name ?? item.menu_item ?? 'Platillo'}
+                          version={item.version} pending={item.pending_quantity} disabled={deliveryDisabled} onChanged={loadTables}
+                        />}
                       {alert && <DeliveryConfirmation alert={alert} disabled={deliveryDisabled} onConfirm={confirmDelivery} />}
                       {item.delivery_history && item.delivery_history.length > 0 && <DeliveryHistory
                         entries={item.delivery_history} target={correctionTarget}

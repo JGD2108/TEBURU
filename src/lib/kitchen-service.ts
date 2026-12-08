@@ -5,6 +5,7 @@ import {
   lockDeliverySessions, lockServiceItem, readServiceReceipt, recordServiceEvent, ServiceError,
   serviceItemColumns, writeServiceReceipt, type ServiceItem,
 } from '@/lib/deliveries';
+import { cancelServiceItem } from '@/lib/service-cancellation';
 
 const priorities = ['normal', 'high', 'urgent'] as const;
 type KitchenPriority = (typeof priorities)[number];
@@ -12,7 +13,7 @@ type KitchenPriority = (typeof priorities)[number];
 type KitchenChange =
   | { status: 'preparing' }
   | { status: 'ready'; quantity?: number }
-  | { status: 'cancelled'; reason: string }
+  | { status: 'cancelled'; reason: string; quantity?: number }
   | { priority: KitchenPriority };
 
 type KitchenTarget = { item_id: string; session_id: string; version: number };
@@ -31,9 +32,10 @@ export function parseKitchenChange(value: Record<string, unknown>): KitchenChang
   }
   if (priority !== undefined) return null;
   if (status === 'ready' && (quantity === undefined || isServiceQuantity(quantity))) return { status, quantity };
+  if (status === 'cancelled' && (quantity === undefined || isServiceQuantity(quantity)) &&
+      typeof reason === 'string' && reason.trim().length >= 3) return { status, reason: reason.trim(), quantity };
   if (quantity !== undefined) return null;
   if (status === 'preparing') return { status };
-  if (status === 'cancelled' && typeof reason === 'string' && reason.trim().length >= 3) return { status, reason: reason.trim() };
   return null;
 }
 
@@ -42,11 +44,13 @@ async function changeKitchenItem(client: PoolClient, staff: StaffSession, target
   if (current.version !== target.version || current.pending_quantity === 0) {
     throw new ServiceError(409, 'El platillo ya cambió. Actualiza cocina');
   }
+  if ('status' in change && change.status === 'cancelled') {
+    return cancelServiceItem(client, staff, current, change.quantity ?? current.pending_quantity, change.reason, operationId);
+  }
 
   let status = current.kitchen_status;
   let priority = current.priority;
   let ready = current.ready_quantity;
-  let cancelled = current.cancelled_quantity;
   let eventType = 'item_status_changed';
   const metadata: Record<string, unknown> = { operation_id: operationId, ...(bulk && { bulk: true }) };
 
@@ -64,24 +68,19 @@ async function changeKitchenItem(client: PoolClient, staff: StaffSession, target
     if (quantity === current.preparing_quantity) status = 'ready';
     eventType = 'item_ready_quantity_added';
     metadata.quantity = quantity;
-  } else if (change.status === 'cancelled' && ready === 0) {
-    status = 'cancelled';
-    cancelled = current.quantity;
-    metadata.reason = change.reason;
-    metadata.quantity = current.pending_quantity;
   } else {
     throw new ServiceError(409, 'El platillo ya cambió. Actualiza cocina');
   }
 
   const { rows: [item] } = await client.query<ServiceItem>(
     `UPDATE order_items oi
-     SET kitchen_status = $1, priority = $2, ready_quantity = $3, cancelled_quantity = $4,
+     SET kitchen_status = $1, priority = $2, ready_quantity = $3,
          started_at = CASE WHEN $1 = 'preparing' THEN COALESCE(started_at, statement_timestamp()) ELSE started_at END,
          ready_at = CASE WHEN $3 > 0 THEN COALESCE(ready_at, statement_timestamp()) ELSE ready_at END,
          version = version + 1
-     WHERE oi.id = $5 AND oi.restaurant_id = $6
+     WHERE oi.id = $4 AND oi.restaurant_id = $5
      RETURNING ${serviceItemColumns}`,
-    [status, priority, ready, cancelled, current.id, staff.restaurantId],
+    [status, priority, ready, current.id, staff.restaurantId],
   );
   await recordServiceEvent(client, staff, {
     item, eventType, metadata,
@@ -92,6 +91,9 @@ async function changeKitchenItem(client: PoolClient, staff: StaffSession, target
 }
 
 export async function updateKitchenItems(client: PoolClient, staff: StaffSession, targets: KitchenTarget[], change: KitchenChange, operationId: string, bulk = false) {
+  if (staff.role !== 'admin' && staff.role !== 'kitchen') {
+    throw new ServiceError(403, 'No tienes permiso para esta operación');
+  }
   await assertServiceActor(client, staff);
   const sorted = [...targets].sort((a, b) => a.item_id.localeCompare(b.item_id));
   const sessionIds = [...new Set(sorted.map((target) => target.session_id))];

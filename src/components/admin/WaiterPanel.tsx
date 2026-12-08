@@ -3,6 +3,7 @@ import { staffFetch } from '@/lib/api-client';
 import type { ClosureBalance } from '@/lib/table-operations-types';
 import type { ReadyItemAlert } from '@/lib/ready-item-alerts';
 import { supabase } from '@/lib/supabase';
+import DeliveryHistory, { type DeliveryHistoryEntry } from './DeliveryHistory';
 import { AlertCircle, BellRing, CheckCircle2, ChevronDown, ChevronRight, Key, PackageCheck, QrCode, RefreshCw, UserPlus, X } from 'lucide-react';
 
 type TableRecord = {
@@ -10,9 +11,10 @@ type TableRecord = {
   payer_roulette?: { winner_name: string; total: number; created_at: string } | null;
   needs_attention?: boolean; assigned_waiter_id?: string | null; assigned_waiter_name?: string | null;
   assigned_waiter?: { name?: string | null; email?: string | null } | null; assigned_to_me?: boolean; is_owned?: boolean; is_assigned_to_current_staff?: boolean;
-  current_session_id?: string | null; group_table_numbers?: number[]; active_orders?: OrderRecord[];
+  group_table_numbers?: number[]; active_orders?: OrderRecord[];
+  current_session_id?: string | null; assignment_revision?: string | null; can_correct_deliveries?: boolean;
 };
-type OrderItem = { id?: string; item_id?: string; order_item_id?: string; quantity?: number; ready_quantity?: number; served_quantity?: number; pending_quantity?: number; item_name?: string | null; menu_item?: string | null; notes?: string | null; special_instructions?: string | null; status?: string | null; kitchen_status?: string | null };
+type OrderItem = { id?: string; item_id?: string; order_item_id?: string; quantity?: number; ready_quantity?: number; served_quantity?: number; pending_quantity?: number; item_name?: string | null; menu_item?: string | null; notes?: string | null; special_instructions?: string | null; status?: string | null; kitchen_status?: string | null; version?: number; delivery_history?: DeliveryHistoryEntry[] };
 type OrderRecord = { order_id: string; customer_name?: string | null; status?: string | null; notes?: string | null; items?: OrderItem[] };
 type CheckoutAttempt = { table_id: string; session_id: string; operation_id: string };
 type DeliveryAttempt = { alert: ReadyItemAlert; quantity: number; operationId: string };
@@ -243,11 +245,11 @@ export default function WaiterPanel({ role }: { role: 'admin' | 'waiter' }) {
     {billSplits.length > 0 && <section style={{ marginBottom: '28px' }}><h3 style={{ marginBottom: '12px' }}>Solicitudes de cobro</h3><div style={{ display: 'grid', gap: '12px' }}>{billSplits.map((bill) => <article key={bill.id} style={{ padding: '16px', borderRadius: '12px', border: '1px solid #ffa502', background: 'rgba(255,165,2,.08)' }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}><strong>Mesa {bill.table_number} · ${Number(bill.total).toFixed(2)}</strong><span style={{ color: '#ffa502' }}>{bill.status === 'requested' ? 'Nueva solicitud' : 'En atención'}</span></div><div style={{ display: 'grid', gap: '5px', margin: '12px 0', color: 'var(--text-muted)' }}>{bill.participants.map((participant: any) => <span key={participant.name}>{participant.name}: ${Number(participant.amount).toFixed(2)}</span>)}</div><div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>{bill.status === 'requested' && <button className="btn-primary" onClick={() => void updateBillSplit(bill.id, 'acknowledged')}>Estoy atendiendo</button>}<button className="btn-secondary" onClick={() => void updateBillSplit(bill.id, 'completed')}>Cobro completado</button><button className="btn-secondary" onClick={() => void updateBillSplit(bill.id, 'cancelled')}>Cancelar</button></div></article>)}</div></section>}
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '24px' }}>{tables.map((table) => {
       const owned = isOwnedByMe(table); const canAcknowledgeAttention = role === 'admin' || owned; const ordersOpen = openTableIds.includes(table.id); const orders = table.active_orders ?? []; const statusLabel = table.status === 'occupied' ? 'Ocupada' : 'Disponible';
-      return <div key={table.id} style={{ background: 'var(--bg-surface)', padding: '24px', borderRadius: '12px', border: table.needs_attention ? '2px solid #ffa502' : '1px solid var(--border-color)', position: 'relative' }}>
+      return <div key={table.id} role="region" aria-label={`Mesa ${table.table_number}`} style={{ background: 'var(--bg-surface)', padding: '24px', borderRadius: '12px', border: table.needs_attention ? '2px solid #ffa502' : '1px solid var(--border-color)', position: 'relative' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}><div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}><div style={{ width: '48px', height: '48px', borderRadius: '12px', background: table.status === 'occupied' ? 'rgba(255,71,87,0.1)' : 'rgba(255,255,255,0.05)', color: table.status === 'occupied' ? 'var(--primary)' : 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.2rem', fontWeight: 'bold' }}>{table.table_number}</div><div><h3 style={{ margin: 0, fontSize: '1.2rem' }}>Mesa {table.table_number}</h3><span style={{ fontSize: '0.8rem', color: table.status === 'occupied' ? 'var(--primary)' : 'var(--text-muted)' }}>{statusLabel}{table.capacity ? ` · ${table.capacity} lugares` : ''}</span><span style={{ display: 'block', fontSize: '0.8rem', color: owned ? '#2ed573' : table.assigned_waiter_id ? '#ffa502' : 'var(--text-muted)', marginTop: '4px' }}>{assignmentLabel(table)}</span>{table.group_table_numbers?.length && table.group_table_numbers.length > 1 ? <span style={{ display: 'block', fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '3px' }}>Grupo: mesas {table.group_table_numbers.join(', ')}</span> : null}</div></div>{table.needs_attention && <div style={{ background: '#ffa502', color: 'black', padding: '4px 8px', borderRadius: '4px', fontSize: '0.8rem', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '4px' }}><AlertCircle size={14} /> ¡Llamado!</div>}</div>
         {table.status === 'occupied' && <div style={{ marginBottom: 24 }}>
           <button className="btn-secondary" onClick={() => toggleOrders(table.id)} aria-expanded={ordersOpen} style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span>Pedidos activos ({orders.length})</span>{ordersOpen ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
+            <span>Pedidos de la sesión ({orders.length})</span>{ordersOpen ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
           </button>
           {ordersOpen && <div style={{ marginTop: 10, maxHeight: 300, overflowY: 'auto' }}>
             {orders.length ? <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 8 }}>
@@ -259,17 +261,28 @@ export default function WaiterPanel({ role }: { role: 'admin' | 'waiter' }) {
                 <ul style={{ margin: '8px 0', paddingLeft: 18 }}>
                   {order.items?.map((item, index) => {
                     const alert = readyAlerts.find((entry) => entry.order_item_id === item.order_item_id);
+                    const correctionTarget = table.can_correct_deliveries && table.current_session_id &&
+                      table.assignment_revision && item.order_item_id && item.version !== undefined
+                      ? {
+                        session_id: table.current_session_id, assignment_revision: table.assignment_revision,
+                        order_id: order.order_id, order_item_id: item.order_item_id, version: item.version,
+                      }
+                      : null;
                     return <li key={item.order_item_id ?? `${order.order_id}-${index}`}>
                       {item.quantity ?? 1}× {item.item_name ?? item.menu_item ?? 'Platillo sin nombre'}
                       {item.notes || item.special_instructions ? ` · ${item.notes ?? item.special_instructions}` : ''}
                       {item.pending_quantity !== undefined && <div>{item.served_quantity ?? 0} servidas · {item.pending_quantity} pendientes</div>}
                       {alert && <DeliveryConfirmation alert={alert} disabled={deliveryDisabled} onConfirm={confirmDelivery} />}
+                      {item.delivery_history && item.delivery_history.length > 0 && <DeliveryHistory
+                        entries={item.delivery_history} target={correctionTarget}
+                        disabled={deliveryDisabled} onChanged={loadTables}
+                      />}
                     </li>;
                   })}
                 </ul>
                 {order.notes && <div style={{ color: 'var(--text-muted)', fontSize: '.78rem' }}>Nota · {order.notes}</div>}
               </li>)}
-            </ul> : <p style={{ fontSize: '.85rem', color: 'var(--text-muted)' }}>Sin pedidos activos.</p>}
+            </ul> : <p style={{ fontSize: '.85rem', color: 'var(--text-muted)' }}>Sin pedidos en la sesión.</p>}
           </div>}
         </div>}
         {table.status === 'occupied' && <div style={{ marginBottom: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(255,255,255,0.05)', padding: 12, borderRadius: 8 }}><div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Key size={18} color="var(--primary)" /><span style={{ color: 'var(--text-muted)' }}>Código de sesión:</span></div><span style={{ fontSize: '1.2rem', fontWeight: 'bold', letterSpacing: 2 }}>{table.session_access_code || '—'}</span></div>}

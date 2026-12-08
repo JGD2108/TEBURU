@@ -1,0 +1,126 @@
+import type { PoolClient } from 'pg';
+import type { StaffSession } from '@/lib/auth';
+import {
+  assertDeliveryAssignment, assertServiceActor, assertSessionCanChange,
+  isServiceId, isServiceQuantity, isServiceRevision, isServiceVersion,
+  lockDeliverySessions, lockServiceItem, readServiceReceipt, recordServiceEvent, ServiceError,
+  serviceItemColumns, writeServiceReceipt, type ServiceItem,
+} from '@/lib/deliveries';
+
+export function parseServiceCorrection(payload: Record<string, unknown>) {
+  const { kind, order_id, order_item_id, session_id, version, operation_id, quantity, reason } = payload;
+  if (!isServiceId(order_id) || !isServiceId(order_item_id) || !isServiceId(session_id) ||
+      !isServiceId(operation_id) || !isServiceVersion(version) || !isServiceQuantity(quantity) ||
+      typeof reason !== 'string' || !reason.trim()) {
+    return null;
+  }
+  const target = {
+    order_id: order_id.toLowerCase(), order_item_id: order_item_id.toLowerCase(),
+    session_id: session_id.toLowerCase(), operation_id: operation_id.toLowerCase(),
+    version, quantity, reason: reason.trim(),
+  };
+  if (kind === 'preparation') return { ...target, kind } as const;
+  const { assignment_revision, delivery_event_id } = payload;
+  if (kind === 'delivery' && isServiceRevision(assignment_revision) && isServiceId(delivery_event_id)) {
+    return { ...target, kind, assignment_revision, delivery_event_id: delivery_event_id.toLowerCase() } as const;
+  }
+  return null;
+}
+
+type ServiceCorrection = NonNullable<ReturnType<typeof parseServiceCorrection>>;
+
+async function returnToPreparation(client: PoolClient, staff: StaffSession, current: ServiceItem, correction: ServiceCorrection) {
+  const { quantity, operation_id, reason } = correction;
+  if (quantity > current.servable_quantity) {
+    throw new ServiceError(409, 'Solo puedes devolver a preparación unidades listas y sin servir');
+  }
+
+  const { rows: [item] } = await client.query<ServiceItem>(
+    `UPDATE order_items oi
+     SET ready_quantity = ready_quantity - $1, kitchen_status = 'preparing',
+         started_at = COALESCE(started_at, statement_timestamp()),
+         ready_at = CASE WHEN servable_quantity = $1 THEN NULL ELSE ready_at END,
+         version = version + 1
+     WHERE oi.id = $2 AND oi.restaurant_id = $3
+     RETURNING ${serviceItemColumns}`,
+    [quantity, current.id, staff.restaurantId],
+  );
+  const event = await recordServiceEvent(client, staff, {
+    item, eventType: 'item_preparation_corrected',
+    fromStatus: current.kitchen_status, toStatus: item.kitchen_status,
+    metadata: { operation_id, reason, quantity, previous_ready_quantity: current.ready_quantity, ready_quantity: item.ready_quantity },
+  });
+  return { item, event };
+}
+
+async function returnToPending(client: PoolClient, staff: StaffSession, current: ServiceItem, correction: Extract<ServiceCorrection, { kind: 'delivery' }>) {
+  const { quantity, operation_id, reason, delivery_event_id } = correction;
+  const { rows: [original] } = await client.query<{ correctable_quantity: number }>(
+    `SELECT (delivery.metadata->>'quantity')::int - COALESCE((
+       SELECT SUM((adjustment.metadata->>'quantity')::int)::int
+       FROM order_events adjustment
+       WHERE adjustment.order_id = delivery.order_id AND adjustment.order_item_id = delivery.order_item_id
+         AND adjustment.event_type = 'item_delivery_corrected' AND adjustment.metadata->>'delivery_event_id' = delivery.id::text
+     ), 0) AS correctable_quantity
+     FROM order_events delivery
+     WHERE delivery.id = $1 AND delivery.order_item_id = $2 AND delivery.order_id = $3
+       AND delivery.event_type = 'item_delivered'`,
+    [delivery_event_id, current.id, current.order_id],
+  );
+  if (!original?.correctable_quantity || quantity > original.correctable_quantity || quantity > current.served_quantity) {
+    throw new ServiceError(409, 'La cantidad supera las unidades confirmadas en esa entrega');
+  }
+
+  const { rows: [item] } = await client.query<ServiceItem>(
+    `UPDATE order_items oi
+     SET served_quantity = served_quantity - $1, delivered_at = NULL,
+         ready_at = CASE WHEN servable_quantity = 0 THEN statement_timestamp() ELSE COALESCE(ready_at, statement_timestamp()) END,
+         version = version + 1
+     WHERE oi.id = $2 AND oi.restaurant_id = $3
+     RETURNING ${serviceItemColumns}`,
+    [quantity, current.id, staff.restaurantId],
+  );
+  const event = await recordServiceEvent(client, staff, {
+    item, eventType: 'item_delivery_corrected',
+    metadata: {
+      delivery_event_id, operation_id, reason, quantity,
+      previous_served_quantity: current.served_quantity, served_quantity: item.served_quantity,
+    },
+  });
+  return { item, event };
+}
+
+export async function applyServiceCorrection(client: PoolClient, staff: StaffSession, correction: ServiceCorrection) {
+  const { session_id, order_id, order_item_id, kind, operation_id, quantity, version, reason } = correction;
+  await assertServiceActor(client, staff);
+  const sessions = await lockDeliverySessions(client, staff.restaurantId, [session_id]);
+  const session = sessions.get(session_id);
+  if (!session) throw new ServiceError(409, 'La sesión no está disponible');
+  if (correction.kind === 'delivery') assertDeliveryAssignment(staff, session, correction.assignment_revision);
+
+  const key = {
+    sessionId: session_id, targetId: order_item_id, operationId: operation_id,
+    action: kind === 'delivery' ? 'correct_delivery' : 'correct_preparation', request: correction,
+  };
+  const receipt = await readServiceReceipt(client, staff, key);
+  if (receipt) return receipt;
+
+  assertSessionCanChange(session);
+  const current = await lockServiceItem(client, staff.restaurantId, session_id, order_item_id);
+  if (current.order_id !== order_id || current.version !== version) {
+    throw new ServiceError(409, 'Cambió el saldo del platillo. Actualiza la vista');
+  }
+
+  const { item, event } = correction.kind === 'preparation'
+    ? await returnToPreparation(client, staff, current, correction)
+    : await returnToPending(client, staff, current, correction);
+  const response = {
+    success: true, session_id, order_id, item,
+    correction: {
+      ...event, kind, quantity, reason, actor_user_id: staff.userId,
+      ...(correction.kind === 'delivery' && { delivery_event_id: correction.delivery_event_id }),
+    },
+  };
+  await writeServiceReceipt(client, staff, key, response);
+  return response;
+}

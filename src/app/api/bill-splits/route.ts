@@ -43,8 +43,7 @@ export async function PATCH(request: Request) {
     }
     const result = await client.query(
       `UPDATE bill_splits SET status = $1, updated_at = now()
-       WHERE id = $2 AND restaurant_id = $3 AND archived_at IS NULL
-         AND status IN ('requested', 'acknowledged') RETURNING id`,
+       WHERE id = $2 AND restaurant_id = $3 AND archived_at IS NULL RETURNING id`,
       [status, id, staff.restaurantId],
     );
     await client.query('COMMIT');

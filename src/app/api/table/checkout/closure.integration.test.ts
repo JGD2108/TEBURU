@@ -191,6 +191,14 @@ describe.skipIf(!databaseUrl)('closing a visit in PostgreSQL', () => {
     const recorded = await expectJson(history(request(undefined, admin, undefined, 'GET')));
     expect(recorded.data.find((visit: { session_id: string }) => visit.session_id === session_id)).toMatchObject({
       total_spent: '30.00',
+      orders_detail: [{ items: [{
+        quantity: 3, consumed_quantity: 3, served_quantity: 1, cancelled_quantity: 0,
+        events: expect.arrayContaining([
+          expect.objectContaining({ type: 'item_delivered', quantity: 1 }),
+          expect.objectContaining({ type: 'item_delivery_corrected', quantity: 1 }),
+        ]),
+      }] }],
+      closure: { reason: 'Fin del servicio', pending_items: settled.data[0].pending_items },
     });
 
     const nextVisit = await newVisit(tables);

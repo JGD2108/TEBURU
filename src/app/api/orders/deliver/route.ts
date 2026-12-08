@@ -1,70 +1,75 @@
 import { NextResponse } from 'next/server';
 import { getPoolClient } from '@/lib/db';
 import { isAuthorizationFailure, requireRole } from '@/lib/auth';
+import {
+  assertDeliveryAssignment, assertServiceActor, assertSessionCanChange, isServiceId,
+  isServiceQuantity, isServiceRevision, isServiceVersion, lockDeliverySessions, lockServiceItem,
+  readServiceReceipt, recordServiceEvent, ServiceError, serviceItemColumns, writeServiceReceipt,
+  type ServiceItem,
+} from '@/lib/deliveries';
 
 export async function POST(request: Request) {
   const staff = await requireRole(request, 'admin', 'waiter');
   if (isAuthorizationFailure(staff)) return staff;
 
+  const payload = await request.json().catch(() => null);
+  const { session_id, order_id, order_item_id, quantity, assignment_revision, version, operation_id } = payload ?? {};
+  if (!isServiceId(session_id) || !isServiceId(order_id) || !isServiceId(order_item_id) ||
+      !isServiceId(operation_id) || !isServiceQuantity(quantity) || !isServiceVersion(version) ||
+      !isServiceRevision(assignment_revision)) {
+    return NextResponse.json({ error: 'Entrega inválida' }, { status: 400 });
+  }
+
+  const sessionId = session_id.toLowerCase();
+  const orderId = order_id.toLowerCase();
+  const itemId = order_item_id.toLowerCase();
+  const key = {
+    sessionId, targetId: itemId, operationId: operation_id, action: 'deliver_item',
+    request: { order_id: orderId, quantity, assignment_revision, version },
+  };
   let client;
   try {
-    const { order_id } = await request.json();
-    if (typeof order_id !== 'string') {
-      return NextResponse.json({ error: 'Pedido inválido' }, { status: 400 });
-    }
     client = await getPoolClient();
     await client.query('BEGIN');
-    const locatedOrder = await client.query<{ session_id: string }>(
-      `SELECT session_id FROM orders
-       WHERE id = $1 AND status = 'ready' AND restaurant_id = $2`,
-      [order_id, staff.restaurantId]
-    );
-    const sessionId = locatedOrder.rows[0]?.session_id;
-    if (!sessionId) throw new Error('ORDER_NOT_READY');
-    // Lock group tables before the session/order to avoid deadlocking self-assignment.
-    const { rows: groupedTables } = await client.query<{ assigned_waiter_id: string | null }>(
-      `SELECT assigned_waiter_id FROM tables
-       WHERE current_session_id = $1 AND restaurant_id = $2
-       ORDER BY id
-       FOR UPDATE`,
-      [sessionId, staff.restaurantId]
-    );
-    const order = await client.query<{ id: string; waiter_id: string | null }>(
-      `SELECT o.id, s.waiter_id
-       FROM orders o JOIN sessions s ON s.id = o.session_id AND s.restaurant_id = o.restaurant_id
-       WHERE o.id = $1 AND o.status = 'ready' AND o.restaurant_id = $2 AND s.status = 'active'
-       FOR UPDATE OF o, s`,
-      [order_id, staff.restaurantId]
-    );
-    const readyOrder = order.rows[0];
-    if (!readyOrder) throw new Error('ORDER_NOT_READY');
-    if (staff.role === 'waiter' && (readyOrder.waiter_id !== staff.userId || groupedTables.some((table) => table.assigned_waiter_id !== staff.userId))) {
-      throw new Error('FORBIDDEN_ORDER');
+    await assertServiceActor(client, staff);
+    const sessions = await lockDeliverySessions(client, staff.restaurantId, [sessionId]);
+    const session = sessions.get(sessionId);
+    if (!session) throw new ServiceError(409, 'La sesión no está disponible');
+    assertDeliveryAssignment(staff, session, assignment_revision);
+
+    const receipt = await readServiceReceipt(client, staff, key);
+    if (receipt) {
+      await client.query('COMMIT');
+      return NextResponse.json(receipt);
     }
-    await client.query(`UPDATE orders SET status = 'delivered' WHERE id = $1 AND restaurant_id = $2`, [order_id, staff.restaurantId]);
-    const deliveredItems = await client.query<{ id: string }>(
-      `UPDATE order_items SET delivered_at = now()
-       WHERE order_id = $1 AND kitchen_status = 'ready' AND restaurant_id = $2
-       RETURNING id`,
-      [order_id, staff.restaurantId]
+
+    assertSessionCanChange(session);
+    const current = await lockServiceItem(client, staff.restaurantId, sessionId, itemId);
+    if (current.order_id !== orderId || current.version !== version) {
+      throw new ServiceError(409, 'Cambió el saldo del platillo. Actualiza el salón');
+    }
+    if (quantity > current.servable_quantity) throw new ServiceError(409, 'La cantidad supera las unidades listas para servir');
+
+    const { rows: [item] } = await client.query<ServiceItem>(
+      `UPDATE order_items oi
+       SET served_quantity = served_quantity + $1,
+           delivered_at = CASE WHEN pending_quantity = $1 THEN statement_timestamp() ELSE delivered_at END,
+           version = version + 1
+       WHERE oi.id = $2 AND oi.restaurant_id = $3
+       RETURNING ${serviceItemColumns}`,
+      [quantity, itemId, staff.restaurantId],
     );
-    await client.query(
-      `INSERT INTO order_events (order_id, actor_staff_id, event_type, from_status, to_status)
-       VALUES ($1, $2, 'order_delivered', 'ready', 'delivered')`,
-      [order_id, staff.userId]
-    );
+    const delivery = await recordServiceEvent(client, staff, {
+      item, eventType: 'item_delivered',
+      metadata: { quantity, operation_id, previous_served_quantity: current.served_quantity, served_quantity: item.served_quantity },
+    });
+    const response = { success: true, session_id: sessionId, order_id: orderId, item, delivery: { ...delivery, quantity } };
+    await writeServiceReceipt(client, staff, key, response);
     await client.query('COMMIT');
-    // Consumers can remove exactly these in-memory alerts while leaving ready
-    // items belonging to other orders untouched.
-    return NextResponse.json({ success: true, delivered_order_item_ids: deliveredItems.rows.map((item) => item.id) });
+    return NextResponse.json(response);
   } catch (error) {
     if (client) await client.query('ROLLBACK').catch(() => undefined);
-    if (error instanceof Error && error.message === 'ORDER_NOT_READY') {
-      return NextResponse.json({ error: 'El pedido no está listo o ya fue entregado' }, { status: 409 });
-    }
-    if (error instanceof Error && error.message === 'FORBIDDEN_ORDER') {
-      return NextResponse.json({ error: 'No puedes entregar pedidos de otra mesa' }, { status: 403 });
-    }
+    if (error instanceof ServiceError) return NextResponse.json({ error: error.message }, { status: error.status });
     console.error('Order delivery error:', error);
     return NextResponse.json({ error: 'No se pudo confirmar la entrega' }, { status: 500 });
   } finally {

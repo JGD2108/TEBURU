@@ -16,7 +16,7 @@ export async function POST(request: Request) {
 
     client = await getPoolClient();
     await client.query('BEGIN');
-    const session = await client.query<{ restaurant_id: string }>('SELECT restaurant_id FROM sessions WHERE id = $1 AND status = $2 FOR SHARE', [guest.sessionId, 'active']);
+    const session = await client.query<{ restaurant_id: string }>('SELECT restaurant_id FROM sessions WHERE id = $1 AND status = $2 FOR NO KEY UPDATE', [guest.sessionId, 'active']);
     if (!session.rows[0]) throw new Error('SESSION_CLOSED');
     const orderRes = await client.query(
       `INSERT INTO orders (restaurant_id, session_id, user_id, status) VALUES ($1, $2, $3, 'pending') RETURNING id`,

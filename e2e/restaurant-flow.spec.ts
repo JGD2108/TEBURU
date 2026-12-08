@@ -1,4 +1,6 @@
-import { expect, request as playwrightRequest, test } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+import { expect, request as playwrightRequest, test, type APIRequestContext, type Page } from '@playwright/test';
+import type { ReadyItemAlert } from '../src/lib/ready-item-alerts';
 
 const required = [
   'E2E_ADMIN_EMAIL', 'E2E_ADMIN_PASSWORD', 'E2E_SUPABASE_URL',
@@ -6,86 +8,203 @@ const required = [
 ] as const;
 const missing = required.filter((name) => !process.env[name]);
 
-test('staff, mobile recovery, order, KDS, delivery, and checkout', async ({ baseURL }) => {
+async function staffClient(baseURL: string | undefined, email: string, password: string) {
+  const auth = await playwrightRequest.newContext({ baseURL: process.env.E2E_SUPABASE_URL });
+  try {
+    const signIn = await auth.post('/auth/v1/token?grant_type=password', {
+      headers: { apikey: process.env.E2E_SUPABASE_ANON_KEY!, Authorization: `Bearer ${process.env.E2E_SUPABASE_ANON_KEY}` },
+      data: { email, password },
+    });
+    expect(signIn.ok()).toBeTruthy();
+    const { access_token: token } = await signIn.json();
+    return playwrightRequest.newContext({ baseURL, extraHTTPHeaders: { Authorization: `Bearer ${token}` } });
+  } finally {
+    await auth.dispose();
+  }
+}
+
+async function signIntoDashboard(page: Page, credentials: { email: string; password: string }) {
+  await page.goto('/admin/login');
+  await page.locator('input[type=email]').fill(credentials.email);
+  await page.locator('input[type=password]').fill(credentials.password);
+  await page.getByRole('button', { name: 'Iniciar Sesión' }).click();
+  await expect(page).toHaveURL(/\/admin$/);
+}
+
+test('the kitchen and current waiter share the remaining delivery balance through checkout', async ({ baseURL, page }) => {
   if (missing.length) {
     if (process.env.E2E_REQUIRE_FULL === 'true') throw new Error(`Missing full E2E configuration: ${missing.join(', ')}`);
     test.skip(true, 'Dedicated staging credentials and menu fixture are required');
   }
 
-  const auth = await playwrightRequest.newContext({ baseURL: process.env.E2E_SUPABASE_URL });
-  const signIn = await auth.post('/auth/v1/token?grant_type=password', {
-    headers: { apikey: process.env.E2E_SUPABASE_ANON_KEY!, Authorization: `Bearer ${process.env.E2E_SUPABASE_ANON_KEY}` },
-    data: { email: process.env.E2E_ADMIN_EMAIL, password: process.env.E2E_ADMIN_PASSWORD },
-  });
-  expect(signIn.ok()).toBeTruthy();
-  const accessToken = (await signIn.json()).access_token as string;
-  await auth.dispose();
-
-  const admin = await playwrightRequest.newContext({
-    baseURL,
-    extraHTTPHeaders: { Authorization: `Bearer ${accessToken}` },
-  });
+  const admin = await staffClient(baseURL, process.env.E2E_ADMIN_EMAIL!, process.env.E2E_ADMIN_PASSWORD!);
+  const clients: APIRequestContext[] = [admin];
+  const staffIds: string[] = [];
   let tableId: string | undefined;
-  let staffUserId: string | undefined;
-  let orderId: string | undefined;
+  let visitOpened = false;
+  const tableNumber = 800000 + (Date.now() % 100000);
+
+  async function createStaff(role: 'kitchen' | 'waiter') {
+    const nonce = randomUUID();
+    const credentials = { email: `teburu-e2e-${nonce}@example.invalid`, password: `E2e-Strong-${nonce}!` };
+    const response = await admin.post('/api/staff', { data: { name: `E2E ${role}`, role, ...credentials } });
+    expect(response.status()).toBe(201);
+    const id = (await response.json()).data.user_id as string;
+    staffIds.push(id);
+    const client = await staffClient(baseURL, credentials.email, credentials.password);
+    clients.push(client);
+    return { id, client, credentials };
+  }
+
+  const assign = (waiterId: string) => admin.patch('/api/admin/tables', { data: { id: tableId, assigned_waiter_id: waiterId } });
 
   try {
-    const suffix = Date.now();
-    const staffResponse = await admin.post('/api/staff', {
-      data: { name: 'E2E Cocina', email: `teburu-e2e-${suffix}@example.invalid`, password: `E2e-Strong-${suffix}!`, role: 'kitchen' },
-    });
-    expect(staffResponse.status()).toBe(201);
-    staffUserId = (await staffResponse.json()).data.user_id;
+    const kitchen = await createStaff('kitchen');
+    const initialWaiter = await createStaff('waiter');
+    const nextWaiter = await createStaff('waiter');
 
-    const tableResponse = await admin.post('/api/admin/tables', { data: { table_number: 800000 + (suffix % 100000) } });
+    const tableResponse = await admin.post('/api/admin/tables', { data: { table_number: tableNumber, capacity: 2 } });
     expect(tableResponse.status()).toBe(201);
     tableId = (await tableResponse.json()).data.id;
+    expect((await assign(initialWaiter.id)).ok()).toBeTruthy();
 
     const pinResponse = await admin.post('/api/table/generate-pin', { data: { table_id: tableId } });
     expect(pinResponse.ok()).toBeTruthy();
+    visitOpened = true;
     const pin = (await pinResponse.json()).pin;
 
     const guest = await playwrightRequest.newContext({ baseURL });
+    clients.push(guest);
     const join = await guest.post('/api/table/join', { data: { table_id: tableId, code: pin, name: 'Invitado E2E' } });
     expect(join.ok()).toBeTruthy();
-    const state = await guest.storageState();
-    await guest.dispose();
-
-    const restoredGuest = await playwrightRequest.newContext({ baseURL, storageState: state });
+    const restoredGuest = await playwrightRequest.newContext({ baseURL, storageState: await guest.storageState() });
+    clients.push(restoredGuest);
     const restored = await restoredGuest.get(`/api/table/session?table_id=${tableId}`);
     expect(restored.ok()).toBeTruthy();
     await expect(restored.json()).resolves.toMatchObject({ table_id: tableId, name: 'Invitado E2E' });
 
     const order = await restoredGuest.post('/api/order/create', {
-      data: { items: [{ menu_item_id: process.env.E2E_MENU_ITEM_ID, qty: 1, notes: 'E2E' }] },
+      data: { items: [
+        { menu_item_id: process.env.E2E_MENU_ITEM_ID, qty: 3, notes: 'E2E primera tanda' },
+        { menu_item_id: process.env.E2E_MENU_ITEM_ID, qty: 3, notes: 'E2E segunda tanda' },
+      ] },
     });
     expect(order.ok()).toBeTruthy();
-    orderId = (await order.json()).order_id;
+    const { order_id: orderId } = await order.json();
+    type KitchenLine = { order_id: string; item_id: string; session_id: string; notes: string; version: number };
 
-    const kds = await admin.get('/api/kds');
-    const kitchenItems = (await kds.json()).data.filter((item: { order_id: string }) => item.order_id === orderId);
-    expect(kitchenItems.length).toBeGreaterThan(0);
-    for (const item of kitchenItems) {
-      const preparing = await admin.post('/api/kds/update', {
-        data: { item_id: item.item_id, status: 'preparing', version: item.version },
-      });
-      expect(preparing.ok()).toBeTruthy();
-      const ready = await admin.post('/api/kds/update', {
-        data: { item_id: item.item_id, status: 'ready', version: (await preparing.json()).version },
-      });
-      expect(ready.ok()).toBeTruthy();
-    }
+    const getLines = async () => {
+      const response = await kitchen.client.get('/api/kds');
+      expect(response.ok()).toBeTruthy();
+      return ((await response.json()).data as KitchenLine[]).filter((item) => item.order_id === orderId);
+    };
+    const target = ({ item_id, session_id, version }: KitchenLine) => ({ item_id, session_id, version });
+    const batch = (items: KitchenLine[], status: 'preparing' | 'ready') => kitchen.client.post('/api/kds/bulk', {
+      data: { status, items: items.map(target), operation_id: randomUUID() },
+    });
 
-    expect((await admin.post('/api/orders/deliver', { data: { order_id: orderId } })).ok()).toBeTruthy();
-    expect((await admin.post('/api/table/checkout', { data: { table_id: tableId } })).ok()).toBeTruthy();
+    const lines = await getLines();
+    expect(lines).toHaveLength(2);
+    const preparation = await batch(lines, 'preparing');
+    expect(preparation.ok()).toBeTruthy();
+    const preparing = await getLines();
+    const first = preparing.find((item) => item.notes === 'E2E primera tanda')!;
+    const second = preparing.find((item) => item.notes === 'E2E segunda tanda')!;
+    const staleBatch = await batch([first, { ...second, version: 0 }], 'ready');
+    expect(staleBatch.status()).toBe(409);
+    expect(await getLines()).toEqual(preparing);
+
+    const prepare = (item: KitchenLine, quantity: number) => kitchen.client.post('/api/kds/update', {
+      data: { ...target(item), status: 'ready', quantity, operation_id: randomUUID() },
+    });
+    expect((await prepare(first, 1)).ok()).toBeTruthy();
+
+    const getAlerts = async (client: APIRequestContext) => {
+      const response = await client.get('/api/salon');
+      expect(response.ok()).toBeTruthy();
+      return ((await response.json()).ready_item_alerts as ReadyItemAlert[]).filter((alert) => alert.order_id === orderId);
+    };
+    const deliver = (client: APIRequestContext, alert: ReadyItemAlert, quantity: number, operationId = randomUUID()) => client.post('/api/orders/deliver', {
+      data: {
+        session_id: alert.session_id, order_id: alert.order_id, order_item_id: alert.order_item_id, quantity,
+        assignment_revision: alert.assignment_revision, version: alert.version, operation_id: operationId,
+      },
+    });
+
+    const [firstAlert] = await getAlerts(initialWaiter.client);
+    expect(firstAlert).toMatchObject({ servable_quantity: 1, pending_quantity: 3, service_course_name: 'General' });
+    expect(await getAlerts(nextWaiter.client)).toEqual([]);
+    expect((await deliver(initialWaiter.client, firstAlert, 2)).status()).toBe(409);
+
+    await signIntoDashboard(page, initialWaiter.credentials);
+    const card = page.getByRole('region', { name: 'Alertas de platos listos' }).getByRole('article')
+      .filter({ hasText: `Mesa ${tableNumber}` });
+    await expect(card).toContainText('1 listas · 3 pendientes');
+    const confirmed = page.waitForResponse((response) => response.url().endsWith('/api/orders/deliver'));
+    await card.getByRole('button', { name: 'Confirmar entrega' }).click();
+    expect((await confirmed).ok()).toBeTruthy();
+    await expect(card).toHaveCount(0);
+
+    expect((await prepare(second, 3)).ok()).toBeTruthy();
+    const [secondAlert] = await getAlerts(initialWaiter.client);
+    expect(secondAlert).toMatchObject({ order_item_id: second.item_id, servable_quantity: 3, pending_quantity: 3 });
+    const operationId = randomUUID();
+    const partial = await deliver(initialWaiter.client, secondAlert, 1, operationId);
+    expect(partial.ok()).toBeTruthy();
+    const receipt = await partial.json();
+    expect(receipt).toMatchObject({ item: { served_quantity: 1, servable_quantity: 2, pending_quantity: 2 } });
+    expect(await (await deliver(initialWaiter.client, secondAlert, 1, operationId)).json()).toEqual(receipt);
+    expect((await deliver(initialWaiter.client, secondAlert, 1)).status()).toBe(409);
+
+    const [previousAssignment] = await getAlerts(initialWaiter.client);
+    expect((await assign(nextWaiter.id)).ok()).toBeTruthy();
+    expect(await getAlerts(initialWaiter.client)).toEqual([]);
+    expect((await deliver(initialWaiter.client, previousAssignment, 1)).status()).toBe(403);
+    expect((await deliver(nextWaiter.client, previousAssignment, 1)).status()).toBe(409);
+    const [remaining] = await getAlerts(nextWaiter.client);
+    expect(remaining).toMatchObject({ waiter_id: nextWaiter.id, servable_quantity: 2, pending_quantity: 2 });
+
+    const blocked = await nextWaiter.client.post('/api/table/checkout', { data: { table_id: tableId } });
+    expect(blocked.status()).toBe(409);
+    expect(await blocked.json()).toMatchObject({
+      code: 'PENDING_ITEMS',
+      pending_items: expect.arrayContaining([
+        expect.objectContaining({ order_item_id: first.item_id, pending_quantity: 2 }),
+        expect.objectContaining({ order_item_id: second.item_id, pending_quantity: 2 }),
+      ]),
+    });
+
+    expect((await deliver(nextWaiter.client, remaining, 1)).ok()).toBeTruthy();
+    const [lastUnit] = await getAlerts(nextWaiter.client);
+    expect(lastUnit).toMatchObject({ servable_quantity: 1, pending_quantity: 1 });
+    const concurrent = await Promise.all([deliver(nextWaiter.client, lastUnit, 1), deliver(nextWaiter.client, lastUnit, 1)]);
+    expect(concurrent.map((response) => response.status()).sort()).toEqual([200, 409]);
+    expect(await getAlerts(nextWaiter.client)).toEqual([]);
+
+    const unfinished = await getLines();
+    expect(unfinished).toHaveLength(1);
+    expect((await batch(unfinished, 'ready')).ok()).toBeTruthy();
+    const [finalAlert] = await getAlerts(nextWaiter.client);
+    expect(finalAlert).toMatchObject({ order_item_id: first.item_id, servable_quantity: 2, pending_quantity: 2 });
+    expect((await deliver(nextWaiter.client, finalAlert, 2)).ok()).toBeTruthy();
+    expect(await getAlerts(nextWaiter.client)).toEqual([]);
+    expect((await nextWaiter.client.post('/api/table/checkout', { data: { table_id: tableId } })).ok()).toBeTruthy();
     expect((await restoredGuest.get(`/api/table/session?table_id=${tableId}`)).status()).toBe(401);
-    await restoredGuest.dispose();
   } finally {
     if (tableId) {
-      await admin.post('/api/table/checkout', { data: { table_id: tableId } }).catch(() => undefined);
-      await admin.delete(`/api/admin/tables?id=${encodeURIComponent(tableId)}`).catch(() => undefined);
+      const checkout = await admin.post('/api/table/checkout', { data: { table_id: tableId } });
+      if (checkout.status() === 409) {
+        const { pending_items: pending } = await checkout.json();
+        if (Array.isArray(pending)) {
+          await admin.post('/api/table/operations', { data: {
+            action: 'force_close', table_id: tableId, reason: 'Limpieza de la visita de prueba E2E',
+            approved_order_item_ids: pending.map((item) => item.order_item_id),
+          } });
+        }
+      }
+      if (!visitOpened) await admin.delete(`/api/admin/tables?id=${encodeURIComponent(tableId)}`);
     }
-    if (staffUserId) await admin.delete(`/api/staff?user_id=${encodeURIComponent(staffUserId)}`).catch(() => undefined);
-    await admin.dispose();
+    for (const staffId of staffIds) await admin.delete(`/api/staff?user_id=${staffId}`);
+    for (const client of clients) await client.dispose();
   }
 });

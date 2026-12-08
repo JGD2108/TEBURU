@@ -1,3 +1,4 @@
+import { getPendingServiceItems } from '@/lib/deliveries';
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import type { StaffSession } from '@/lib/auth';
@@ -163,18 +164,18 @@ export async function closeGroup(client: PoolClient, staff: StaffSession, tableI
   const session = await lockSession(client, staff.restaurantId, tables[0].current_session_id);
   if (!session) throw new TableOperationError('SESSION_NOT_FOUND');
   if (!staffMayOperate(staff, tables, session)) throw new TableOperationError('FORBIDDEN');
-  const pending = await client.query<{ id: string }>(`SELECT oi.id FROM order_items oi JOIN orders o ON o.id = oi.order_id AND o.restaurant_id = oi.restaurant_id WHERE o.session_id = $1 AND oi.restaurant_id = $2 AND oi.delivered_at IS NULL AND o.status NOT IN ('delivered', 'cancelled') ORDER BY oi.id FOR UPDATE`, [session.id, staff.restaurantId]);
-  if (pending.rowCount && !force) throw new TableOperationError('PENDING_ITEMS');
+  const pending = await getPendingServiceItems(client, staff.restaurantId, session.id);
+  if (pending.length && !force) throw new TableOperationError('PENDING_ITEMS', 'Hay platos pendientes de entrega', pending);
   if (force) {
     if (staff.role !== 'admin') throw new TableOperationError('FORBIDDEN');
-    if (!reason?.trim() || !Array.isArray(approvedItemIds) || approvedItemIds.length !== pending.rowCount || pending.rows.some((item) => !approvedItemIds.includes(item.id))) throw new TableOperationError('FORCE_CLOSE_APPROVAL_REQUIRED');
-    if (pending.rowCount) await client.query(`UPDATE order_items SET delivered_at = now() WHERE id = ANY($1::uuid[]) AND restaurant_id = $2`, [pending.rows.map((item) => item.id), staff.restaurantId]);
+    if (!reason?.trim() || !Array.isArray(approvedItemIds) || approvedItemIds.length !== pending.length || pending.some((item) => !approvedItemIds.includes(item.order_item_id))) throw new TableOperationError('FORCE_CLOSE_APPROVAL_REQUIRED');
+    if (pending.length) await client.query(`UPDATE order_items SET delivered_at = now() WHERE id = ANY($1::uuid[]) AND restaurant_id = $2`, [pending.map((item) => item.order_item_id), staff.restaurantId]);
     await client.query(`UPDATE orders SET status = 'delivered' WHERE session_id = $1 AND restaurant_id = $2 AND status NOT IN ('delivered', 'cancelled')`, [session.id, staff.restaurantId]);
   }
   await client.query(`UPDATE sessions SET status = 'closed', ended_at = now(), session_credential_hash = NULL, session_credential_revoked_at = now() WHERE id = $1 AND restaurant_id = $2`, [session.id, staff.restaurantId]);
   await client.query(`UPDATE guest_access_tokens SET revoked_at = now() WHERE session_id = $1 AND revoked_at IS NULL`, [session.id]);
   await client.query(`UPDATE tables SET status = 'available', current_session_id = NULL, access_code = NULL, needs_attention = false WHERE restaurant_id = $1 AND current_session_id = $2`, [staff.restaurantId, session.id]);
-  await recordTableOperation(client, { restaurantId: staff.restaurantId, actorId: staff.userId, operation: force ? 'force_close' : 'close', tableIds: tableIds(tables), sessionId: session.id, reason: reason?.trim(), metadata: { approved_order_item_ids: pending.rows.map((item) => item.id) } });
+  await recordTableOperation(client, { restaurantId: staff.restaurantId, actorId: staff.userId, operation: force ? 'force_close' : 'close', tableIds: tableIds(tables), sessionId: session.id, reason: reason?.trim(), metadata: { approved_order_item_ids: pending.map((item) => item.order_item_id) } });
   return { session_id: session.id, table_ids: tableIds(tables), force_closed: force };
 }
 

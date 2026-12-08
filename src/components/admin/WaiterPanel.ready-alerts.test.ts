@@ -9,11 +9,6 @@ describe('WaiterPanel ready alert consumption', () => {
     expect(source).toMatch(/ready_item_alerts[\s\S]*setReadyAlerts/);
   });
 
-  it('removes exactly delivered_order_item_ids and leaves other alerts intact', () => {
-    expect(source).toContain('delivered_order_item_ids');
-    expect(source).toMatch(/delivered_order_item_ids[\s\S]*order_item_id/);
-  });
-
   it('keeps Realtime scoped to the authenticated restaurant', () => {
     expect(source).toMatch(/filter|restaurant_id|restaurantId/);
   });

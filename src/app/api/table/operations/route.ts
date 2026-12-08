@@ -11,7 +11,7 @@ const messages: Record<TableOperationError['code'], string> = {
 function failure(error: unknown) {
   if (!(error instanceof TableOperationError)) return NextResponse.json({ error: 'No se pudo completar la operación.', code: 'INTERNAL_ERROR' }, { status: 500 });
   const status = error.code === 'FORBIDDEN' ? 403 : error.code === 'TABLE_NOT_FOUND' || error.code === 'SESSION_NOT_FOUND' ? 404 : error.code === 'INVALID_INPUT' ? 400 : 409;
-  return NextResponse.json({ error: messages[error.code], code: error.code }, { status });
+  return NextResponse.json({ error: messages[error.code], code: error.code, pending_items: error.pendingItems }, { status });
 }
 
 type GroupOperationResult = { table_ids: string[] };

@@ -21,7 +21,7 @@ export async function POST(request: Request) {
     console.error('Checkout API error:', error);
     if (error instanceof TableOperationError) {
       const status = error.code === 'FORBIDDEN' ? 403 : error.code === 'SESSION_NOT_FOUND' ? 404 : error.code === 'INVALID_INPUT' ? 400 : 409;
-      return NextResponse.json({ error: error.code === 'PENDING_ITEMS' ? 'Hay platos pendientes de entrega' : 'No se pudo cerrar la mesa', code: error.code }, { status });
+      return NextResponse.json({ error: error.code === 'PENDING_ITEMS' ? 'Hay platos pendientes de entrega' : 'No se pudo cerrar la mesa', code: error.code, pending_items: error.pendingItems }, { status });
     }
     return NextResponse.json({ error: 'No se pudo cerrar la mesa' }, { status: 500 });
   } finally {

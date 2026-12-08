@@ -10,7 +10,7 @@ function clientFor(pending: Array<{ id: string }>) {
     query: vi.fn(async (sql: string) => {
       if (sql.includes('FROM tables t') && sql.includes('FOR UPDATE')) return { rows: [table], rowCount: 1 };
       if (sql.includes('FROM sessions WHERE')) return { rows: [session], rowCount: 1 };
-      if (sql.includes('SELECT oi.id FROM order_items')) return { rows: pending, rowCount: pending.length };
+      if (sql.includes('SELECT oi.id AS order_item_id')) return { rows: pending.map((item) => ({ order_item_id: item.id, item_name: 'Platillo', pending_quantity: 1 })), rowCount: pending.length };
       return { rows: [], rowCount: 1 };
     }),
   };
@@ -55,6 +55,6 @@ describe('forced table closure', () => {
     const waiter = { ...staff, userId: 'waiter-2', role: 'waiter' as const };
 
     await expect(closeGroup(client as never, waiter as never, table.id, true, 'Cierre administrativo', ['item-1'])).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    expect(client.query.mock.calls.some(([sql]) => String(sql).includes('SELECT oi.id FROM order_items'))).toBe(false);
+    expect(client.query.mock.calls.some(([sql]) => String(sql).includes('SELECT oi.id AS order_item_id'))).toBe(false);
   });
 });

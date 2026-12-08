@@ -22,13 +22,19 @@ export async function GET(request: Request) {
           -- A waiter may discover an unassigned/foreign table, but detailed
           -- tickets remain private until the table is assigned to that waiter.
           -- Administrators retain the operational overview for the restaurant.
-          WHEN $3 = 'admin' OR t.assigned_waiter_id = $1 THEN COALESCE((
+          WHEN $3 = 'admin' OR (active_session.waiter_id = $1 AND t.assigned_waiter_id = $1) THEN COALESCE((
             SELECT json_agg(json_build_object(
               'order_id', o.id, 'status', o.status, 'customer_name', su.name,
               'items', (
                 SELECT json_agg(json_build_object(
                   'order_item_id', oi.id,
                   'quantity', oi.quantity,
+                  'ready_quantity', oi.ready_quantity,
+                  'served_quantity', oi.served_quantity,
+                  'cancelled_quantity', oi.cancelled_quantity,
+                  'servable_quantity', oi.servable_quantity,
+                  'pending_quantity', oi.pending_quantity,
+                  'service_course_name', oi.service_course_name,
                   'item_name', COALESCE(NULLIF(oi.item_name, ''), mi.name),
                   'menu_item', COALESCE(NULLIF(oi.item_name, ''), mi.name),
                   'notes', oi.notes,
@@ -64,19 +70,23 @@ export async function GET(request: Request) {
       SELECT
         oi.id AS order_item_id,
         o.id AS order_id,
+        s.id AS session_id,
+        s.assignment_revision,
+        oi.version,
+        oi.service_course_name,
+        oi.servable_quantity,
+        oi.pending_quantity,
         responsible_table.table_number,
         COALESCE(NULLIF(oi.item_name, ''), mi.name) AS item_name,
-        COALESCE(responsible_table.assigned_waiter_id, s.waiter_id) AS waiter_id,
+        s.waiter_id,
         oi.ready_at
       FROM order_items oi
       JOIN orders o
         ON o.id = oi.order_id AND o.restaurant_id = oi.restaurant_id
       JOIN sessions s
-        ON s.id = o.session_id AND s.restaurant_id = o.restaurant_id
+        ON s.id = o.session_id AND s.restaurant_id = o.restaurant_id AND s.status = 'active'
       JOIN LATERAL (
-        -- A grouped session can span tables. Project one stable table label,
-        -- while resolving ownership from its current table/session assignment.
-        SELECT t.table_number, t.assigned_waiter_id
+        SELECT t.table_number
         FROM tables t
         WHERE t.current_session_id = o.session_id
           AND t.restaurant_id = o.restaurant_id
@@ -86,11 +96,14 @@ export async function GET(request: Request) {
       LEFT JOIN menu_items mi
         ON mi.id = oi.menu_item_id AND mi.restaurant_id = oi.restaurant_id
       WHERE oi.restaurant_id = $2
-        AND oi.kitchen_status = 'ready'
-        AND oi.delivered_at IS NULL
-        AND o.status NOT IN ('delivered', 'cancelled')
-        AND COALESCE(responsible_table.assigned_waiter_id, s.waiter_id) IS NOT NULL
-        AND ($3 = 'admin' OR COALESCE(responsible_table.assigned_waiter_id, s.waiter_id) = $1)
+        AND oi.servable_quantity > 0
+        AND ($3 = 'admin' OR (
+          s.waiter_id = $1 AND NOT EXISTS (
+            SELECT 1 FROM tables assigned
+            WHERE assigned.current_session_id = s.id AND assigned.restaurant_id = s.restaurant_id
+              AND assigned.assigned_waiter_id IS DISTINCT FROM $1
+          )
+        ))
       ORDER BY oi.ready_at ASC NULLS LAST, responsible_table.table_number ASC, oi.id ASC;
     `, [staff.userId, staff.restaurantId, staff.role]);
 

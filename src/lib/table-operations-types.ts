@@ -32,6 +32,7 @@ export class TableOperationError extends Error {
   constructor(
     public readonly code: 'INVALID_INPUT' | 'TABLE_NOT_FOUND' | 'FORBIDDEN' | 'INVALID_WAITER' | 'GROUP_CONFLICT' | 'TABLE_UNAVAILABLE' | 'RESERVATION_ACTIVE' | 'PENDING_ITEMS' | 'FORCE_CLOSE_APPROVAL_REQUIRED' | 'SESSION_NOT_FOUND' | 'RESERVATION_CONFLICT' | 'RESERVATION_NOT_FOUND' | 'RESERVATION_STATE_INVALID' | 'ACCESS_RATE_LIMITED',
     message?: string,
+    public readonly pendingItems?: import('@/lib/deliveries').PendingServiceItem[],
   ) {
     super(message ?? code);
   }

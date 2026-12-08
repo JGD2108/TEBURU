@@ -6,28 +6,29 @@ vi.mock('@/lib/auth', () => ({ requireRole, isAuthorizationFailure: (value: unkn
 
 import { GET } from './route';
 
+const alert = {
+  session_id: 'session-1', order_id: 'order-1', order_item_id: 'item-1', item_name: 'Arepas',
+  table_number: 1, ready_at: null, waiter_id: 'waiter-1', assignment_revision: '1',
+  version: 2, servable_quantity: 2, pending_quantity: 2, service_course_name: 'General',
+};
+
 describe('GET /api/salon', () => {
-  afterEach(() => vi.clearAllMocks());
+  afterEach(() => vi.resetAllMocks());
 
-  it('hides detailed tickets on foreign tables from a waiter while keeping alert ownership scoped', async () => {
+  it('returns the current waiter’s servable balance', async () => {
     requireRole.mockResolvedValue({ userId: 'waiter-1', name: 'Waiter', role: 'waiter', restaurantId: 'restaurant-1' });
-    query.mockResolvedValue({ rows: [] });
-
+    query.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [alert, { ...alert, waiter_id: 'waiter-2' }] });
     const response = await GET(new Request('http://localhost/api/salon'));
-
     expect(response.status).toBe(200);
-    expect(query).toHaveBeenNthCalledWith(1, expect.stringContaining("WHEN $3 = 'admin' OR t.assigned_waiter_id = $1"), ['waiter-1', 'restaurant-1', 'waiter']);
-    expect(query).toHaveBeenNthCalledWith(2, expect.stringContaining("$3 = 'admin' OR COALESCE(responsible_table.assigned_waiter_id, s.waiter_id) = $1"), ['waiter-1', 'restaurant-1', 'waiter']);
+    expect(await response.json()).toMatchObject({ ready_item_alerts: [alert] });
   });
 
-  it('keeps detailed tickets and ready-item alerts available to an administrator', async () => {
+  it('keeps eligible unassigned lines visible to an administrator', async () => {
     requireRole.mockResolvedValue({ userId: 'admin-1', name: 'Admin', role: 'admin', restaurantId: 'restaurant-1' });
-    query.mockResolvedValue({ rows: [] });
-
+    const unassignedAlert = { ...alert, waiter_id: null };
+    query.mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [unassignedAlert] });
     const response = await GET(new Request('http://localhost/api/salon'));
-
     expect(response.status).toBe(200);
-    expect(query).toHaveBeenNthCalledWith(1, expect.stringContaining("WHEN $3 = 'admin' OR t.assigned_waiter_id = $1"), ['admin-1', 'restaurant-1', 'admin']);
-    expect(query).toHaveBeenNthCalledWith(2, expect.stringContaining("$3 = 'admin' OR COALESCE(responsible_table.assigned_waiter_id, s.waiter_id) = $1"), ['admin-1', 'restaurant-1', 'admin']);
+    expect(await response.json()).toMatchObject({ ready_item_alerts: [unassignedAlert] });
   });
 });

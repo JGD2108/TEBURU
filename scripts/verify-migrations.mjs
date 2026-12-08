@@ -63,7 +63,7 @@ try {
     [orderItem.id, orderItem.version]
   );
   const ready = await client.query(
-    "UPDATE order_items SET kitchen_status = 'ready', version = version + 1 WHERE id = $1 AND version = $2 RETURNING kitchen_status, version",
+    "UPDATE order_items SET kitchen_status = 'ready', ready_quantity = quantity, version = version + 1 WHERE id = $1 AND version = $2 RETURNING kitchen_status, version",
     [orderItem.id, preparing.rows[0]?.version]
   );
   const { rows: [aggregate] } = await client.query('SELECT status FROM orders WHERE id = $1', [order.id]);
@@ -73,10 +73,9 @@ try {
 
   await client.query("UPDATE order_items SET priority = 'urgent' WHERE id = $1", [orderItem.id]);
 
-  await client.query("UPDATE orders SET status = 'delivered' WHERE id = $1 AND status = 'ready'", [order.id]);
-  await client.query("UPDATE order_items SET delivered_at = now() WHERE order_id = $1", [order.id]);
+  await client.query("UPDATE order_items SET served_quantity = quantity, delivered_at = now() WHERE order_id = $1", [order.id]);
   const { rows: [delivered] } = await client.query(
-    'SELECT o.status, oi.delivered_at FROM orders o JOIN order_items oi ON oi.order_id = o.id WHERE o.id = $1', [order.id]
+    'SELECT o.status, oi.delivered_at, oi.pending_quantity FROM orders o JOIN order_items oi ON oi.order_id = o.id WHERE o.id = $1', [order.id]
   );
   const { rows: rlsTables } = await client.query(`
     SELECT relname FROM pg_class
@@ -87,9 +86,9 @@ try {
   if (preparing.rowCount !== 1 || ready.rowCount !== 1 || aggregate.status !== 'ready' ||
       routing.station_id !== station.id || routing.station_name !== 'Integration station' ||
       routing.warning_minutes !== 10 || routing.critical_minutes !== 20 ||
-      delivered.status !== 'delivered' || !delivered.delivered_at ||
+      delivered.status !== 'delivered' || !delivered.delivered_at || delivered.pending_quantity !== 0 ||
       table.capacity !== 2 || orderItem.item_name !== 'Integration dish' ||
-      !['staff', 'tables', 'orders', 'order_items', 'guest_access_tokens', 'session_tables'].every((name) => protectedTables.has(name))) {
+      !['staff', 'tables', 'orders', 'order_items', 'guest_access_tokens', 'session_tables', 'service_operation_receipts'].every((name) => protectedTables.has(name))) {
     throw new Error('Phase 2/3 routing, transitions, realtime or delivery verification failed against PostgreSQL.');
   }
   console.log(`Verified ${migrations.length} migrations, routing, SLA snapshots, realtime and delivery against PostgreSQL.`);

@@ -8,6 +8,7 @@ import {
 import { staffFetch } from '@/lib/api-client';
 import { supabase } from '@/lib/supabase';
 import styles from './KitchenPanel.module.css';
+import ServiceCorrectionControl from './ServiceCorrectionControl';
 
 type Station = {
   id: string; name: string; color: string;
@@ -284,6 +285,14 @@ export default function KitchenPanel() {
                         {item.status !== 'ready' && !item.ready_quantity && <button className={styles.cancel} disabled={updating !== null} onClick={() => void transition(item, 'cancelled')} aria-label="Cancelar platillo"><X size={17} /></button>}
                         {item.status === 'ready' && <span className={styles.readyLabel}><Check size={17} />Listo para retirar</span>}
                       </div>
+                      {item.servable_quantity > 0 && <ServiceCorrectionControl
+                        label="Devolver a preparación" maxQuantity={item.servable_quantity} disabled={updating !== null}
+                        correction={{
+                          kind: 'preparation', session_id: item.session_id, order_id: item.order_id,
+                          order_item_id: item.item_id, version: item.version,
+                        }}
+                        onChanged={loadItems}
+                      />}
                     </article>
                   );
                 })}

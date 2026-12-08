@@ -9,7 +9,12 @@ export async function GET(request: Request) {
   try {
     const { rows } = await query(`
       SELECT t.id, t.table_number, t.capacity, t.status, t.needs_attention,
-        t.current_session_id, t.assigned_waiter_id,
+        t.current_session_id, t.assigned_waiter_id, active_session.assignment_revision,
+        COALESCE($3 = 'waiter' AND active_session.waiter_id = $1 AND t.assigned_waiter_id = $1 AND NOT EXISTS (
+          SELECT 1 FROM tables assigned
+          WHERE assigned.current_session_id = active_session.id AND assigned.restaurant_id = active_session.restaurant_id
+            AND assigned.assigned_waiter_id IS DISTINCT FROM $1
+        ), false) AS can_correct_deliveries,
         CASE WHEN t.current_session_id IS NULL THEN NULL ELSE COALESCE(t.access_code, active_session.code) END AS session_access_code,
         roulette.result AS payer_roulette,
         CASE WHEN assigned_waiter.user_id IS NULL THEN NULL ELSE json_build_object(
@@ -35,6 +40,39 @@ export async function GET(request: Request) {
                   'servable_quantity', oi.servable_quantity,
                   'pending_quantity', oi.pending_quantity,
                   'version', oi.version,
+                  'delivery_history', COALESCE((
+                    SELECT json_agg(json_build_object(
+                      'id', delivery.id,
+                      'quantity', (delivery.metadata->>'quantity')::int,
+                      'correctable_quantity', (delivery.metadata->>'quantity')::int - adjustments.quantity,
+                      'actor_user_id', delivery.metadata->>'authenticated_actor_user_id',
+                      'actor_name', delivery_actor.name,
+                      'confirmed_at', CASE WHEN delivery.metadata->>'legacy_backfill' = 'true'
+                        THEN (delivery.metadata->>'legacy_confirmation_at')::timestamptz ELSE delivery.created_at END,
+                      'corrections', adjustments.corrections
+                    ) ORDER BY delivery.created_at DESC, delivery.id)
+                    FROM order_events delivery
+                    LEFT JOIN staff delivery_actor
+                      ON delivery_actor.user_id = delivery.actor_staff_id AND delivery_actor.restaurant_id = oi.restaurant_id
+                    CROSS JOIN LATERAL (
+                      SELECT COALESCE(SUM((adjustment.metadata->>'quantity')::int)::int, 0) AS quantity,
+                        COALESCE(json_agg(json_build_object(
+                          'id', adjustment.id,
+                          'quantity', (adjustment.metadata->>'quantity')::int,
+                          'reason', adjustment.metadata->>'reason',
+                          'actor_user_id', adjustment.metadata->>'authenticated_actor_user_id',
+                          'actor_name', adjustment_actor.name,
+                          'created_at', adjustment.created_at
+                        ) ORDER BY adjustment.created_at, adjustment.id), '[]'::json) AS corrections
+                      FROM order_events adjustment
+                      LEFT JOIN staff adjustment_actor
+                        ON adjustment_actor.user_id = adjustment.actor_staff_id AND adjustment_actor.restaurant_id = oi.restaurant_id
+                      WHERE adjustment.order_id = delivery.order_id AND adjustment.order_item_id = delivery.order_item_id
+                        AND adjustment.event_type = 'item_delivery_corrected'
+                        AND adjustment.metadata->>'delivery_event_id' = delivery.id::text
+                    ) adjustments
+                    WHERE delivery.order_id = o.id AND delivery.order_item_id = oi.id AND delivery.event_type = 'item_delivered'
+                  ), '[]'::json),
                   'service_course_name', oi.service_course_name,
                   'item_name', COALESCE(NULLIF(oi.item_name, ''), mi.name),
                   'menu_item', COALESCE(NULLIF(oi.item_name, ''), mi.name),
@@ -48,7 +86,7 @@ export async function GET(request: Request) {
             ))
             FROM orders o JOIN session_users su ON o.user_id = su.id AND su.restaurant_id = t.restaurant_id
             WHERE o.session_id = t.current_session_id AND o.restaurant_id = t.restaurant_id
-              AND o.status NOT IN ('delivered', 'cancelled')
+              AND active_session.id IS NOT NULL AND o.status <> 'cancelled'
           ), '[]'::json)
           ELSE '[]'::json
         END AS active_orders

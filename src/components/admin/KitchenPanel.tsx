@@ -9,6 +9,7 @@ import { staffFetch } from '@/lib/api-client';
 import { supabase } from '@/lib/supabase';
 import styles from './KitchenPanel.module.css';
 import ServiceCancellation from './ServiceCancellation';
+import ServiceCorrectionControl from './ServiceCorrectionControl';
 
 type Station = {
   id: string; name: string; color: string;
@@ -285,6 +286,14 @@ export default function KitchenPanel() {
                       {item.pending_quantity > 0 && <ServiceCancellation
                         itemId={item.item_id} sessionId={item.session_id} itemName={item.item_name}
                         version={item.version} pending={item.pending_quantity} disabled={updating !== null} onChanged={loadItems}
+                      />}
+                      {item.servable_quantity > 0 && <ServiceCorrectionControl
+                        label="Devolver a preparación" maxQuantity={item.servable_quantity} disabled={updating !== null}
+                        correction={{
+                          kind: 'preparation', session_id: item.session_id, order_id: item.order_id,
+                          order_item_id: item.item_id, version: item.version,
+                        }}
+                        onChanged={loadItems}
                       />}
                     </article>
                   );

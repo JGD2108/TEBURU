@@ -100,11 +100,11 @@ test('kitchen and waiter correct individual units while preserving the original 
         data: { table_id: tableId, session_id: sessionId, operation_id: randomUUID() },
       });
       if (checkout.status() === 409) {
-        const { pending_items } = await checkout.json();
-        if (Array.isArray(pending_items)) {
+        const { closures } = await checkout.json();
+        if (closures?.[0]) {
           await admin.post('/api/table/operations', { data: {
-            action: 'force_close', table_id: tableId, reason: 'Limpieza de visita de prueba',
-            approved_order_item_ids: pending_items.map((item) => item.order_item_id),
+            action: 'force_close', table_id: tableId, session_id: sessionId, operation_id: randomUUID(),
+            reason: 'Limpieza de visita de prueba', pending_revision: closures[0].pending_revision,
           } });
         }
       }

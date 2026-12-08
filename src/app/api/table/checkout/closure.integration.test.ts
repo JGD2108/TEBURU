@@ -10,6 +10,7 @@ import { POST as createOrder } from '@/app/api/order/create/route';
 import { GET as kitchenQueue } from '@/app/api/kds/route';
 import { POST as prepare } from '@/app/api/kds/update/route';
 import { POST as deliver } from '@/app/api/orders/deliver/route';
+import { POST as correct } from '@/app/api/orders/corrections/route';
 import { POST as close } from './route';
 import { POST as operate } from '@/app/api/table/operations/route';
 import { GET as overview } from '@/app/api/admin/table-operations/route';
@@ -149,16 +150,28 @@ describe.skipIf(!databaseUrl)('closing a visit in PostgreSQL', () => {
     };
     await expectJson(operate(request(approval, waiter)), 403);
     await expectJson(operate(request({ ...approval, reason: ' ' }, admin)), 400);
-    await expectJson(serve(firstDelivery.item.version));
+    const secondDelivery = await expectJson(serve(firstDelivery.item.version));
     const stale = await expectJson(operate(request(approval, admin)), 409);
     expect(stale).toMatchObject({
       code: 'FORCE_CLOSE_APPROVAL_REQUIRED', pending_items: [{ item_name: 'Arroz', pending_quantity: 1 }],
     });
-    const revisedApproval = { ...approval, operation_id: randomUUID(), pending_revision: stale.closures[0].pending_revision };
+    await expectJson(correct(request({
+      kind: 'delivery', session_id, order_id, order_item_id: itemId, assignment_revision: '0',
+      version: secondDelivery.item.version, quantity: 1, operation_id: randomUUID(),
+      reason: 'La segunda unidad se devolvió', delivery_event_id: secondDelivery.delivery.id,
+    }, waiter)));
+    const restoredBalance = await expectJson(operate(request(approval, admin)), 409);
+    expect(restoredBalance).toMatchObject({
+      code: 'FORCE_CLOSE_APPROVAL_REQUIRED', pending_items: blocked.pending_items,
+    });
+    expect(restoredBalance.closures[0].pending_revision).not.toBe(approval.pending_revision);
+    const revisedApproval = {
+      ...approval, operation_id: randomUUID(), pending_revision: restoredBalance.closures[0].pending_revision,
+    };
     const settled = await expectJson(operate(request(revisedApproval, admin)));
     expect(settled.data[0]).toMatchObject({
       session_id, table_numbers: [11, 12], force_closed: true, reason: 'Fin del servicio',
-      pending_items: [{ item_name: 'Arroz', pending_quantity: 1 }],
+      pending_items: [{ item_name: 'Arroz', pending_quantity: 2 }],
     });
 
     expect((await getGuestSession(table_id, cookie)).status).toBe(401);

@@ -212,3 +212,96 @@ test('the kitchen and current waiter share the remaining delivery balance throug
     for (const client of clients) await client.dispose();
   }
 });
+
+
+test('an administrator reviews the updated group balance and retries its receipt', async ({ baseURL, page }) => {
+  if (missing.length) {
+    if (process.env.E2E_REQUIRE_FULL === 'true') throw new Error(`Missing full E2E configuration: ${missing.join(', ')}`);
+    test.skip(true, 'Dedicated staging credentials and menu fixture are required');
+  }
+
+  const credentials = { email: process.env.E2E_ADMIN_EMAIL!, password: process.env.E2E_ADMIN_PASSWORD! };
+  const admin = await staffClient(baseURL, credentials.email, credentials.password);
+  const guest = await playwrightRequest.newContext({ baseURL });
+  const tableNumbers = [900000 + (Date.now() % 40000) * 2];
+  tableNumbers.push(tableNumbers[0] + 1);
+  const tableIds: string[] = [];
+  const opened: string[] = [];
+  try {
+    for (const tableNumber of tableNumbers) {
+      const created = await admin.post('/api/admin/tables', { data: { table_number: tableNumber, capacity: 2 } });
+      expect(created.status()).toBe(201);
+      tableIds.push((await created.json()).data.id);
+    }
+    const opening = await admin.post('/api/table/activate', { data: { table_ids: tableIds } });
+    expect(opening.ok()).toBeTruthy();
+    const { session_id: sessionId, pin } = await opening.json();
+    opened.push(sessionId);
+    expect((await guest.post('/api/table/join', {
+      data: { table_id: tableIds[0], name: 'Invitada de cierre', code: pin },
+    })).ok()).toBeTruthy();
+
+    const placeOrder = (qty: number) => guest.post('/api/order/create', {
+      data: { items: [{ menu_item_id: process.env.E2E_MENU_ITEM_ID, qty }] },
+    });
+    expect((await placeOrder(1)).ok()).toBeTruthy();
+    await signIntoDashboard(page, credentials);
+    await page.getByRole('button', { name: 'Operación y Reservas' }).click();
+    const table = page.getByRole('article').filter({
+      has: page.getByRole('checkbox', { name: `Seleccionar mesa ${tableNumbers[0]}`, exact: true }),
+    });
+    await table.getByRole('button', { name: 'Forzar cierre' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Cierre forzado' });
+    await expect(dialog.getByRole('heading', { name: `Mesas ${tableNumbers.join(', ')}` })).toBeVisible();
+    await expect(dialog.getByRole('listitem')).toHaveText(/× 1/);
+    await dialog.getByLabel('Motivo obligatorio').fill('Cierre de la visita de prueba');
+    expect((await placeOrder(2)).ok()).toBeTruthy();
+    await dialog.getByRole('button', { name: 'Aprobar saldo y cerrar' }).click();
+    await expect(dialog.getByRole('alert')).toContainText('Revisa y aprueba las cantidades vigentes');
+    await expect(dialog.getByRole('listitem')).toHaveCount(2);
+    await expect(dialog.getByRole('listitem').filter({ hasText: '× 2' })).toBeVisible();
+    expect((await guest.get(`/api/table/session?table_id=${tableIds[0]}`)).ok()).toBeTruthy();
+
+    await page.route('**/api/admin/table-operations/actions', async (route) => {
+      const result = await route.fetch();
+      expect(result.ok()).toBeTruthy();
+      await route.abort('connectionreset');
+    }, { times: 1 });
+    await dialog.getByRole('button', { name: 'Aprobar saldo y cerrar' }).click();
+    await expect(dialog.getByRole('alert')).toContainText('recuperar su recibo');
+    const reused = await admin.post('/api/table/activate', { data: { table_ids: tableIds } });
+    expect(reused.ok()).toBeTruthy();
+    const { session_id: nextSessionId } = await reused.json();
+    expect(nextSessionId).not.toBe(sessionId);
+    opened.push(nextSessionId);
+
+    await dialog.getByRole('button', { name: 'Reintentar cierre' }).click();
+    await expect(dialog).toHaveCount(0);
+    const overview = await admin.get('/api/admin/table-operations');
+    expect(overview.ok()).toBeTruthy();
+    const { data } = await overview.json();
+    expect(data.tables.filter((item: { id: string }) => tableIds.includes(item.id))).toEqual([
+      expect.objectContaining({ current_session_id: nextSessionId }),
+      expect.objectContaining({ current_session_id: nextSessionId }),
+    ]);
+  } finally {
+    for (const sessionId of opened.reverse()) {
+      const checkout = await admin.post('/api/table/checkout', {
+        data: { table_id: tableIds[0], session_id: sessionId, operation_id: randomUUID() },
+      });
+      if (checkout.status() === 409) {
+        const { closures } = await checkout.json();
+        if (closures?.[0]) {
+          await admin.post('/api/table/operations', { data: {
+            action: 'force_close', table_id: tableIds[0], session_id: sessionId, operation_id: randomUUID(),
+            reason: 'Limpieza de la visita de prueba E2E', pending_revision: closures[0].pending_revision,
+          } });
+        }
+      }
+    }
+    if (!opened.length) {
+      for (const tableId of tableIds) await admin.delete(`/api/admin/tables?id=${encodeURIComponent(tableId)}`);
+    }
+    await Promise.all([admin.dispose(), guest.dispose()]);
+  }
+});

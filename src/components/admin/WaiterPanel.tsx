@@ -2,16 +2,18 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { staffFetch } from '@/lib/api-client';
 import type { ReadyItemAlert } from '@/lib/ready-item-alerts';
 import { supabase } from '@/lib/supabase';
+import ServiceCancellation from './ServiceCancellation';
 import { AlertCircle, BellRing, CheckCircle2, ChevronDown, ChevronRight, Key, PackageCheck, QrCode, RefreshCw, UserPlus, X } from 'lucide-react';
 
 type TableRecord = {
   id: string; table_number: number; capacity?: number; status: string; session_access_code?: string | null;
+  current_session_id?: string | null;
   payer_roulette?: { winner_name: string; total: number; created_at: string } | null;
   needs_attention?: boolean; assigned_waiter_id?: string | null; assigned_waiter_name?: string | null;
   assigned_waiter?: { name?: string | null; email?: string | null } | null; assigned_to_me?: boolean; is_owned?: boolean; is_assigned_to_current_staff?: boolean;
   group_table_numbers?: number[]; active_orders?: OrderRecord[];
 };
-type OrderItem = { id?: string; item_id?: string; order_item_id?: string; quantity?: number; ready_quantity?: number; served_quantity?: number; pending_quantity?: number; item_name?: string | null; menu_item?: string | null; notes?: string | null; special_instructions?: string | null; status?: string | null; kitchen_status?: string | null };
+type OrderItem = { id?: string; item_id?: string; order_item_id?: string; quantity?: number; ready_quantity?: number; served_quantity?: number; pending_quantity?: number; version?: number; item_name?: string | null; menu_item?: string | null; notes?: string | null; special_instructions?: string | null; status?: string | null; kitchen_status?: string | null };
 type OrderRecord = { order_id: string; customer_name?: string | null; status?: string | null; notes?: string | null; items?: OrderItem[] };
 type DeliveryAttempt = { alert: ReadyItemAlert; quantity: number; operationId: string };
 type AssignmentNotice = { id: string; kind: string; table_ids?: string[]; created_at: string };
@@ -230,6 +232,12 @@ export default function WaiterPanel({ role }: { role: 'admin' | 'waiter' }) {
                       {item.quantity ?? 1}× {item.item_name ?? item.menu_item ?? 'Platillo sin nombre'}
                       {item.notes || item.special_instructions ? ` · ${item.notes ?? item.special_instructions}` : ''}
                       {item.pending_quantity !== undefined && <div>{item.served_quantity ?? 0} servidas · {item.pending_quantity} pendientes</div>}
+                      {role === 'admin' && table.current_session_id && item.order_item_id && item.version !== undefined &&
+                        item.pending_quantity !== undefined && item.pending_quantity > 0 && <ServiceCancellation
+                          itemId={item.order_item_id} sessionId={table.current_session_id}
+                          itemName={item.item_name ?? item.menu_item ?? 'Platillo'}
+                          version={item.version} pending={item.pending_quantity} disabled={deliveryDisabled} onChanged={loadTables}
+                        />}
                       {alert && <DeliveryConfirmation alert={alert} disabled={deliveryDisabled} onConfirm={confirmDelivery} />}
                     </li>;
                   })}

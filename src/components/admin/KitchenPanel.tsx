@@ -3,11 +3,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle, Check, ChefHat, Clock3, RefreshCw, UtensilsCrossed,
-  Volume2, VolumeX, Wifi, WifiOff, X, Zap,
+  Volume2, VolumeX, Wifi, WifiOff, Zap,
 } from 'lucide-react';
 import { staffFetch } from '@/lib/api-client';
 import { supabase } from '@/lib/supabase';
 import styles from './KitchenPanel.module.css';
+import ServiceCancellation from './ServiceCancellation';
 
 type Station = {
   id: string; name: string; color: string;
@@ -136,9 +137,7 @@ export default function KitchenPanel() {
     };
   }, [loadItems, loadStations]);
 
-  const transition = async (item: KitchenItem, status: 'preparing' | 'ready' | 'cancelled', quantity?: number) => {
-    const reason = status === 'cancelled' ? window.prompt('Motivo de cancelación')?.trim() : undefined;
-    if (status === 'cancelled' && (!reason || reason.length < 3)) return;
+  const transition = async (item: KitchenItem, status: 'preparing' | 'ready', quantity?: number) => {
     setUpdating(item.item_id);
     setError(null);
     try {
@@ -146,7 +145,7 @@ export default function KitchenPanel() {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           item_id: item.item_id, session_id: item.session_id, operation_id: crypto.randomUUID(),
-          status, version: item.version, reason, quantity,
+          status, version: item.version, quantity,
         }),
       });
       const payload = await response.json();
@@ -264,7 +263,7 @@ export default function KitchenPanel() {
                       <div className={styles.dish}><b>{item.quantity}×</b><h4>{item.item_name || 'Platillo sin nombre'}</h4></div>
                       <button className={styles.priority} data-priority={item.priority} disabled={updating !== null} onClick={() => void changePriority(item)}><Zap size={13} />{priorityLabels[item.priority]}</button>
                       <div className={styles.stationTags}>{item.stations.length ? item.stations.map((entry) => <span key={entry.id} style={{ borderColor: entry.color }}><i style={{ background: entry.color }} />{entry.name}</span>) : <span className={styles.unassigned}>Sin estación asignada</span>}</div>
-                      <small>Listas {item.ready_quantity ?? 0} · Por preparar {toPrepare} · Servidas {item.served_quantity ?? 0}</small>
+                      <small>Listas {item.ready_quantity ?? 0} · Por preparar {toPrepare} · Servidas {item.served_quantity ?? 0}{item.cancelled_quantity > 0 && ` · Canceladas ${item.cancelled_quantity}`}</small>
                       {item.notes && <p className={styles.notes}><AlertTriangle size={15} />{item.notes}</p>}
                       <div className={styles.actions}>
                         {item.status === 'pending' && <button disabled={updating !== null} onClick={() => void transition(item, 'preparing')}><ChefHat size={18} />Iniciar</button>}
@@ -281,9 +280,12 @@ export default function KitchenPanel() {
                             onClick={() => void transition(item, 'ready', quantityToReady)}
                           ><Check size={18} />Marcar listo</button>
                         </>}
-                        {item.status !== 'ready' && !item.ready_quantity && <button className={styles.cancel} disabled={updating !== null} onClick={() => void transition(item, 'cancelled')} aria-label="Cancelar platillo"><X size={17} /></button>}
                         {item.status === 'ready' && <span className={styles.readyLabel}><Check size={17} />Listo para retirar</span>}
                       </div>
+                      {item.pending_quantity > 0 && <ServiceCancellation
+                        itemId={item.item_id} sessionId={item.session_id} itemName={item.item_name}
+                        version={item.version} pending={item.pending_quantity} disabled={updating !== null} onChanged={loadItems}
+                      />}
                     </article>
                   );
                 })}

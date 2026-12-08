@@ -30,7 +30,7 @@ export async function POST(request: Request) {
     client = await getPoolClient();
     await client.query('BEGIN');
     const guests = await client.query<{ id: string; ownTotal: number }>(
-      `SELECT su.id, COALESCE(SUM(oi.quantity * oi.unit_price), 0)::float8 AS "ownTotal"
+      `SELECT su.id, COALESCE(SUM(oi.current_quantity * oi.unit_price), 0)::float8 AS "ownTotal"
        FROM session_users su LEFT JOIN orders o ON o.user_id = su.id AND o.status <> 'cancelled'
        LEFT JOIN order_items oi ON oi.order_id = o.id WHERE su.session_id = $1 GROUP BY su.id`, [guest.sessionId]
     );

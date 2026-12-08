@@ -2,8 +2,45 @@ import { useState, useEffect } from 'react';
 import { staffFetch } from '@/lib/api-client';
 import { RefreshCw, Clock, DollarSign, User, ReceiptText } from 'lucide-react';
 
+type ServiceEvent = {
+  id: string;
+  type: 'item_delivered' | 'item_cancelled' | 'item_preparation_corrected' | 'item_delivery_corrected';
+  quantity: number | null;
+  reason: string | null;
+  actor_name: string | null;
+  created_at: string | null;
+};
+type HistoryItem = {
+  quantity: number;
+  consumed_quantity: number;
+  item_name: string | null;
+  menu_item: string | null;
+  price: number;
+  events: ServiceEvent[];
+};
+type ClosedSession = {
+  session_id: string;
+  table_number: number;
+  started_at: string;
+  ended_at: string;
+  waiter_name: string | null;
+  total_spent: string | number;
+  orders_detail: { customer_name: string; items: HistoryItem[] | null }[] | null;
+  closure?: {
+    reason: string;
+    pending_items: { order_item_id: string; item_name: string; pending_quantity: number }[] | null;
+  } | null;
+};
+
+const serviceEventLabel = {
+  item_delivered: 'Entrega',
+  item_cancelled: 'Cancelación',
+  item_preparation_corrected: 'Corrección de preparación',
+  item_delivery_corrected: 'Corrección de entrega',
+};
+
 export default function HistoryPanel() {
-  const [sessions, setSessions] = useState<any[]>([]);
+  const [sessions, setSessions] = useState<ClosedSession[]>([]);
   const [loading, setLoading] = useState(true);
   const [expandedSession, setExpandedSession] = useState<string | null>(null);
 
@@ -84,14 +121,24 @@ export default function HistoryPanel() {
                     <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>No se registraron pedidos en esta sesión.</p>
                   ) : (
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '16px' }}>
-                      {session.orders_detail.map((order: any, idx: number) => (
+                      {session.orders_detail.map((order, idx) => (
                         <div key={idx} style={{ background: 'var(--bg-base)', padding: '16px', borderRadius: '8px' }}>
                           <span style={{ fontWeight: 600, color: 'var(--primary)', display: 'block', marginBottom: '8px' }}>👤 {order.customer_name}</span>
                           <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                            {order.items?.map((item: any, i: number) => (
-                              <li key={i} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
-                                <span>{item.quantity}x {item.item_name ?? item.menu_item ?? 'Platillo sin nombre'}</span>
-                                <span style={{ color: 'var(--text-muted)' }}>${(item.quantity * item.price).toFixed(2)}</span>
+                            {order.items?.map((item, i) => (
+                              <li key={i} style={{ fontSize: '0.85rem' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                                  <span>{item.quantity}x {item.item_name ?? item.menu_item ?? 'Platillo sin nombre'}</span>
+                                  <span style={{ color: 'var(--text-muted)' }}>${(item.consumed_quantity * item.price).toFixed(2)}</span>
+                                </div>
+                                {item.events.length > 0 && <ul style={{ paddingLeft: 16, color: 'var(--text-muted)' }}>
+                                  {item.events.map((event) => <li key={event.id}>
+                                    {serviceEventLabel[event.type]}{event.quantity === null ? '' : ` · ${event.quantity}`}
+                                    {event.actor_name && ` · ${event.actor_name}`}
+                                    {event.created_at && ` · ${new Date(event.created_at).toLocaleTimeString()}`}
+                                    {event.reason && <div>{event.reason}</div>}
+                                  </li>)}
+                                </ul>}
                               </li>
                             ))}
                           </ul>
@@ -99,6 +146,15 @@ export default function HistoryPanel() {
                       ))}
                     </div>
                   )}
+                  {session.closure && <section style={{ marginTop: 16 }}>
+                    <h4>Cierre forzado</h4>
+                    <p>{session.closure.reason}</p>
+                    {Boolean(session.closure.pending_items?.length) && <ul>
+                      {session.closure.pending_items?.map((item) => <li key={item.order_item_id}>
+                        {item.pending_quantity}x {item.item_name}
+                      </li>)}
+                    </ul>}
+                  </section>}
                 </div>
               )}
               

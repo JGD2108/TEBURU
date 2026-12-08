@@ -34,6 +34,7 @@ export async function GET(request: Request) {
                   'cancelled_quantity', oi.cancelled_quantity,
                   'servable_quantity', oi.servable_quantity,
                   'pending_quantity', oi.pending_quantity,
+                  'version', oi.version,
                   'service_course_name', oi.service_course_name,
                   'item_name', COALESCE(NULLIF(oi.item_name, ''), mi.name),
                   'menu_item', COALESCE(NULLIF(oi.item_name, ''), mi.name),

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { staffFetch } from '@/lib/api-client';
+import type { ClosureBalance } from '@/lib/table-operations-types';
 import type { ReadyItemAlert } from '@/lib/ready-item-alerts';
 import { supabase } from '@/lib/supabase';
 import { AlertCircle, BellRing, CheckCircle2, ChevronDown, ChevronRight, Key, PackageCheck, QrCode, RefreshCw, UserPlus, X } from 'lucide-react';
@@ -9,10 +10,11 @@ type TableRecord = {
   payer_roulette?: { winner_name: string; total: number; created_at: string } | null;
   needs_attention?: boolean; assigned_waiter_id?: string | null; assigned_waiter_name?: string | null;
   assigned_waiter?: { name?: string | null; email?: string | null } | null; assigned_to_me?: boolean; is_owned?: boolean; is_assigned_to_current_staff?: boolean;
-  group_table_numbers?: number[]; active_orders?: OrderRecord[];
+  current_session_id?: string | null; group_table_numbers?: number[]; active_orders?: OrderRecord[];
 };
 type OrderItem = { id?: string; item_id?: string; order_item_id?: string; quantity?: number; ready_quantity?: number; served_quantity?: number; pending_quantity?: number; item_name?: string | null; menu_item?: string | null; notes?: string | null; special_instructions?: string | null; status?: string | null; kitchen_status?: string | null };
 type OrderRecord = { order_id: string; customer_name?: string | null; status?: string | null; notes?: string | null; items?: OrderItem[] };
+type CheckoutAttempt = { table_id: string; session_id: string; operation_id: string };
 type DeliveryAttempt = { alert: ReadyItemAlert; quantity: number; operationId: string };
 type AssignmentNotice = { id: string; kind: string; table_ids?: string[]; created_at: string };
 type SalonPayload = { data?: TableRecord[]; ready_item_alerts?: ReadyItemAlert[]; error?: string };
@@ -51,6 +53,10 @@ export default function WaiterPanel({ role }: { role: 'admin' | 'waiter' }) {
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [assigningTableId, setAssigningTableId] = useState<string | null>(null);
   const [readyAlerts, setReadyAlerts] = useState<ReadyItemAlert[]>([]);
+  const [checkoutBusy, setCheckoutBusy] = useState(false);
+  const [checkoutRetry, setCheckoutRetry] = useState<CheckoutAttempt | null>(null);
+  const [checkoutFeedback, setCheckoutFeedback] = useState<string | null>(null);
+  const checkoutInFlight = useRef(false);
   const [deliveryBusy, setDeliveryBusy] = useState(false);
   const [deliveryRetry, setDeliveryRetry] = useState<DeliveryAttempt | null>(null);
   const [deliveryError, setDeliveryError] = useState<string | null>(null);
@@ -130,18 +136,42 @@ export default function WaiterPanel({ role }: { role: 'admin' | 'waiter' }) {
       await loadTables();
     } catch (err) { window.alert(err instanceof Error ? err.message : 'No se pudo apagar el llamado'); }
   };
-  const handleCheckout = async (tableId: string) => {
-    if (!window.confirm('¿Estás seguro de cerrar la mesa? Esto borrará el PIN y la dejará disponible para nuevos clientes.')) return;
+  const checkout = async (attempt: CheckoutAttempt) => {
+    if (checkoutInFlight.current) return;
+    checkoutInFlight.current = true;
+    setCheckoutBusy(true);
+    setCheckoutFeedback(null);
     try {
-      const res = await staffFetch('/api/table/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ table_id: tableId }) });
-      const payload = await res.json();
+      const res = await staffFetch('/api/table/checkout', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(attempt),
+      });
+      const payload = await res.json() as { error?: string; closures?: ClosureBalance[] };
+      if (res.status >= 500) throw new Error(payload.error);
+      setCheckoutRetry(null);
       if (!res.ok) {
-        const pending = (payload.pending_items ?? []) as { item_name: string; pending_quantity: number }[];
-        const details = pending.map((item) => `${item.item_name} × ${item.pending_quantity}`).join(', ');
-        throw new Error(details ? `Pendientes de entrega · ${details}` : payload.error || 'No se pudo liberar la mesa');
+        const balance = payload.closures?.[0];
+        const details = balance?.pending_items.map((item) => `${item.item_name} × ${item.pending_quantity}`).join(', ');
+        setCheckoutFeedback(details
+          ? `Mesas ${balance?.table_numbers.join(', ')} · Pendientes de entrega: ${details}`
+          : payload.error ?? 'No se pudo cerrar la sesión.');
+      } else {
+        setCheckoutFeedback('Se cerró la sesión y se liberó el grupo de mesas.');
       }
       await loadTables();
-    } catch (err) { window.alert(err instanceof Error ? err.message : 'No se pudo liberar la mesa'); }
+    } catch {
+      setCheckoutRetry(attempt);
+      setCheckoutFeedback('No se pudo confirmar el cierre. Reintenta para recuperar su recibo.');
+    } finally {
+      checkoutInFlight.current = false;
+      setCheckoutBusy(false);
+    }
+  };
+
+  const handleCheckout = (table: TableRecord) => {
+    if (!table.current_session_id || checkoutRetry) return;
+    const numbers = table.group_table_numbers?.length ? table.group_table_numbers : [table.table_number];
+    if (!window.confirm(`¿Cerrar la sesión de las mesas ${numbers.join(', ')} y liberarlas para el siguiente servicio?`)) return;
+    void checkout({ table_id: table.id, session_id: table.current_session_id, operation_id: crypto.randomUUID() });
   };
   const deliverItem = async (attempt: DeliveryAttempt) => {
     if (deliveryInFlight.current) return;
@@ -191,6 +221,9 @@ export default function WaiterPanel({ role }: { role: 'admin' | 'waiter' }) {
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: '20px' }}><div><h2 style={{ fontSize: '2rem', marginBottom: '8px' }}>Salón y Mesas</h2><p style={{ color: 'var(--text-muted)' }}>Consulta todo el salón y toma únicamente las mesas sin responsable.</p></div><div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}><button className="btn-secondary" onClick={() => setAlertsOpen((open) => !open)} aria-expanded={alertsOpen} aria-label={`${readyAlerts.length} alertas de platos listos`} style={{ display: 'flex', alignItems: 'center', gap: '8px', borderColor: readyAlerts.length ? '#2ed573' : undefined, color: readyAlerts.length ? '#2ed573' : undefined }}><BellRing size={18} /> Listos <strong style={{ background: readyAlerts.length ? '#2ed573' : 'rgba(255,255,255,.12)', color: readyAlerts.length ? '#102217' : 'inherit', borderRadius: '999px', minWidth: '22px', textAlign: 'center' }}>{readyAlerts.length}</strong></button><button className="btn-secondary" onClick={() => void loadTables()} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><RefreshCw size={18} /> Actualizar</button></div></div>
     {syncError && <div role="status" style={{ marginBottom: '12px', padding: '10px 12px', borderRadius: '8px', color: '#ffd083', background: 'rgba(255,165,2,.1)', border: '1px solid #ffa502' }}>La sincronización se reintentará automáticamente: {syncError}</div>}
     {assignmentNotices.length > 0 && <div role="status" style={{ marginBottom: '12px', padding: '12px 14px', borderRadius: '8px', color: '#dfffea', background: 'rgba(46,213,115,.12)', border: '1px solid #2ed573', display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center' }}><span>La responsabilidad de {assignmentNotices.length} mesa(s) cambió. Revisa el salón.</span><button className="btn-secondary" onClick={() => void acknowledgeAssignmentNotices()}>Marcar como leídas</button></div>}
+    {checkoutFeedback && <div role="status" style={{ marginBottom: 12 }}>
+      {checkoutFeedback} {checkoutRetry && <button className="btn-secondary" disabled={checkoutBusy} onClick={() => void checkout(checkoutRetry)}>Reintentar cierre</button>}
+    </div>}
     {deliveryError && <div role="status" style={{ marginBottom: 12 }}>
       {deliveryError} {deliveryRetry && <button className="btn-secondary" disabled={deliveryBusy} onClick={() => void deliverItem(deliveryRetry)}>Reintentar confirmación</button>}
     </div>}
@@ -241,7 +274,7 @@ export default function WaiterPanel({ role }: { role: 'admin' | 'waiter' }) {
         </div>}
         {table.status === 'occupied' && <div style={{ marginBottom: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(255,255,255,0.05)', padding: 12, borderRadius: 8 }}><div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Key size={18} color="var(--primary)" /><span style={{ color: 'var(--text-muted)' }}>Código de sesión:</span></div><span style={{ fontSize: '1.2rem', fontWeight: 'bold', letterSpacing: 2 }}>{table.session_access_code || '—'}</span></div>}
         {table.payer_roulette && <div role="status" style={{ marginBottom: 12, padding: 10, borderRadius: 8, background: 'rgba(255,165,2,.1)', color: '#ffd278' }}>Ruleta: <strong>{table.payer_roulette.winner_name}</strong> pagará ${Number(table.payer_roulette.total).toFixed(2)}</div>}
-        <div style={{ marginTop: 'auto', borderTop: '1px solid var(--border-color)', paddingTop: '16px' }}>{!table.assigned_waiter_id ? <button className="btn-primary" disabled={assigningTableId === table.id} onClick={() => void assignTable(table.id)} style={{ width: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px' }}><UserPlus size={18} />{assigningTableId === table.id ? 'Asignando...' : 'Asignarme'}</button> : owned ? <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>{table.status === 'available' ? <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}><label style={{ display: 'flex', gap: '7px', alignItems: 'center', cursor: 'pointer', color: 'var(--text-muted)', fontSize: '0.85rem' }}><input type="checkbox" checked={selectedTableIds.includes(table.id)} onChange={() => toggleTable(table.id)} /> Combinar</label><button className="btn-primary" onClick={() => void activateTables([table.id])} style={{ flex: 1, display: 'flex', justifyContent: 'center', gap: '8px' }}><QrCode size={18} /> Activar</button></div> : <button className="btn-secondary" onClick={() => void handleCheckout(table.id)} style={{ width: '100%', display: 'flex', justifyContent: 'center', gap: '8px', color: 'var(--primary)', borderColor: 'var(--primary)' }}><CheckCircle2 size={18} /> Liberar Mesa (Cobrar)</button>}</div> : <div style={{ padding: '12px', borderRadius: '8px', background: 'rgba(255,255,255,0.03)', color: 'var(--text-muted)', fontSize: '0.85rem' }}>Solo lectura: las acciones pertenecen al mesero asignado.</div>}{table.needs_attention && canAcknowledgeAttention && <button className="btn-secondary" onClick={() => void clearNeedsAttention(table.id)} style={{ width: '100%', marginTop: '8px', borderColor: '#ffa502', color: '#ffa502' }}>Apagar Alerta de Llamado</button>}</div>
+        <div style={{ marginTop: 'auto', borderTop: '1px solid var(--border-color)', paddingTop: '16px' }}>{!table.assigned_waiter_id ? <button className="btn-primary" disabled={assigningTableId === table.id} onClick={() => void assignTable(table.id)} style={{ width: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px' }}><UserPlus size={18} />{assigningTableId === table.id ? 'Asignando...' : 'Asignarme'}</button> : owned ? <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>{table.status === 'available' ? <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}><label style={{ display: 'flex', gap: '7px', alignItems: 'center', cursor: 'pointer', color: 'var(--text-muted)', fontSize: '0.85rem' }}><input type="checkbox" checked={selectedTableIds.includes(table.id)} onChange={() => toggleTable(table.id)} /> Combinar</label><button className="btn-primary" onClick={() => void activateTables([table.id])} style={{ flex: 1, display: 'flex', justifyContent: 'center', gap: '8px' }}><QrCode size={18} /> Activar</button></div> : <button className="btn-secondary" disabled={checkoutBusy || checkoutRetry !== null || !table.current_session_id} onClick={() => handleCheckout(table)} style={{ width: '100%', display: 'flex', justifyContent: 'center', gap: '8px', color: 'var(--primary)', borderColor: 'var(--primary)' }}><CheckCircle2 size={18} /> Cerrar sesión</button>}</div> : <div style={{ padding: '12px', borderRadius: '8px', background: 'rgba(255,255,255,0.03)', color: 'var(--text-muted)', fontSize: '0.85rem' }}>Solo lectura: las acciones pertenecen al mesero asignado.</div>}{table.needs_attention && canAcknowledgeAttention && <button className="btn-secondary" onClick={() => void clearNeedsAttention(table.id)} style={{ width: '100%', marginTop: '8px', borderColor: '#ffa502', color: '#ffa502' }}>Apagar Alerta de Llamado</button>}</div>
       </div>;
     })}</div>
   </div>;

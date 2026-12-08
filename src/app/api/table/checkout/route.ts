@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server';
 import { getPoolClient } from '@/lib/db';
 import { isAuthorizationFailure, requireRole } from '@/lib/auth';
-import { closeGroup, parseUuid } from '@/lib/table-operations';
+import { ServiceError } from '@/lib/deliveries';
+import { closeGroups, parseClosureAttempt } from '@/lib/session-closure';
+import { tableOperationFailure } from '@/lib/table-operation-response';
 import { TableOperationError } from '@/lib/table-operations-types';
 
 export async function POST(request: Request) {
@@ -9,21 +11,24 @@ export async function POST(request: Request) {
   if (isAuthorizationFailure(staff)) return staff;
   let client;
   try {
-    const { table_id: rawTableId } = await request.json();
-    const tableId = parseUuid(rawTableId);
+    const input = await request.json().catch(() => null);
+    if (!input || typeof input !== 'object' || typeof input.table_id !== 'string') {
+      throw new TableOperationError('INVALID_INPUT');
+    }
+    const attempt = parseClosureAttempt({
+      table_id: input.table_id, session_id: input.session_id, operation_id: input.operation_id,
+    }, 'close');
     client = await getPoolClient();
     await client.query('BEGIN');
-    const result = await closeGroup(client, staff, tableId, false);
+    const [result] = await closeGroups(client, staff, attempt);
     await client.query('COMMIT');
     return NextResponse.json({ success: true, data: result });
   } catch (error) {
     if (client) await client.query('ROLLBACK').catch(() => undefined);
-    console.error('Checkout API error:', error);
-    if (error instanceof TableOperationError) {
-      const status = error.code === 'FORBIDDEN' ? 403 : error.code === 'SESSION_NOT_FOUND' ? 404 : error.code === 'INVALID_INPUT' ? 400 : 409;
-      return NextResponse.json({ error: error.code === 'PENDING_ITEMS' ? 'Hay platos pendientes de entrega' : 'No se pudo cerrar la mesa', code: error.code, pending_items: error.pendingItems }, { status });
+    if (!(error instanceof TableOperationError || error instanceof ServiceError)) {
+      console.error('Checkout API error:', error);
     }
-    return NextResponse.json({ error: 'No se pudo cerrar la mesa' }, { status: 500 });
+    return tableOperationFailure(error);
   } finally {
     client?.release();
   }

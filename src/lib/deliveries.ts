@@ -25,7 +25,7 @@ export class ServiceError extends Error {
   }
 }
 
-type LockedDeliveryTable = { id: string; assigned_waiter_id: string | null; current_session_id: string };
+type LockedDeliveryTable = { id: string; table_number: number; assigned_waiter_id: string | null; current_session_id: string };
 export type LockedDeliverySession = {
   id: string;
   status: string;
@@ -38,7 +38,7 @@ export type LockedDeliverySession = {
 /** Share the lock order with group assignment and checkout. */
 export async function lockDeliverySessions(client: PoolClient, restaurantId: string, sessionIds: string[]) {
   const { rows: tables } = await client.query<LockedDeliveryTable>(
-    `SELECT id, assigned_waiter_id, current_session_id
+    `SELECT id, table_number, assigned_waiter_id, current_session_id
      FROM tables WHERE restaurant_id = $1 AND current_session_id = ANY($2::uuid[])
      ORDER BY id FOR UPDATE`, [restaurantId, sessionIds],
   );
@@ -75,6 +75,15 @@ export function assertSessionCanChange(session: LockedDeliverySession) {
   if (session.status !== 'active' || !session.tables.length) {
     throw new ServiceError(409, 'La sesión ya no está activa');
   }
+}
+
+export async function lockGuestServiceSession(
+  client: PoolClient, guest: { restaurantId: string; sessionId: string },
+) {
+  const sessions = await lockDeliverySessions(client, guest.restaurantId, [guest.sessionId]);
+  const session = sessions.get(guest.sessionId);
+  if (!session) throw new ServiceError(409, 'La sesión ya no está activa');
+  assertSessionCanChange(session);
 }
 
 export function assertDeliveryAssignment(staff: StaffSession, session: LockedDeliverySession, revision: string) {

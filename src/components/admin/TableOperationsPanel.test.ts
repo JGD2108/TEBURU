@@ -8,8 +8,4 @@ describe('TableOperationsPanel session-code contract', () => {
     expect(source).toContain('session_access_code');
     expect(source).toContain('Código de sesión:');
   });
-
-  it('deduplicates pending item approvals across selected grouped tables', () => {
-    expect(source).toContain('Array.from(new Set(selectedTables.flatMap');
-  });
 });

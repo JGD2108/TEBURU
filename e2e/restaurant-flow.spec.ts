@@ -41,7 +41,7 @@ test('the kitchen and current waiter share the remaining delivery balance throug
   const clients: APIRequestContext[] = [admin];
   const staffIds: string[] = [];
   let tableId: string | undefined;
-  let visitOpened = false;
+  let sessionId: string | undefined;
   const tableNumber = 800000 + (Date.now() % 100000);
 
   async function createStaff(role: 'kitchen' | 'waiter') {
@@ -70,8 +70,9 @@ test('the kitchen and current waiter share the remaining delivery balance throug
 
     const pinResponse = await admin.post('/api/table/generate-pin', { data: { table_id: tableId } });
     expect(pinResponse.ok()).toBeTruthy();
-    visitOpened = true;
-    const pin = (await pinResponse.json()).pin;
+    const { pin, session_id } = await pinResponse.json();
+    sessionId = session_id;
+    expect(sessionId).toBeTruthy();
 
     const guest = await playwrightRequest.newContext({ baseURL });
     clients.push(guest);
@@ -164,7 +165,7 @@ test('the kitchen and current waiter share the remaining delivery balance throug
     const [remaining] = await getAlerts(nextWaiter.client);
     expect(remaining).toMatchObject({ waiter_id: nextWaiter.id, servable_quantity: 2, pending_quantity: 2 });
 
-    const blocked = await nextWaiter.client.post('/api/table/checkout', { data: { table_id: tableId } });
+    const blocked = await nextWaiter.client.post('/api/table/checkout', { data: { table_id: tableId, session_id: sessionId, operation_id: randomUUID() } });
     expect(blocked.status()).toBe(409);
     expect(await blocked.json()).toMatchObject({
       code: 'PENDING_ITEMS',
@@ -188,21 +189,24 @@ test('the kitchen and current waiter share the remaining delivery balance throug
     expect(finalAlert).toMatchObject({ order_item_id: first.item_id, servable_quantity: 2, pending_quantity: 2 });
     expect((await deliver(nextWaiter.client, finalAlert, 2)).ok()).toBeTruthy();
     expect(await getAlerts(nextWaiter.client)).toEqual([]);
-    expect((await nextWaiter.client.post('/api/table/checkout', { data: { table_id: tableId } })).ok()).toBeTruthy();
+    expect((await nextWaiter.client.post('/api/table/checkout', { data: { table_id: tableId, session_id: sessionId, operation_id: randomUUID() } })).ok()).toBeTruthy();
     expect((await restoredGuest.get(`/api/table/session?table_id=${tableId}`)).status()).toBe(401);
   } finally {
-    if (tableId) {
-      const checkout = await admin.post('/api/table/checkout', { data: { table_id: tableId } });
+    if (tableId && sessionId) {
+      const checkout = await admin.post('/api/table/checkout', {
+        data: { table_id: tableId, session_id: sessionId, operation_id: randomUUID() },
+      });
       if (checkout.status() === 409) {
-        const { pending_items: pending } = await checkout.json();
-        if (Array.isArray(pending)) {
+        const { closures } = await checkout.json();
+        if (closures?.[0]) {
           await admin.post('/api/table/operations', { data: {
-            action: 'force_close', table_id: tableId, reason: 'Limpieza de la visita de prueba E2E',
-            approved_order_item_ids: pending.map((item) => item.order_item_id),
+            action: 'force_close', table_id: tableId, session_id: sessionId, operation_id: randomUUID(),
+            reason: 'Limpieza de la visita de prueba E2E', pending_revision: closures[0].pending_revision,
           } });
         }
       }
-      if (!visitOpened) await admin.delete(`/api/admin/tables?id=${encodeURIComponent(tableId)}`);
+    } else if (tableId) {
+      await admin.delete(`/api/admin/tables?id=${encodeURIComponent(tableId)}`);
     }
     for (const staffId of staffIds) await admin.delete(`/api/staff?user_id=${staffId}`);
     for (const client of clients) await client.dispose();

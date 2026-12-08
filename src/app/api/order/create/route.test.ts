@@ -20,13 +20,14 @@ const requestFor = (items: unknown) => new Request('http://localhost/api/order/c
 describe('POST /api/order/create', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    requireGuestSession.mockResolvedValue({ sessionId: 'session-1', guestId: 'guest-1' });
+    requireGuestSession.mockResolvedValue({ sessionId: 'session-1', restaurantId: 'restaurant-1', guestId: 'guest-1' });
     getPoolClient.mockResolvedValue(client);
   });
 
   it('snapshots the validated restaurant menu name with price, quantity and notes', async () => {
     client.query.mockImplementation(async (sql: string) => {
-      if (sql.includes('SELECT restaurant_id FROM sessions')) return { rows: [{ restaurant_id: 'restaurant-1' }], rowCount: 1 };
+      if (sql.includes('FROM tables')) return { rows: [{ id: 'table-1', current_session_id: 'session-1' }], rowCount: 1 };
+      if (sql.includes('FROM sessions')) return { rows: [{ id: 'session-1', status: 'active' }], rowCount: 1 };
       if (sql.includes('INSERT INTO orders')) return { rows: [{ id: 'order-1' }], rowCount: 1 };
       if (sql.includes('SELECT price, name')) return { rows: [{ price: '12.50', name: 'Ramen histórico' }], rowCount: 1 };
       return { rows: [], rowCount: 1 };
@@ -51,7 +52,8 @@ describe('POST /api/order/create', () => {
 
   it('rolls back when a menu item is changed or disabled before confirmation', async () => {
     client.query.mockImplementation(async (sql: string) => {
-      if (sql.includes('SELECT restaurant_id FROM sessions')) return { rows: [{ restaurant_id: 'restaurant-1' }], rowCount: 1 };
+      if (sql.includes('FROM tables')) return { rows: [{ id: 'table-1', current_session_id: 'session-1' }], rowCount: 1 };
+      if (sql.includes('FROM sessions')) return { rows: [{ id: 'session-1', status: 'active' }], rowCount: 1 };
       if (sql.includes('INSERT INTO orders')) return { rows: [{ id: 'order-1' }], rowCount: 1 };
       if (sql.includes('SELECT price, name')) return { rows: [], rowCount: 0 };
       return { rows: [], rowCount: 1 };

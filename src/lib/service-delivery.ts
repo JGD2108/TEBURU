@@ -2,10 +2,12 @@ import type { PoolClient } from 'pg';
 import type { StaffSession } from '@/lib/auth';
 import {
   assertDeliveryAssignment, assertServiceActor, assertSessionCanChange,
-  isServiceId, isServiceQuantity, isServiceRevision, isServiceVersion, lockDeliverySessions,
-  readServiceReceipt, recordServiceEvent, ServiceError, serviceItemColumns, writeServiceReceipt, type ServiceItem,
+  isServiceId, isServiceQuantity, isServiceRevision, isServiceVersion, lockDeliverySessions, lockServiceOrder,
+  readServiceReceipt, recordServiceEvent, ServiceError, serviceItemColumns, writeServiceReceipt, type ServiceItem, type ServiceOrderLine,
 } from '@/lib/deliveries';
-import { projectServiceEligibility, type DeliveryMode, type ServiceEligibilityLine } from '@/lib/service-eligibility';
+import { projectServiceEligibility } from '@/lib/service-eligibility';
+import { readServiceWaitClock } from '@/lib/service-wait-clock';
+import { saveServiceWaits } from '@/lib/service-waits';
 
 export function parseServiceDelivery(payload: Record<string, unknown>, changeMode: boolean) {
   const { order_id, session_id, assignment_revision, operation_id, service_revision,
@@ -32,30 +34,6 @@ export function parseServiceDelivery(payload: Record<string, unknown>, changeMod
 }
 
 type DeliveryRequest = NonNullable<ReturnType<typeof parseServiceDelivery>>;
-type ServiceOrder = {
-  status: string;
-  delivery_mode: DeliveryMode;
-  delivery_mode_locked: boolean;
-  service_revision: string;
-};
-type ServiceOrderLine = ServiceItem & ServiceEligibilityLine;
-
-async function lockServiceOrder(client: PoolClient, restaurantId: string, sessionId: string, orderId: string) {
-  const { rows: [order] } = await client.query<ServiceOrder>(
-    `SELECT status, delivery_mode, delivery_mode_locked, service_revision FROM orders
-     WHERE restaurant_id = $1 AND session_id = $2 AND id = $3 FOR UPDATE`,
-    [restaurantId, sessionId, orderId],
-  );
-  if (!order || order.status === 'cancelled') throw new ServiceError(409, 'El pedido no está disponible en esta sesión');
-  const { rows: lines } = await client.query<ServiceOrderLine>(
-    `SELECT ${serviceItemColumns}, oi.id AS order_item_id,
-       COALESCE(oi.service_course_id, oi.restaurant_id) AS service_course_id, oi.service_course_name, oi.service_course_order
-     FROM order_items oi WHERE oi.restaurant_id = $1 AND oi.order_id = $2 ORDER BY oi.id FOR UPDATE`,
-    [restaurantId, orderId],
-  );
-  return { order, lines };
-}
-
 async function confirmLine(client: PoolClient, staff: StaffSession, current: ServiceOrderLine, quantity: number, request: DeliveryRequest, occurredAt: Date) {
   const { rows: [item] } = await client.query<ServiceItem>(
     `UPDATE order_items oi
@@ -99,11 +77,12 @@ export async function applyServiceDelivery(client: PoolClient, staff: StaffSessi
 
   assertSessionCanChange(session);
   const { order, lines } = await lockServiceOrder(client, staff.restaurantId, session_id, order_id);
+  if (order.status === 'cancelled') throw new ServiceError(409, 'El pedido no está disponible en esta sesión');
   if (service_revision !== undefined && order.service_revision !== service_revision) {
     throw new ServiceError(409, 'Cambió el pedido. Actualiza el salón');
   }
 
-  const { rows: [{ occurred_at }] } = await client.query<{ occurred_at: Date }>('SELECT clock_timestamp() AS occurred_at');
+  const occurred_at = await readServiceWaitClock(client);
   const base = { success: true, session_id, order_id };
   let response;
   if (request.kind === 'mode') {
@@ -122,6 +101,7 @@ export async function applyServiceDelivery(client: PoolClient, staff: StaffSessi
         item: { id: null, order_id }, eventType: 'order_delivery_mode_changed', occurredAt: occurred_at,
         metadata: { operation_id, previous_delivery_mode: order.delivery_mode, delivery_mode: request.delivery_mode },
       });
+      await saveServiceWaits(client, order_id, order.waits, request.delivery_mode, lines, [], occurred_at);
     }
     response = { ...base, delivery_mode: request.delivery_mode, service_revision: revision };
   } else {
@@ -145,6 +125,8 @@ export async function applyServiceDelivery(client: PoolClient, staff: StaffSessi
     for (const target of targets) {
       deliveries.push(await confirmLine(client, staff, linesById.get(target.order_item_id)!, target.quantity, request, occurred_at));
     }
+    await saveServiceWaits(client, order_id, order.waits, order.delivery_mode, lines,
+      deliveries.map(({ item, delivery }) => ({ item, deliveryEventId: delivery.id })), occurred_at);
     if (!order.delivery_mode_locked) {
       await client.query('UPDATE orders SET delivery_mode_locked = true WHERE id = $1 AND restaurant_id = $2', [order_id, staff.restaurantId]);
     }

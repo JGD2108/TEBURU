@@ -10,6 +10,7 @@ export async function cancelServiceItem(
   quantity: number,
   reason: string,
   operationId: string,
+  occurredAt: Date,
 ) {
   if (quantity > current.pending_quantity) {
     throw new ServiceError(409, 'La cantidad supera las unidades pendientes');
@@ -31,7 +32,7 @@ export async function cancelServiceItem(
     [status, cancelledQuantity, readyQuantityRemoved, current.id, staff.restaurantId],
   );
   await recordServiceEvent(client, staff, {
-    item, eventType: 'item_cancelled', fromStatus: current.kitchen_status, toStatus: item.kitchen_status,
+    item, eventType: 'item_cancelled', fromStatus: current.kitchen_status, toStatus: item.kitchen_status, occurredAt,
     metadata: {
       operation_id: operationId,
       quantity,

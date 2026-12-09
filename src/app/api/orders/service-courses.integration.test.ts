@@ -7,6 +7,18 @@ vi.mock('@supabase/supabase-js', () => ({
   }),
 }));
 
+const { clock } = vi.hoisted(() => ({ clock: { time: null as Date | null } }));
+vi.mock('@/lib/service-wait-clock', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/service-wait-clock')>();
+  return { readServiceWaitClock: async (database: Parameters<typeof actual.readServiceWaitClock>[0]) =>
+    clock.time ?? actual.readServiceWaitClock(database) };
+});
+vi.mock('@/lib/ready-item-alerts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/ready-item-alerts')>();
+  return { ...actual, projectReadyAlerts: (tables: Parameters<typeof actual.projectReadyAlerts>[0], observedAt: Date) =>
+    actual.projectReadyAlerts(tables, clock.time ?? observedAt) };
+});
+
 const database = process.env.SERVICE_COURSES_TEST_DATABASE_URL;
 
 describe.skipIf(!database)('Service courses against PostgreSQL', () => {
@@ -19,6 +31,9 @@ describe.skipIf(!database)('Service courses against PostgreSQL', () => {
   let mode: typeof import('./delivery-mode/route');
   let correction: typeof import('./corrections/route');
   let kitchen: typeof import('../kds/update/route');
+  let kitchenBulk: typeof import('../kds/bulk/route');
+  let settings: typeof import('../admin/settings/route');
+  let tables: typeof import('../admin/tables/route');
 
   beforeAll(async () => {
     if (!database || !/^postgresql:\/\/postgres@127\.0\.0\.1:\d+\/teburu_[a-z0-9_]+$/.test(database)) {
@@ -36,6 +51,9 @@ describe.skipIf(!database)('Service courses against PostgreSQL', () => {
     delivery = await import('./deliver/route');
     correction = await import('./corrections/route');
     kitchen = await import('../kds/update/route');
+    kitchenBulk = await import('../kds/bulk/route');
+    settings = await import('../admin/settings/route');
+    tables = await import('../admin/tables/route');
   });
 
   afterAll(async () => {
@@ -54,6 +72,7 @@ describe.skipIf(!database)('Service courses against PostgreSQL', () => {
     const restaurant = randomUUID();
     const admin = randomUUID();
     const waiter = randomUUID();
+    const nextWaiter = randomUUID();
     const cook = randomUUID();
     const table = randomUUID();
     const session = randomUUID();
@@ -62,10 +81,11 @@ describe.skipIf(!database)('Service courses against PostgreSQL', () => {
     const token = randomUUID();
 
     await db.query('INSERT INTO restaurants (id, name, slug) VALUES ($1,$1::uuid::text,$1::uuid::text)', [restaurant]);
+    await db.query("INSERT INTO restaurant_settings (restaurant_id, name) VALUES ($1, 'Restaurante de prueba')", [restaurant]);
     await db.query(`
       INSERT INTO staff (user_id, restaurant_id, name, role)
-      VALUES ($1,$4,'Administrador','admin'), ($2,$4,'Mesero','waiter'), ($3,$4,'Cocina','kitchen')
-    `, [admin, waiter, cook, restaurant]);
+      VALUES ($1,$4,'Administrador','admin'), ($2,$4,'Mesero','waiter'), ($3,$4,'Cocina','kitchen'), ($5,$4,'Relevo','waiter')
+    `, [admin, waiter, cook, restaurant, nextWaiter]);
     await db.query(
       "INSERT INTO tables (id, restaurant_id, table_number, status, assigned_waiter_id) VALUES ($1,$2,101,'occupied',$3)",
       [table, restaurant, waiter],
@@ -83,7 +103,7 @@ describe.skipIf(!database)('Service courses against PostgreSQL', () => {
     `, [session, guest, token]);
     await db.query("INSERT INTO menu_categories (id, restaurant_id, name) VALUES ($1,$2,'Platos')", [category, restaurant]);
 
-    return { restaurant, admin, waiter, cook, session, table, category, token };
+    return { restaurant, admin, waiter, nextWaiter, cook, session, table, category, token };
   }
 
   async function getMenu(admin: string) {
@@ -100,10 +120,10 @@ describe.skipIf(!database)('Service courses against PostgreSQL', () => {
     return (await response.json()).data.id as string;
   }
 
-  async function placeOrder(token: string, menuItems: string[]) {
+  async function placeOrder(token: string, menuItems: string[], qty = 1) {
     const response = await order.POST(new Request('http://localhost/api/order/create', {
       method: 'POST', headers: { cookie: `teburu_guest_access=${token}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ items: menuItems.map((menu_item_id, index) => ({ menu_item_id, qty: 1, notes: `Nota ${index}` })) }),
+      body: JSON.stringify({ items: menuItems.map((menu_item_id, index) => ({ menu_item_id, qty, notes: `Nota ${index}` })) }),
     }));
     expect(response.status).toBe(200);
     return (await response.json()).order_id as string;
@@ -114,6 +134,184 @@ describe.skipIf(!database)('Service courses against PostgreSQL', () => {
     expect(response.status).toBe(200);
     return response.json();
   }
+
+  it('shows the oldest pending ready batch after a partial delivery', async () => {
+    const t = (minutes: number) => { clock.time = new Date(Date.UTC(2026, 7, 28, 0, minutes)); };
+    try {
+      t(0);
+      const visit = await setup();
+      const soup = await addDish(visit, 'Sopa');
+      const orderId = await placeOrder(visit.token, [soup], 3);
+      const { order_item_id } = (await viewSalon(visit.waiter)).data[0].active_orders[0].items[0];
+      const work = async (status: string, version: number, quantity?: number) => {
+        const res = await kitchen.POST(staffRequest('kds/update', visit.cook, 'POST', {
+          session_id: visit.session, item_id: order_item_id, status, version, quantity, operation_id: randomUUID(),
+        }));
+        expect(res.status).toBe(200);
+      };
+      await work('preparing', 0);
+      await work('ready', 1, 1);
+      t(4);
+      await work('ready', 2, 2);
+      t(5);
+      const alerts = async () => (await viewSalon(visit.waiter)).ready_item_alerts;
+      expect(await alerts()).toMatchObject([{ order_item_id, servable_quantity: 3, wait_ms: 300000, is_delayed: true }]);
+
+      t(7);
+      const { session_id, assignment_revision, service_revision, version } = (await alerts())[0];
+      const res = await delivery.POST(staffRequest('orders/deliver', visit.waiter, 'POST', {
+        session_id, assignment_revision, service_revision, version, order_id: orderId, order_item_id,
+        quantity: 1, operation_id: randomUUID(),
+      }));
+      expect(res.status).toBe(200);
+      t(8);
+      expect(await alerts()).toMatchObject([{ order_item_id, servable_quantity: 2, wait_ms: 240000, is_delayed: false }]);
+
+      const { data: currentSettings } = await (await settings.GET(staffRequest('admin/settings', visit.admin))).json();
+      expect(currentSettings.service_delay_minutes).toBe(5);
+      const updateThreshold = (actor: string, service_delay_minutes?: number) =>
+        settings.PATCH(staffRequest('admin/settings', actor, 'PATCH', { ...currentSettings, service_delay_minutes }));
+      expect((await updateThreshold((await setup()).admin, 4)).status).toBe(404);
+      expect((await updateThreshold(visit.admin, 0)).status).toBe(400);
+      expect((await updateThreshold(visit.admin, 4)).status).toBe(200);
+      expect((await updateThreshold(visit.admin)).status).toBe(200);
+      expect(await alerts()).toMatchObject([{ order_item_id, servable_quantity: 2, wait_ms: 240000, is_delayed: true }]);
+
+      const reassigned = await tables.PATCH(staffRequest('admin/tables', visit.admin, 'PATCH', {
+        id: visit.table, assigned_waiter_id: visit.nextWaiter,
+      }));
+      expect(reassigned.status).toBe(200);
+      expect(await alerts()).toEqual([]);
+      t(9);
+      const { ready_item_alerts: [received] } = await viewSalon(visit.nextWaiter);
+      expect(received).toMatchObject({ order_item_id, servable_quantity: 2, wait_ms: 300000, is_delayed: true });
+      const confirmLatest = await delivery.POST(staffRequest('orders/deliver', visit.nextWaiter, 'POST', {
+        session_id, order_id: orderId, order_item_id, assignment_revision: received.assignment_revision,
+        service_revision: received.service_revision, version: received.version, quantity: 2, operation_id: randomUUID(),
+      }));
+      expect(confirmLatest.status).toBe(200);
+      const confirmation = await confirmLatest.json();
+      expect((await viewSalon(visit.nextWaiter)).ready_item_alerts).toEqual([]);
+      t(20);
+      const restored = await correction.POST(staffRequest('orders/corrections', visit.nextWaiter, 'POST', {
+        session_id, order_id: orderId, order_item_id, assignment_revision: received.assignment_revision,
+        kind: 'delivery', version: confirmation.item.version, delivery_event_id: confirmation.delivery.id,
+        quantity: 1, reason: 'Una unidad no salió', operation_id: randomUUID(),
+      }));
+      expect(restored.status).toBe(200);
+      expect((await viewSalon(visit.nextWaiter)).ready_item_alerts).toMatchObject([
+        { order_item_id, servable_quantity: 1, wait_ms: 300000, is_delayed: true },
+      ]);
+
+      t(21);
+      const { item: returned } = await restored.json();
+      const rework = await correction.POST(staffRequest('orders/corrections', visit.cook, 'POST', {
+        session_id, order_id: orderId, order_item_id, kind: 'preparation', version: returned.version,
+        quantity: 1, reason: 'Falta cocción', operation_id: randomUUID(),
+      }));
+      expect(rework.status).toBe(200);
+      expect((await viewSalon(visit.nextWaiter)).ready_item_alerts).toEqual([]);
+      t(23);
+      const { item: reworked } = await rework.json();
+      await work('ready', reworked.version, 1);
+      t(24);
+      expect((await viewSalon(visit.nextWaiter)).ready_item_alerts).toMatchObject([
+        { order_item_id, servable_quantity: 1, wait_ms: 420000, is_delayed: true },
+      ]);
+    } finally {
+      clock.time = null;
+    }
+  });
+
+  it('runs a complete course clock only while the whole course can be served', async () => {
+    const t = (minutes: number) => { clock.time = new Date(Date.UTC(2026, 7, 28, 0, minutes)); };
+    try {
+      t(0);
+      const visit = await setup();
+      const addCourse = await courses.POST(staffRequest('admin/menu/service-courses', visit.admin, 'POST', { name: 'Fuertes' }));
+      expect(addCourse.status).toBe(201);
+      const { data: { id: mains } } = await addCourse.json();
+      const menuItems = [
+        await addDish(visit, 'Entrada'), await addDish(visit, 'Arroz', mains),
+        await addDish(visit, 'Pescado', mains), await addDish(visit, 'Papa', mains),
+      ];
+      const order_id = await placeOrder(visit.token, menuItems);
+      const session_id = visit.session;
+      const context = { order_id, session_id, assignment_revision: '0' };
+      const floor = () => viewSalon(visit.waiter);
+      const getOrder = async () => (await floor()).data[0].active_orders[0];
+      const courseAlerts = async () => (await floor()).ready_course_alerts;
+      const initial = await getOrder();
+      const line = (name: string) => initial.items.find((item: { item_name: string }) => item.item_name === name).order_item_id as string;
+      const starter = line('Entrada');
+      const rice = line('Arroz');
+      const fish = line('Pescado');
+      const potato = line('Papa');
+      const work = async (item_id: string, status: string, version: number, reason?: string) => {
+        const response = await kitchen.POST(staffRequest('kds/update', visit.cook, 'POST', {
+          session_id, item_id, status, version, reason, operation_id: randomUUID(),
+        }));
+        expect(response.status).toBe(200);
+      };
+      const confirm = async (service_course_id: string) => {
+        const response = await delivery.POST(staffRequest('orders/deliver', visit.waiter, 'POST', {
+          ...context, service_course_id, service_revision: (await getOrder()).service_revision, operation_id: randomUUID(),
+        }));
+        expect(response.status).toBe(200);
+        return response.json();
+      };
+      for (const id of [starter, rice, fish, potato]) await work(id, 'preparing', 0);
+      await work(starter, 'ready', 1);
+      await work(rice, 'ready', 1);
+      t(2);
+      expect((await floor()).ready_item_alerts).toMatchObject([{ order_item_id: starter, wait_ms: 120000 }]);
+      const changed = await mode.PATCH(staffRequest('orders/delivery-mode', visit.waiter, 'PATCH', {
+        ...context, service_revision: (await getOrder()).service_revision, delivery_mode: 'by_course', operation_id: randomUUID(),
+      }));
+      expect(changed.status).toBe(200);
+
+      t(3);
+      expect(await courseAlerts()).toMatchObject([{ service_course_name: 'General', wait_ms: 60000 }]);
+      const { deliveries: [served] } = await confirm(visit.restaurant);
+      expect(await courseAlerts()).toEqual([]);
+
+      t(4);
+      const batchReady = (version: number) => kitchenBulk.POST(staffRequest('kds/bulk', visit.cook, 'POST', {
+        items: [{ session_id, item_id: fish, version: 1 }, { session_id, item_id: potato, version }],
+        status: 'ready', operation_id: randomUUID(),
+      }));
+      expect((await batchReady(0)).status).toBe(409);
+      expect(await courseAlerts()).toEqual([]);
+      expect((await batchReady(1)).status).toBe(200);
+      t(9);
+      expect(await courseAlerts()).toMatchObject([{ service_course_id: mains, servable_quantity: 3, wait_ms: 300000, is_delayed: true }]);
+      const corrected = await correction.POST(staffRequest('orders/corrections', visit.waiter, 'POST', {
+        ...context, kind: 'delivery', order_item_id: starter, version: served.item.version,
+        delivery_event_id: served.delivery.id, quantity: 1, reason: 'Se confirmó por error', operation_id: randomUUID(),
+      }));
+      expect(corrected.status).toBe(200);
+      t(12);
+      expect(await courseAlerts()).toMatchObject([{ service_course_name: 'General', wait_ms: 240000 }]);
+      await confirm(visit.restaurant);
+      expect(await courseAlerts()).toMatchObject([{ service_course_id: mains, wait_ms: 300000 }]);
+
+      t(13);
+      const needsWork = await correction.POST(staffRequest('orders/corrections', visit.cook, 'POST', {
+        ...context, kind: 'preparation', order_item_id: rice, version: 2,
+        quantity: 1, reason: 'Falta cocción', operation_id: randomUUID(),
+      }));
+      expect(needsWork.status).toBe(200);
+      expect(await courseAlerts()).toEqual([]);
+      t(16);
+      await work(rice, 'cancelled', 3, 'Ingrediente agotado');
+      t(17);
+      expect(await courseAlerts()).toMatchObject([{ service_course_id: mains, servable_quantity: 2, wait_ms: 420000 }]);
+      await confirm(mains);
+      expect(await courseAlerts()).toEqual([]);
+    } finally {
+      clock.time = null;
+    }
+  });
 
   it('preserves the course, course order, and separate notes captured at checkout when the catalog changes', async () => {
     const visit = await setup();

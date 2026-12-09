@@ -2,10 +2,12 @@ import type { PoolClient } from 'pg';
 import type { StaffSession } from '@/lib/auth';
 import {
   assertServiceActor, assertSessionCanChange, isServiceId, isServiceQuantity, isServiceVersion,
-  lockDeliverySessions, lockServiceItem, readServiceReceipt, recordServiceEvent, ServiceError,
+  lockDeliverySessions, lockServiceOrder, readServiceReceipt, recordServiceEvent, ServiceError,
   serviceItemColumns, writeServiceReceipt, type ServiceItem,
 } from '@/lib/deliveries';
 import { cancelServiceItem } from '@/lib/service-cancellation';
+import { readServiceWaitClock } from '@/lib/service-wait-clock';
+import { saveServiceWaits } from '@/lib/service-waits';
 
 const priorities = ['normal', 'high', 'urgent'] as const;
 type KitchenPriority = (typeof priorities)[number];
@@ -39,13 +41,9 @@ export function parseKitchenChange(value: Record<string, unknown>): KitchenChang
   return null;
 }
 
-async function changeKitchenItem(client: PoolClient, staff: StaffSession, target: KitchenTarget, change: KitchenChange, operationId: string, bulk: boolean) {
-  const current = await lockServiceItem(client, staff.restaurantId, target.session_id, target.item_id);
-  if (current.version !== target.version || current.pending_quantity === 0) {
-    throw new ServiceError(409, 'El platillo ya cambió. Actualiza cocina');
-  }
+async function changeKitchenItem(client: PoolClient, staff: StaffSession, current: ServiceItem, change: KitchenChange, operationId: string, bulk: boolean, occurredAt: Date) {
   if ('status' in change && change.status === 'cancelled') {
-    return cancelServiceItem(client, staff, current, change.quantity ?? current.pending_quantity, change.reason, operationId);
+    return cancelServiceItem(client, staff, current, change.quantity ?? current.pending_quantity, change.reason, operationId, occurredAt);
   }
 
   let status = current.kitchen_status;
@@ -83,7 +81,7 @@ async function changeKitchenItem(client: PoolClient, staff: StaffSession, target
     [status, priority, ready, current.id, staff.restaurantId],
   );
   await recordServiceEvent(client, staff, {
-    item, eventType, metadata,
+    item, eventType, metadata, occurredAt,
     fromStatus: 'priority' in change ? current.priority : current.kitchen_status,
     toStatus: 'priority' in change ? item.priority : item.kitchen_status,
   });
@@ -107,9 +105,41 @@ export async function updateKitchenItems(client: PoolClient, staff: StaffSession
   if (receipt) return receipt;
 
   for (const session of sessions.values()) assertSessionCanChange(session);
-  const items = [];
-  for (const target of sorted) {
-    items.push(await changeKitchenItem(client, staff, target, change, operationId, bulk));
+  const { rows: orderIds } = await client.query<{ order_id: string; session_id: string }>(
+    `SELECT DISTINCT oi.order_id, o.session_id
+     FROM order_items oi JOIN orders o ON o.id = oi.order_id AND o.restaurant_id = oi.restaurant_id
+     WHERE oi.restaurant_id = $1 AND oi.id = ANY($2::uuid[]) AND o.session_id = ANY($3::uuid[])
+     ORDER BY oi.order_id`,
+    [staff.restaurantId, sorted.map((target) => target.item_id), sessionIds],
+  );
+  const orders = new Map<string, Awaited<ReturnType<typeof lockServiceOrder>> & { sessionId: string }>();
+  const linesById = new Map<string, ServiceItem>();
+  for (const { order_id, session_id } of orderIds) {
+    const locked = await lockServiceOrder(client, staff.restaurantId, session_id, order_id);
+    orders.set(order_id, { ...locked, sessionId: session_id });
+    for (const line of locked.lines) linesById.set(line.id, line);
+  }
+  const currentLines = sorted.map((target) => {
+    const line = linesById.get(target.item_id);
+    if (!line || orders.get(line.order_id)?.sessionId !== target.session_id) {
+      throw new ServiceError(409, 'El platillo no está disponible en esta sesión');
+    }
+    if (line.version !== target.version || line.pending_quantity === 0) {
+      throw new ServiceError(409, 'El platillo ya cambió. Actualiza cocina');
+    }
+    return line;
+  });
+
+  const occurredAt = await readServiceWaitClock(client);
+  const items: ServiceItem[] = [];
+  for (const line of currentLines) {
+    items.push(await changeKitchenItem(client, staff, line, change, operationId, bulk, occurredAt));
+  }
+  if ('status' in change && (change.status === 'ready' || change.status === 'cancelled')) {
+    for (const [id, { order, lines }] of orders) {
+      const changes = items.filter((item) => item.order_id === id).map((item) => ({ item }));
+      await saveServiceWaits(client, id, order.waits, order.delivery_mode, lines, changes, occurredAt);
+    }
   }
   const response = bulk
     ? { success: true, updated: items.length, items }

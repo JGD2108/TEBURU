@@ -15,6 +15,38 @@ async function signIn(page: Page, role: string) {
   await expect(page).toHaveURL(/\/admin$/);
 }
 
+test('the administrator can change the salon delay threshold', async ({ page }) => {
+  const { email, password } = credentials('ADMIN');
+  if ((!email || !password) && process.env.E2E_REQUIRE_FULL === 'true') throw new Error('The admin fixture is required');
+  test.skip(!email || !password, 'A dedicated admin fixture is required');
+
+  await signIn(page, 'ADMIN');
+  await page.getByRole('button', { name: 'Ajustes Globales', exact: true }).click();
+  const threshold = page.getByLabel('Umbral de demora en el salón (minutos)');
+  await expect(threshold).toHaveValue(/^\d+$/);
+  const previous = await threshold.inputValue();
+  const changed = previous === '7' ? '8' : '7';
+  const save = async (value: string) => {
+    await threshold.fill(value);
+    await expect(threshold).toHaveValue(value);
+    const [response] = await Promise.all([
+      page.waitForResponse((request) => request.url().endsWith('/api/admin/settings') && request.request().method() === 'PATCH'),
+      page.getByRole('button', { name: 'Guardar Ajustes Globales' }).click(),
+    ]);
+    expect(response.ok()).toBeTruthy();
+    expect((await response.json()).data.service_delay_minutes).toBe(Number(value));
+  };
+
+  try {
+    await save(changed);
+    await page.reload();
+    await page.getByRole('button', { name: 'Ajustes Globales', exact: true }).click();
+    await expect(threshold).toHaveValue(changed);
+  } finally {
+    await save(previous);
+  }
+});
+
 test('kitchen and waiter correct individual units while preserving the original confirmation', async ({ playwright, browser, page, baseURL }) => {
   const missing = ['ADMIN', 'KITCHEN', 'WAITER'].some((role) => {
     const { email, password } = credentials(role);
@@ -64,8 +96,10 @@ test('kitchen and waiter correct individual units while preserving the original 
     const alerts = waiter.getByRole('region', { name: 'Alertas de platos listos' });
     const alert = alerts.getByRole('article').filter({ hasText: `Mesa ${tableNumber}` });
     await expect(alert).toContainText('2 listas · 2 pendientes', { timeout: 15000 });
+    await expect(alert).toContainText(/\d+ min \d+ s de espera/);
     await alert.getByRole('button', { name: 'Confirmar entrega' }).click();
     await expect(alert).toContainText('1 listas · 1 pendientes');
+    await expect(alert).toContainText(/\d+ min \d+ s de espera/);
     await expect(ticket).toContainText('Servidas 1', { timeout: 15000 });
     await ticket.getByRole('button', { name: 'Devolver a preparación' }).click();
     const preparation = ticket.getByRole('form', { name: 'Devolver a preparación' });

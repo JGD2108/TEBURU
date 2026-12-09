@@ -1,5 +1,7 @@
 import type { PoolClient } from 'pg';
 import type { StaffSession } from '@/lib/auth';
+import type { DeliveryMode, ServiceEligibilityLine } from '@/lib/service-eligibility';
+import type { OrderServiceWaits } from '@/lib/service-waits';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -149,15 +151,26 @@ export const serviceItemColumns = `oi.id, oi.order_id, oi.quantity, oi.ready_qua
   oi.served_quantity, oi.cancelled_quantity, oi.preparing_quantity, oi.servable_quantity,
   oi.pending_quantity, oi.kitchen_status, oi.priority, oi.version`;
 
-export async function lockServiceItem(client: PoolClient, restaurantId: string, sessionId: string, itemId: string) {
-  const { rows } = await client.query<ServiceItem>(
-    `SELECT ${serviceItemColumns}
-     FROM order_items oi JOIN orders o ON o.id = oi.order_id AND o.restaurant_id = oi.restaurant_id
-     WHERE oi.id = $1 AND oi.restaurant_id = $2 AND o.session_id = $3
-     FOR UPDATE OF oi`, [itemId, restaurantId, sessionId],
+export type ServiceOrderLine = ServiceItem & ServiceEligibilityLine;
+
+export async function lockServiceOrder(client: PoolClient, restaurantId: string, sessionId: string, orderId: string) {
+  const { rows: [order] } = await client.query<{
+    status: string; delivery_mode: DeliveryMode; delivery_mode_locked: boolean;
+    service_revision: string; waits: OrderServiceWaits | null;
+  }>(
+    `SELECT o.status, o.delivery_mode, o.delivery_mode_locked, o.service_revision, w.state AS waits
+     FROM orders o LEFT JOIN order_service_waits w ON w.order_id = o.id
+     WHERE o.restaurant_id = $1 AND o.session_id = $2 AND o.id = $3 FOR UPDATE OF o`,
+    [restaurantId, sessionId, orderId],
   );
-  if (!rows[0]) throw new ServiceError(409, 'El platillo no está disponible en esta sesión');
-  return rows[0];
+  if (!order) throw new ServiceError(409, 'El pedido no está disponible en esta sesión');
+  const { rows: lines } = await client.query<ServiceOrderLine>(
+    `SELECT ${serviceItemColumns}, oi.id AS order_item_id,
+       COALESCE(oi.service_course_id, oi.restaurant_id) AS service_course_id, oi.service_course_name, oi.service_course_order
+     FROM order_items oi WHERE oi.restaurant_id = $1 AND oi.order_id = $2 ORDER BY oi.id FOR UPDATE`,
+    [restaurantId, orderId],
+  );
+  return { order, lines };
 }
 
 export async function recordServiceEvent(client: PoolClient, staff: StaffSession, args: {

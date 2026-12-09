@@ -7,8 +7,9 @@ export async function GET(request: Request) {
   const staff = await requireRole(request, 'admin', 'waiter');
   if (isAuthorizationFailure(staff)) return staff;
   try {
-    const { rows } = await query<SalonDeliveryTable>(`
-      SELECT t.id, t.table_number, t.capacity, t.status, t.needs_attention,
+    const { rows } = await query<SalonDeliveryTable & { observed_at?: Date }>(`
+      SELECT statement_timestamp() AS observed_at,
+        t.id, t.table_number, t.capacity, t.status, t.needs_attention, settings.service_delay_minutes,
         t.current_session_id, t.assigned_waiter_id, active_session.assignment_revision,
         active_session.waiter_id AS session_waiter_id, delivery_access.can_serve AS can_manage_delivery,
         ($3 = 'waiter' AND delivery_access.can_serve) AS can_correct_deliveries,
@@ -28,7 +29,7 @@ export async function GET(request: Request) {
             SELECT json_agg(json_build_object(
               'order_id', o.id, 'status', o.status, 'customer_name', su.name,
               'delivery_mode', o.delivery_mode, 'delivery_mode_locked', o.delivery_mode_locked,
-              'service_revision', o.service_revision::text,
+              'service_revision', o.service_revision::text, 'waits', wait.state,
               'items', (
                 SELECT json_agg(json_build_object(
                   'order_item_id', oi.id,
@@ -87,12 +88,14 @@ export async function GET(request: Request) {
               )
             ) ORDER BY o.created_at, o.id)
             FROM orders o JOIN session_users su ON o.user_id = su.id AND su.restaurant_id = t.restaurant_id
+            LEFT JOIN order_service_waits wait ON wait.order_id = o.id
             WHERE o.session_id = t.current_session_id AND o.restaurant_id = t.restaurant_id
               AND active_session.id IS NOT NULL AND o.status <> 'cancelled'
           ), '[]'::json)
           ELSE '[]'::json
         END AS active_orders
       FROM tables t
+      LEFT JOIN restaurant_settings settings ON settings.restaurant_id = t.restaurant_id
       LEFT JOIN sessions active_session ON active_session.id = t.current_session_id
         AND active_session.restaurant_id = t.restaurant_id AND active_session.status = 'active'
       CROSS JOIN LATERAL (
@@ -116,7 +119,13 @@ export async function GET(request: Request) {
       WHERE t.restaurant_id = $2
       ORDER BY t.table_number ASC;
     `, [staff.userId, staff.restaurantId, staff.role]);
-    return NextResponse.json({ success: true, data: rows, ...projectReadyAlerts(rows) });
+    const alerts = projectReadyAlerts(rows, rows[0]?.observed_at ?? new Date());
+    for (const table of rows) {
+      delete table.observed_at;
+      delete table.service_delay_minutes;
+      for (const order of table.active_orders) delete order.waits;
+    }
+    return NextResponse.json({ success: true, data: rows, ...alerts });
   } catch (error: unknown) {
     console.error('Salon API error:', error);
     return NextResponse.json({ error: 'No se pudo cargar el salón' }, { status: 500 });

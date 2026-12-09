@@ -3,9 +3,11 @@ import type { StaffSession } from '@/lib/auth';
 import {
   assertDeliveryAssignment, assertServiceActor, assertSessionCanChange,
   isServiceId, isServiceQuantity, isServiceRevision, isServiceVersion,
-  lockDeliverySessions, lockServiceItem, readServiceReceipt, recordServiceEvent, ServiceError,
+  lockDeliverySessions, lockServiceOrder, readServiceReceipt, recordServiceEvent, ServiceError,
   serviceItemColumns, writeServiceReceipt, type ServiceItem,
 } from '@/lib/deliveries';
+import { readServiceWaitClock } from '@/lib/service-wait-clock';
+import { saveServiceWaits } from '@/lib/service-waits';
 
 export function parseServiceCorrection(payload: Record<string, unknown>) {
   const { kind, order_id, order_item_id, session_id, version, operation_id, quantity, reason } = payload;
@@ -29,7 +31,7 @@ export function parseServiceCorrection(payload: Record<string, unknown>) {
 
 type ServiceCorrection = NonNullable<ReturnType<typeof parseServiceCorrection>>;
 
-async function returnToPreparation(client: PoolClient, staff: StaffSession, current: ServiceItem, correction: ServiceCorrection) {
+async function returnToPreparation(client: PoolClient, staff: StaffSession, current: ServiceItem, correction: ServiceCorrection, occurredAt: Date) {
   const { quantity, operation_id, reason } = correction;
   if (quantity > current.servable_quantity) {
     throw new ServiceError(409, 'Solo puedes devolver a preparación unidades listas y sin servir');
@@ -46,14 +48,14 @@ async function returnToPreparation(client: PoolClient, staff: StaffSession, curr
     [quantity, current.id, staff.restaurantId],
   );
   const event = await recordServiceEvent(client, staff, {
-    item, eventType: 'item_preparation_corrected',
+    item, eventType: 'item_preparation_corrected', occurredAt,
     fromStatus: current.kitchen_status, toStatus: item.kitchen_status,
     metadata: { operation_id, reason, quantity, previous_ready_quantity: current.ready_quantity, ready_quantity: item.ready_quantity },
   });
   return { item, event };
 }
 
-async function returnToPending(client: PoolClient, staff: StaffSession, current: ServiceItem, correction: Extract<ServiceCorrection, { kind: 'delivery' }>) {
+async function returnToPending(client: PoolClient, staff: StaffSession, current: ServiceItem, correction: Extract<ServiceCorrection, { kind: 'delivery' }>, occurredAt: Date) {
   const { quantity, operation_id, reason, delivery_event_id } = correction;
   const { rows: [original] } = await client.query<{ correctable_quantity: number }>(
     `SELECT (delivery.metadata->>'quantity')::int - COALESCE((
@@ -81,7 +83,7 @@ async function returnToPending(client: PoolClient, staff: StaffSession, current:
     [quantity, current.id, staff.restaurantId],
   );
   const event = await recordServiceEvent(client, staff, {
-    item, eventType: 'item_delivery_corrected',
+    item, eventType: 'item_delivery_corrected', occurredAt,
     metadata: {
       delivery_event_id, operation_id, reason, quantity,
       previous_served_quantity: current.served_quantity, served_quantity: item.served_quantity,
@@ -106,14 +108,19 @@ export async function applyServiceCorrection(client: PoolClient, staff: StaffSes
   if (receipt) return receipt;
 
   assertSessionCanChange(session);
-  const current = await lockServiceItem(client, staff.restaurantId, session_id, order_item_id);
-  if (current.order_id !== order_id || current.version !== version) {
+  const { order, lines } = await lockServiceOrder(client, staff.restaurantId, session_id, order_id);
+  const current = lines.find((line) => line.id === order_item_id);
+  if (!current || current.version !== version) {
     throw new ServiceError(409, 'Cambió el saldo del platillo. Actualiza la vista');
   }
 
+  const occurredAt = await readServiceWaitClock(client);
   const { item, event } = correction.kind === 'preparation'
-    ? await returnToPreparation(client, staff, current, correction)
-    : await returnToPending(client, staff, current, correction);
+    ? await returnToPreparation(client, staff, current, correction, occurredAt)
+    : await returnToPending(client, staff, current, correction, occurredAt);
+  await saveServiceWaits(client, order_id, order.waits, order.delivery_mode, lines, [{
+    item, ...(correction.kind === 'delivery' && { correctedDeliveryEventId: correction.delivery_event_id }),
+  }], occurredAt);
   const response = {
     success: true, session_id, order_id, item,
     correction: {

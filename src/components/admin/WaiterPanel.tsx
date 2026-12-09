@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { staffFetch } from '@/lib/api-client';
 import type { ClosureBalance } from '@/lib/table-operations-types';
-import type { DeliveryAlert, ReadyCourseAlert, ReadyItemAlert } from '@/lib/ready-item-alerts';
+import { byLongestServiceWait, type DeliveryAlert, type ReadyCourseAlert, type ReadyItemAlert } from '@/lib/ready-item-alerts';
 import { supabase } from '@/lib/supabase';
 import type { DeliveryMode } from '@/lib/service-eligibility';
 import ServiceCancellation from './ServiceCancellation';
@@ -32,6 +32,14 @@ const orderStatusLabel = (status?: string | null) => ({ pending: 'Pendiente', pr
 
 const alertKey = (alert: DeliveryAlert) => alert.kind === 'item' ? alert.order_item_id : `${alert.order_id}:${alert.service_course_id}`;
 const deliveryModeLabel: Record<DeliveryMode, string> = { as_ready: 'A medida que estén listos', by_course: 'Por tiempo de servicio' };
+
+function ServiceWaitLabel({ alert }: { alert: DeliveryAlert }) {
+  const seconds = Math.floor(alert.wait_ms / 1000);
+  return <span style={{ color: alert.is_delayed ? '#ffd083' : 'var(--text-muted)' }}>
+    {alert.is_delayed && <strong>Demora · </strong>}
+    {Math.floor(seconds / 60)} min {seconds % 60} s de espera
+  </span>;
+}
 
 function DeliveryConfirmation({ alert, disabled, onConfirm }: {
   alert: DeliveryAlert;
@@ -89,7 +97,7 @@ export default function WaiterPanel({ role, restaurantId }: { role: 'admin' | 'w
       if (!res.ok) throw new Error(payload.error || 'No se pudo actualizar el salón');
       if (load !== latestLoad.current) return;
       if (Array.isArray(payload.data)) { setTables(payload.data); setSyncError(null); }
-      const nextAlerts = [...(payload.ready_item_alerts ?? []), ...(payload.ready_course_alerts ?? [])];
+      const nextAlerts = [...(payload.ready_item_alerts ?? []), ...(payload.ready_course_alerts ?? [])].sort(byLongestServiceWait);
       if (nextAlerts.some((alert) => !seenAlertIds.current.has(alertKey(alert)))) setAlertsOpen(true);
       seenAlertIds.current = new Set(nextAlerts.map(alertKey));
       setReadyAlerts(nextAlerts);
@@ -255,8 +263,10 @@ export default function WaiterPanel({ role, restaurantId }: { role: 'admin' | 'w
   };
 
   if (loading && tables.length === 0) return <div>Cargando salón...</div>;
+  const alertColor = readyAlerts.some((alert) => alert.is_delayed) ? '#ffd083' : '#2ed573';
+
   return <div className="animate-fade-up">
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: '20px' }}><div><h2 style={{ fontSize: '2rem', marginBottom: '8px' }}>Salón y Mesas</h2><p style={{ color: 'var(--text-muted)' }}>Consulta todo el salón y toma únicamente las mesas sin responsable.</p></div><div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}><button className="btn-secondary" onClick={() => setAlertsOpen((open) => !open)} aria-expanded={alertsOpen} aria-label={`${readyAlerts.length} alertas de platos listos`} style={{ display: 'flex', alignItems: 'center', gap: '8px', borderColor: readyAlerts.length ? '#2ed573' : undefined, color: readyAlerts.length ? '#2ed573' : undefined }}><BellRing size={18} /> Listos <strong style={{ background: readyAlerts.length ? '#2ed573' : 'rgba(255,255,255,.12)', color: readyAlerts.length ? '#102217' : 'inherit', borderRadius: '999px', minWidth: '22px', textAlign: 'center' }}>{readyAlerts.length}</strong></button><button className="btn-secondary" onClick={() => void loadTables()} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><RefreshCw size={18} /> Actualizar</button></div></div>
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: '20px' }}><div><h2 style={{ fontSize: '2rem', marginBottom: '8px' }}>Salón y Mesas</h2><p style={{ color: 'var(--text-muted)' }}>Consulta todo el salón y toma únicamente las mesas sin responsable.</p></div><div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}><button className="btn-secondary" onClick={() => setAlertsOpen((open) => !open)} aria-expanded={alertsOpen} aria-label={`${readyAlerts.length} alertas de platos listos`} style={{ display: 'flex', alignItems: 'center', gap: '8px', borderColor: readyAlerts.length ? alertColor : undefined, color: readyAlerts.length ? alertColor : undefined }}><BellRing size={18} /> Listos <strong style={{ background: readyAlerts.length ? alertColor : 'rgba(255,255,255,.12)', color: readyAlerts.length ? '#102217' : 'inherit', borderRadius: '999px', minWidth: '22px', textAlign: 'center' }}>{readyAlerts.length}</strong></button><button className="btn-secondary" onClick={() => void loadTables()} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><RefreshCw size={18} /> Actualizar</button></div></div>
     {syncError && <div role="status" style={{ marginBottom: '12px', padding: '10px 12px', borderRadius: '8px', color: '#ffd083', background: 'rgba(255,165,2,.1)', border: '1px solid #ffa502' }}>La sincronización se reintentará automáticamente: {syncError}</div>}
     {assignmentNotices.length > 0 && <div role="status" style={{ marginBottom: '12px', padding: '12px 14px', borderRadius: '8px', color: '#dfffea', background: 'rgba(46,213,115,.12)', border: '1px solid #2ed573', display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center' }}><span>La responsabilidad de {assignmentNotices.length} mesa(s) cambió. Revisa el salón.</span><button className="btn-secondary" onClick={() => void acknowledgeAssignmentNotices()}>Marcar como leídas</button></div>}
     {checkoutFeedback && <div role="status" style={{ marginBottom: 12 }}>
@@ -271,11 +281,13 @@ export default function WaiterPanel({ role, restaurantId }: { role: 'admin' | 'w
         <button className="btn-secondary" onClick={() => setAlertsOpen(false)} aria-label="Cerrar alertas"><X size={16} /></button>
       </div>
       {readyAlerts.length ? <div style={{ display: 'grid', gap: 8 }}>
-        {readyAlerts.map((alert) => <article key={alertKey(alert)} style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: 10, borderRadius: 8, background: 'var(--bg-surface)' }}>
+        {readyAlerts.map((alert) => <article key={alertKey(alert)} style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: 10, borderRadius: 8, background: 'var(--bg-surface)',
+          border: alert.is_delayed ? '1px solid #ffa502' : '1px solid transparent' }}>
           <div>
             <strong>Mesa {alert.table_number}</strong> · {alert.kind === 'course' ? alert.service_course_name : alert.item_name} · {alert.servable_quantity} listas
             {alert.kind === 'item' ? ` · ${alert.pending_quantity} pendientes`
               : <div>{alert.lines.map(({ item_name, quantity }) => `${quantity}× ${item_name}`).join(', ')}</div>}
+            <div><ServiceWaitLabel alert={alert} /></div>
           </div>
           <DeliveryConfirmation alert={alert} disabled={deliveryDisabled} onConfirm={confirmDelivery} />
         </article>)}
@@ -310,6 +322,7 @@ export default function WaiterPanel({ role, restaurantId }: { role: 'admin' | 'w
                 {readyAlerts.filter((entry) => entry.kind === 'course' && entry.order_id === order.order_id).map((alert) =>
                   <div key={alertKey(alert)} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 8 }}>
                     <strong>{alert.service_course_name} · {alert.servable_quantity} listas</strong>
+                    <ServiceWaitLabel alert={alert} />
                     <DeliveryConfirmation alert={alert} disabled={deliveryDisabled} onConfirm={confirmDelivery} />
                   </div>,
                 )}
@@ -334,7 +347,10 @@ export default function WaiterPanel({ role, restaurantId }: { role: 'admin' | 'w
                           itemName={item.item_name ?? item.menu_item ?? 'Platillo'}
                           version={item.version} pending={item.pending_quantity} disabled={deliveryDisabled} onChanged={loadTables}
                         />}
-                      {alert && <DeliveryConfirmation alert={alert} disabled={deliveryDisabled} onConfirm={confirmDelivery} />}
+                      {alert && <div>
+                        <ServiceWaitLabel alert={alert} />
+                        <DeliveryConfirmation alert={alert} disabled={deliveryDisabled} onConfirm={confirmDelivery} />
+                      </div>}
                       {item.delivery_history && item.delivery_history.length > 0 && <DeliveryHistory
                         entries={item.delivery_history} target={correctionTarget}
                         disabled={deliveryDisabled} onChanged={loadTables}

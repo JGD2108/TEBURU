@@ -6,6 +6,7 @@ test('staff agrees on partial seating and adds a table to the same reservation s
   let partySize = 2;
   let seated = 0;
   let sessionId: string | null = null;
+  let waitingSince: string | null = null;
   let extraTableAvailable = false;
   let attached: unknown;
   await page.addInitScript(() => localStorage.setItem('sb-example-auth-token', JSON.stringify({
@@ -19,6 +20,7 @@ test('staff agrees on partial seating and adds a table to the same reservation s
     reservations: [{
       id: 'reservation', customer_name: 'María', party_size: partySize, status: 'arrived',
       starts_at: '2026-12-09T18:00:00Z', ends_at: '2026-12-09T19:00:00Z',
+      waiting_since: waitingSince,
       session_opened: Boolean(sessionId), active_waiting_count: sessionId ? partySize - seated : 0,
       table_numbers: seated === 5 ? [1, 2] : [1],
     }],
@@ -35,9 +37,11 @@ test('staff agrees on partial seating and adds a table to the same reservation s
     }
     const body = route.request().postDataJSON();
     if (body.action === 'resize_party') partySize = body.party_size;
+    if (body.action === 'wait') waitingSince = '2026-12-09T18:00:00Z';
     if (body.action === 'seat') {
       expect(body).toMatchObject({ id: 'reservation', table_ids: [initialTable.id], initially_seated: 2 });
       sessionId = 'same-session';
+      waitingSince = null;
       seated = body.initially_seated;
       await route.fulfill({ json: { data: { session_id: sessionId, session_access_code: '456789', table_numbers: [1] } } });
       return;
@@ -57,7 +61,9 @@ test('staff agrees on partial seating and adds a table to the same reservation s
   await dialog.getByRole('button', { name: 'Guardar cantidad' }).click();
   await expect(dialog.getByText('No hay una combinación disponible para todo el grupo.')).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'El grupo acepta y abre sesión' })).toBeDisabled();
-  await expect(dialog.getByRole('button', { name: 'El grupo sigue esperando' })).toBeEnabled();
+  await dialog.getByRole('button', { name: 'El grupo sigue esperando' }).click();
+  await expect(page.getByText('En espera', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Ajustar cantidad y mesas' }).click();
   await dialog.getByRole('checkbox', { name: /Mesa 1/ }).check();
   await dialog.getByRole('button', { name: 'El grupo acepta sentar a 2 personas' }).click();
   await expect(page.getByText('3 personas esperan mesa')).toBeVisible();

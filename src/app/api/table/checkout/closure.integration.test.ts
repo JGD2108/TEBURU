@@ -464,7 +464,7 @@ describe.skipIf(!databaseUrl)('closing a visit in PostgreSQL', () => {
     const update = (action: Record<string, unknown>) =>
       updateReservation(request({ id: reservation.id, ...action }, waiter, undefined, 'PATCH'));
     await expectJson(update({ action: 'arrive' }));
-    await expectJson(update({ action: 'resize_party', party_size: 4 }));
+    await expectJson(update({ action: 'resize_party', party_size: 3 }));
     await expectJson(update({ action: 'seat' }), 409);
     const { data: opened } = await expectJson(update({ action: 'seat', table_ids: [table_id], initially_seated: 2 }));
     const joinParty = (tableId: string, name: string) => join(request({ table_id: tableId, code: opened.session_access_code, name }));
@@ -473,9 +473,14 @@ describe.skipIf(!databaseUrl)('closing a visit in PostgreSQL', () => {
     const seatedGuest = arrivals.find(response => response.status === 200)!;
     const seatedCookie = seatedGuest.headers.get('set-cookie')!.split(';')[0];
     await expectJson(newOrder(opened.session_id, seatedCookie, 1));
+    await expectJson(update({ action: 'resize_party', party_size: 4 }));
     const partial = (await getOverview()).data.reservations.find((item: { id: string }) => item.id === reservation.id);
     expect(partial).toMatchObject({ active_waiting_count: 2, table_numbers: [33] });
 
+    const unrelated = await newVisit([companion]);
+    await expectJson(update({ action: 'add_session_tables', table_ids: [companion] }), 409);
+    expect((await getGuestSession(companion, unrelated.cookie)).status).toBe(200);
+    await expectJson(close(request({ table_id: companion, session_id: unrelated.session_id, operation_id: randomUUID() }, admin)));
     const { data: expanded } = await expectJson(update({ action: 'add_session_tables', table_ids: [companion] }));
     expect(expanded).toMatchObject({ session_id: opened.session_id, table_numbers: [33, 34], seated_count: 4, waiting_count: 0 });
     const nextGuest = await joinParty(companion, 'Sofía');

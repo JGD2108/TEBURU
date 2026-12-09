@@ -189,7 +189,7 @@ export async function createOrUpdateReservation(client: PoolClient, staff: Staff
     const authorized = await client.query(`SELECT 1 FROM tables WHERE restaurant_id = $1 AND id = ANY($2::uuid[]) AND assigned_waiter_id = $3 HAVING count(*) = $4`, [staff.restaurantId, ids, staff.userId, ids.length]);
     if (!authorized.rowCount) throw new TableOperationError('FORBIDDEN');
   }
-  const overlap = await client.query(`SELECT 1 FROM table_reservations r JOIN reservation_tables rt ON rt.reservation_id = r.id WHERE r.restaurant_id = $1 AND rt.table_id = ANY($2::uuid[]) AND r.status IN ('pending', 'confirmed') AND r.starts_at < $3 AND r.ends_at > $4 ${reservationId ? 'AND r.id <> $5' : ''} LIMIT 1`, reservationId ? [staff.restaurantId, ids, endsAt, startsAt, reservationId] : [staff.restaurantId, ids, endsAt, startsAt]);
+  const overlap = await client.query(`SELECT 1 FROM table_reservations r JOIN reservation_tables rt ON rt.reservation_id = r.id WHERE r.restaurant_id = $1 AND rt.table_id = ANY($2::uuid[]) AND r.status IN ('pending', 'confirmed', 'arrived') AND r.starts_at < $3 AND r.ends_at > $4 ${reservationId ? 'AND r.id <> $5' : ''} LIMIT 1`, reservationId ? [staff.restaurantId, ids, endsAt, startsAt, reservationId] : [staff.restaurantId, ids, endsAt, startsAt]);
   if (overlap.rowCount) throw new TableOperationError('RESERVATION_CONFLICT');
   let id = reservationId;
   const reservationCode = reservationId ? null : code();
@@ -242,7 +242,7 @@ export async function evaluateReservationLifecycle(client: PoolClient, restauran
       SELECT r.id FROM table_reservations r
       JOIN restaurant_settings rs ON rs.restaurant_id = r.restaurant_id
       WHERE r.restaurant_id = $1 AND r.status IN ('pending', 'confirmed')
-        AND now() >= r.starts_at + rs.reservation_no_show_minutes * interval '1 minute'
+        AND now() > r.starts_at + rs.reservation_no_show_minutes * interval '1 minute'
       FOR UPDATE OF r
     )
     UPDATE table_reservations r SET status = 'no_show', no_show_at = now(), released_at = now(), updated_at = now()
@@ -274,26 +274,22 @@ export async function evaluateReservationLifecycle(client: PoolClient, restauran
 export async function changeReservationStatus(client: PoolClient, staff: StaffSession, reservationId: string, action: 'confirm' | 'arrive' | 'cancel' | 'no_show' | 'release') {
   parseUuid(reservationId, 'id');
   const reservation = await client.query<{ id: string; status: string; table_ids: string[] }>(`
-    SELECT r.id, r.status, array_agg(rt.table_id) AS table_ids
-    FROM table_reservations r JOIN reservation_tables rt ON rt.reservation_id = r.id
-    WHERE r.id = $1 AND r.restaurant_id = $2 GROUP BY r.id FOR UPDATE`, [reservationId, staff.restaurantId]);
+    SELECT r.id, r.status, ARRAY(SELECT rt.table_id FROM reservation_tables rt WHERE rt.reservation_id = r.id) AS table_ids
+    FROM table_reservations r
+    WHERE r.id = $1 AND r.restaurant_id = $2 FOR UPDATE`, [reservationId, staff.restaurantId]);
   if (!reservation.rowCount) throw new TableOperationError('RESERVATION_NOT_FOUND');
   const current = reservation.rows[0];
+  const allowedStates: Record<typeof action, string[]> = {
+    confirm: ['pending'], arrive: ['pending', 'confirmed'], cancel: ['pending', 'confirmed'],
+    no_show: ['pending', 'confirmed'], release: ['arrived'],
+  };
+  if (!allowedStates[action]?.includes(current.status)) throw new TableOperationError('RESERVATION_STATE_INVALID');
   if (staff.role === 'waiter') {
     const authorized = await client.query(`SELECT 1 FROM tables WHERE restaurant_id = $1 AND id = ANY($2::uuid[]) AND assigned_waiter_id = $3 HAVING count(*) = $4`, [staff.restaurantId, current.table_ids, staff.userId, current.table_ids.length]);
     if (!authorized.rowCount) throw new TableOperationError('FORBIDDEN');
   }
   const next = action === 'confirm' ? 'confirmed' : action === 'arrive' ? 'arrived' : action === 'cancel' ? 'cancelled' : action === 'no_show' ? 'no_show' : action === 'release' ? 'completed' : current.status;
-  if (action !== 'release' && (current.status === 'cancelled' || current.status === 'completed' || current.status === 'no_show')) throw new TableOperationError('RESERVATION_STATE_INVALID');
   const updated = await client.query(`UPDATE table_reservations SET status = $1, arrived_at = CASE WHEN $2 = 'arrive' THEN now() ELSE arrived_at END, cancelled_at = CASE WHEN $2 = 'cancel' THEN now() ELSE cancelled_at END, cancelled_by = CASE WHEN $2 = 'cancel' THEN $3 ELSE cancelled_by END, no_show_at = CASE WHEN $2 = 'no_show' THEN now() ELSE no_show_at END, released_at = CASE WHEN $2 IN ('no_show','release') THEN now() ELSE released_at END, updated_at = now() WHERE id = $4 AND restaurant_id = $5 RETURNING *`, [next, action, staff.userId, reservationId, staff.restaurantId]);
-  if (action === 'release' || action === 'cancel' || action === 'no_show') {
-    const sessions = await client.query<{ id: string }>(`SELECT DISTINCT s.id FROM sessions s JOIN tables t ON t.current_session_id = s.id AND t.restaurant_id = s.restaurant_id WHERE t.restaurant_id = $1 AND t.id = ANY($2::uuid[]) AND s.status IN ('active', 'paying') FOR UPDATE OF s`, [staff.restaurantId, current.table_ids]);
-    for (const session of sessions.rows) {
-      await client.query(`UPDATE sessions SET status = 'closed', ended_at = now(), session_credential_hash = NULL, session_credential_revoked_at = now() WHERE id = $1 AND restaurant_id = $2`, [session.id, staff.restaurantId]);
-      await client.query(`UPDATE guest_access_tokens SET revoked_at = now() WHERE session_id = $1 AND revoked_at IS NULL`, [session.id]);
-      await client.query(`UPDATE tables SET status = 'available', current_session_id = NULL, access_code = NULL, needs_attention = false WHERE restaurant_id = $1 AND current_session_id = $2`, [staff.restaurantId, session.id]);
-    }
-  }
   const operation = action === 'arrive' ? 'reservation_arrived' : action === 'no_show' ? 'reservation_no_show' : action === 'cancel' ? 'reservation_cancelled' : 'reservation_updated';
   await recordTableOperation(client, { restaurantId: staff.restaurantId, actorId: staff.userId, operation, tableIds: current.table_ids, reservationId, next: { status: next, action } });
   return updated.rows[0];

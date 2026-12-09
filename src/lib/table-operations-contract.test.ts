@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { assignGroup, openTables } from '@/lib/table-operations';
+import { assignGroup, changeReservationStatus, openTables } from '@/lib/table-operations';
 
 const waiter = { userId: 'waiter-a', name: 'Ada', restaurantId: 'restaurant-a', role: 'waiter' as const, isPlatformAdmin: false };
 const admin = { ...waiter, role: 'admin' as const };
@@ -11,6 +11,16 @@ function clientWith(results: any[]) {
 }
 
 describe('table operations contracts', () => {
+  it('does not close an unrelated active session when cancelling a reservation', async () => {
+    const client = clientWith([[{ id: '11111111-1111-1111-1111-111111111111', status: 'confirmed', table_ids: ['table-a'] }], [{ status: 'cancelled' }], [{ id: 'unrelated-session' }], [], [], [], []]);
+    await changeReservationStatus(client as never, admin, '11111111-1111-1111-1111-111111111111', 'cancel');
+    expect(client.query.mock.calls.some(([sql]) => typeof sql === 'string' && sql.includes('UPDATE sessions SET status'))).toBe(false);
+  });
+
+  it('does not mark an arrived group as absent', async () => {
+    const client = clientWith([[{ id: '11111111-1111-1111-1111-111111111111', status: 'arrived', table_ids: ['table-a'] }]]);
+    await expect(changeReservationStatus(client as never, admin, '11111111-1111-1111-1111-111111111111', 'no_show')).rejects.toMatchObject({ code: 'RESERVATION_STATE_INVALID' });
+  });
   it('keeps assignment tenant-scoped and updates the whole active group', async () => {
     const client = clientWith([[{ id: 'table-a', table_number: 1, status: 'available', current_session_id: 'session-a', assigned_waiter_id: null }, { id: 'table-b', table_number: 2, status: 'available', current_session_id: 'session-a', assigned_waiter_id: null }], [{ id: 'session-a', waiter_id: null, code: '123456' }], [], []]);
     const result = await assignGroup(client as never, waiter, 'table-a', waiter.userId);

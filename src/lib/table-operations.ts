@@ -12,6 +12,8 @@ type ActiveSession = { id: string; waiter_id: string | null; code: string };
 type SeatingTable = LockedTable & { capacity: number };
 type SeatingReservation = { party_size: number; starts_at: string; status: string; table_ids: string[] };
 type ReservationToSeat = SeatingReservation & { access_code: string | null };
+type ReservationClock = 'now()' | 'statement_timestamp()';
+const qrReservationClock = 'statement_timestamp()';
 const openingOperation = `(operation = 'open' OR (operation = 'reservation_arrived' AND session_id IS NOT NULL))`;
 
 export function parseUuid(value: unknown, field = 'table_id') {
@@ -57,9 +59,9 @@ function staffMayOperate(staff: StaffSession, tables: LockedTable[], session: Ac
   return staff.role === 'admin' || (tables.every((table) => table.assigned_waiter_id === staff.userId) && (!session || session.waiter_id === staff.userId));
 }
 
-export async function hasActiveReservation(client: PoolClient, restaurantId: string, ids: string[], excludeReservationId?: string) {
-  // A scan can wait for a table lock across the start of its protection window.
-  const evaluatedAt = 'statement_timestamp()';
+export async function hasActiveReservation(
+  client: PoolClient, restaurantId: string, ids: string[], excludeReservationId?: string, evaluatedAt: ReservationClock = 'now()',
+) {
   const result = await client.query(
     `SELECT 1 FROM table_reservations r JOIN reservation_tables rt ON rt.reservation_id = r.id
      LEFT JOIN restaurant_settings settings ON settings.restaurant_id = r.restaurant_id
@@ -70,10 +72,6 @@ export async function hasActiveReservation(client: PoolClient, restaurantId: str
     [restaurantId, ids, excludeReservationId ?? null],
   );
   return Boolean(result.rowCount);
-}
-
-async function assertNoReservation(client: PoolClient, restaurantId: string, ids: string[]) {
-  if (await hasActiveReservation(client, restaurantId, ids)) throw new TableOperationError('RESERVATION_ACTIVE');
 }
 
 export async function recordTableOperation(client: PoolClient, args: {
@@ -146,7 +144,10 @@ export async function openTables(client: PoolClient, staff: StaffSession | null,
     if (staff && !staffMayOperate(staff, tables, session)) throw new TableOperationError('FORBIDDEN');
     return { session_id: session.id, code: session.code, session_access_code: session.code, tables, reused: true };
   }
-  await assertNoReservation(client, restaurantId, ids);
+  // A QR request can wait for these locks across the start of the protection window.
+  if (await hasActiveReservation(client, restaurantId, ids, undefined, source === 'qr' ? qrReservationClock : undefined)) {
+    throw new TableOperationError('RESERVATION_ACTIVE');
+  }
   if (tables.some((table) => table.status !== 'available')) throw new TableOperationError('TABLE_UNAVAILABLE');
   if (staff && staff.role === 'waiter' && tables.some((table) => table.assigned_waiter_id !== staff.userId)) throw new TableOperationError('FORBIDDEN');
   const waiterIds = new Set(tables.map((table) => table.assigned_waiter_id));
@@ -255,8 +256,9 @@ export async function enterReservationFromQr(client: PoolClient, tableId: string
   const { rows: [reservation] } = await client.query<ReservationToSeat & { may_open: boolean; may_arrive: boolean }>(`
     SELECT r.status, r.party_size, r.starts_at, r.access_code,
       ARRAY(SELECT table_id FROM reservation_tables WHERE reservation_id = r.id ORDER BY table_id) AS table_ids,
-      statement_timestamp() >= ${protectedReservationStart('r.starts_at')} AS may_open,
-      CASE WHEN r.status = 'arrived' THEN r.ends_at > statement_timestamp()
+      statement_timestamp() >= ${protectedReservationStart('r.starts_at')}
+        AND (r.ends_at > statement_timestamp() OR (r.status = 'arrived' AND r.waiting_since IS NOT NULL)) AS may_open,
+      CASE WHEN r.status = 'arrived' THEN r.ends_at > statement_timestamp() OR r.waiting_since IS NOT NULL
         ELSE r.status IN ('pending', 'confirmed') AND statement_timestamp() <= ${reservationArrivalDeadline('r.starts_at')} END AS may_arrive
     FROM table_reservations r JOIN restaurants venue ON venue.id = r.restaurant_id AND venue.status = 'active'
     LEFT JOIN restaurant_settings settings ON settings.restaurant_id = r.restaurant_id
@@ -279,7 +281,8 @@ export async function enterReservationFromQr(client: PoolClient, tableId: string
   }
   try {
     const opened = await openSeatedReservation(client, {
-      restaurantId, actorId: null, reservationId, reservation, tables: tables.filter(table => reservation.table_ids.includes(table.id)),
+      restaurantId, actorId: null, reservationId, reservation,
+      tables: tables.filter(table => reservation.table_ids.includes(table.id)), evaluatedAt: qrReservationClock,
     });
     return { arrival, sessionId: opened.session_id };
   } catch (error) {
@@ -291,7 +294,9 @@ export async function enterReservationFromQr(client: PoolClient, tableId: string
   }
 }
 
-async function reservationSeatingConflicts(client: PoolClient, restaurantId: string, reservationId: string, ids: string[], startsAt: string) {
+async function reservationSeatingConflicts(
+  client: PoolClient, restaurantId: string, reservationId: string, ids: string[], startsAt: string, evaluatedAt: ReservationClock = 'now()',
+) {
   if (!ids.length) return [];
   const conflicts = await client.query<{ id: string; table_id: string; earlier_wait: boolean }>(`
     SELECT DISTINCT r.id, rt.table_id, (r.status = 'arrived' AND r.waiting_since IS NOT NULL AND r.starts_at < $4::timestamptz) AS earlier_wait
@@ -299,8 +304,8 @@ async function reservationSeatingConflicts(client: PoolClient, restaurantId: str
     LEFT JOIN restaurant_settings settings ON settings.restaurant_id = r.restaurant_id
     WHERE r.restaurant_id = $1 AND r.id <> $2 AND rt.table_id = ANY($3::uuid[])
       AND ((r.status = 'arrived' AND r.waiting_since IS NOT NULL)
-        OR (${protectedReservationStart('r.starts_at')} <= GREATEST($4::timestamptz, now())
-          AND ${reservationProtectsAfter('r', 'now()')}))`, [restaurantId, reservationId, ids, startsAt]);
+        OR (${protectedReservationStart('r.starts_at')} <= GREATEST($4::timestamptz, ${evaluatedAt})
+          AND ${reservationProtectsAfter('r', evaluatedAt, 'settings', evaluatedAt)}))`, [restaurantId, reservationId, ids, startsAt]);
   return conflicts.rows;
 }
 
@@ -345,6 +350,7 @@ async function openSeatedReservation(client: PoolClient, args: {
   selectedIds?: string[] | null;
   acceptWaitingConflict?: boolean;
   initiallySeated?: number;
+  evaluatedAt?: ReservationClock;
 }) {
   const { restaurantId, actorId, reservationId, reservation, selectedIds, acceptWaitingConflict, initiallySeated } = args;
   const partySize = reservation.party_size;
@@ -356,7 +362,7 @@ async function openSeatedReservation(client: PoolClient, args: {
   if (!tables.length || tables.some(t => t.status !== 'available' || t.current_session_id) || seatingCapacity(tables) < seatedCount) throw new TableOperationError('TABLE_UNAVAILABLE');
   if (new Set(tables.map(table => table.assigned_waiter_id)).size > 1) throw new TableOperationError('GROUP_CONFLICT');
   const ids = tableIds(tables);
-  const conflicts = await reservationSeatingConflicts(client, restaurantId, reservationId, ids, reservation.starts_at);
+  const conflicts = await reservationSeatingConflicts(client, restaurantId, reservationId, ids, reservation.starts_at, args.evaluatedAt);
   const allowEarlierWait = acceptWaitingConflict && selectedIds === null;
   if (conflicts.some(conflict => !allowEarlierWait || !conflict.earlier_wait)) throw new TableOperationError('RESERVATION_CONFLICT');
   if (selectedIds) {

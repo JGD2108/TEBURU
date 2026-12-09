@@ -220,3 +220,76 @@ test('the walk-in protection begins even if a scan acquired its table lock after
     }
   });
 });
+
+test('an already-arrived group still waiting after its scheduled end can enter from the QR', async ({ request }) => {
+  test.skip(!databaseUrl, 'Requires a dedicated migrated PostgreSQL database.');
+  await withReservation(async (database, { reservation, main }) => {
+    const { rows: [original] } = await database.query(`
+      UPDATE table_reservations SET starts_at = now() - interval '45 minutes', ends_at = now() - interval '10 minutes',
+        status = 'arrived', arrived_at = now() - interval '44 minutes', waiting_since = now() - interval '40 minutes'
+      WHERE id = $1 RETURNING arrived_at`, [reservation]);
+    const entry = await request.post('/api/table/scan', {
+      data: { table_id: main, reservation_code: '148037', name: 'Ana' },
+    });
+    expect(entry.ok(), await entry.text()).toBe(true);
+    expect((await request.get('/api/table/session?table_id=' + main)).status()).toBe(200);
+    const { rows } = await database.query('SELECT arrived_at, waiting_since FROM table_reservations WHERE id = $1', [reservation]);
+    expect(rows).toEqual([{ arrived_at: original.arrived_at, waiting_since: null }]);
+  });
+});
+
+test('a short reservation past its end can register timely arrival without opening a visit', async ({ request }) => {
+  test.skip(!databaseUrl, 'Requires a dedicated migrated PostgreSQL database.');
+  await withReservation(async (database, { reservation, main }) => {
+    await database.query(`
+      UPDATE table_reservations SET starts_at = now() - interval '15 minutes', ends_at = now() - interval '5 minutes'
+      WHERE id = $1`, [reservation]);
+    const enter = () => request.post('/api/table/scan', {
+      data: { table_id: main, reservation_code: '148037', name: 'Ana' },
+    });
+    const arrival = await enter();
+    expect(await arrival.json()).toEqual({ success: true, data: { reservation_id: reservation, arrived: true } });
+    expect(arrival.headers()['set-cookie']).toBeUndefined();
+    const stale = await enter();
+    expect(stale.status()).toBe(403);
+    expect(stale.headers()['set-cookie']).toBeUndefined();
+    expect((await request.get('/api/table/session?table_id=' + main)).status()).toBe(401);
+  });
+});
+
+test('QR seating yields to another reservation whose protection begins while seating is blocked', async ({ request }) => {
+  test.skip(!databaseUrl, 'Requires a dedicated migrated PostgreSQL database.');
+  await withReservation(async (database, { restaurant, reservation, main }) => {
+    await database.query("UPDATE table_reservations SET starts_at = now() WHERE id = $1", [reservation]);
+    const { rows: [conflict] } = await database.query(`
+      INSERT INTO table_reservations (restaurant_id, customer_name, party_size, starts_at, ends_at, status)
+      VALUES ($1, 'Luis', 2, now() + interval '25 minutes 4 seconds', now() + interval '115 minutes', 'confirmed')
+      RETURNING id, starts_at - interval '25 minutes' AS protects_at`, [restaurant]);
+    await database.query('INSERT INTO reservation_tables (reservation_id, table_id) VALUES ($1, $2)', [conflict.id, main]);
+    await database.query('BEGIN');
+    let pending: ReturnType<typeof request.post> | undefined;
+    try {
+      await database.query('SELECT id FROM tables WHERE id = $1 FOR UPDATE', [main]);
+      pending = request.post('/api/table/scan', {
+        data: { table_id: main, reservation_code: '148037', name: 'Ana' },
+      });
+      await expect.poll(async () => {
+        await database.query('SELECT pg_stat_clear_snapshot()');
+        const { rowCount } = await database.query(`
+          SELECT 1 FROM pg_stat_activity WHERE pg_backend_pid() = ANY(pg_blocking_pids(pid)) LIMIT 1`);
+        return rowCount;
+      }).toBe(1);
+      const { rows: [clock] } = await database.query('SELECT clock_timestamp() < $1::timestamptz AS before', [conflict.protects_at]);
+      expect(clock.before).toBe(true);
+      await database.query('SELECT pg_sleep_until($1::timestamptz)', [conflict.protects_at]);
+      await database.query('COMMIT');
+
+      const arrival = await pending;
+      expect(await arrival.json()).toEqual({ success: true, data: { reservation_id: reservation, arrived: true } });
+      expect(arrival.headers()['set-cookie']).toBeUndefined();
+    } finally {
+      await database.query('ROLLBACK');
+      await pending;
+    }
+  });
+});

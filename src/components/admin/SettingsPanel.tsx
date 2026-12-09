@@ -3,10 +3,26 @@ import { staffFetch } from '@/lib/api-client';
 import { AlertTriangle, Save } from 'lucide-react';
 import { defaultServiceDelayMinutes } from '@/lib/service-waits';
 
+const reservationMinutes = [
+  { key: 'reservation_early_open_minutes', label: 'Margen previo de protección (minutos)', min: 0, max: 180 },
+  { key: 'reservation_no_show_minutes', label: 'Tolerancia de llegada (minutos)', min: 1, max: 360 },
+  { key: 'reservation_minimum_notice_minutes', label: 'Anticipación mínima (minutos)', min: 0, max: 525600 },
+  { key: 'reservation_duration_minutes', label: 'Duración predeterminada (minutos)', min: 1, max: 1440 },
+] as const;
+const reservationInputStyle = {
+  width: '100%', padding: 10, marginTop: 6, background: 'var(--bg-base)', color: 'white',
+  border: '1px solid var(--border-color)', borderRadius: 6,
+};
+
 export default function SettingsPanel({ isPlatformAdmin = false }: { isPlatformAdmin?: boolean }) {
-  const [settings, setSettings] = useState({ id: '', name: '', logo_url: '', primary_color: '', reservation_early_open_minutes: 15, reservation_no_show_minutes: 30, service_delay_minutes: defaultServiceDelayMinutes });
+  const [settings, setSettings] = useState({
+    id: '', name: '', logo_url: '', primary_color: '', service_delay_minutes: defaultServiceDelayMinutes,
+    reservation_early_open_minutes: 15, reservation_no_show_minutes: 30, reservation_minimum_notice_minutes: 0,
+    reservation_duration_minutes: 90, reservation_timezone: 'America/Bogota',
+  });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [resetResult, setResetResult] = useState<string | null>(null);
 
@@ -25,6 +41,7 @@ export default function SettingsPanel({ isPlatformAdmin = false }: { isPlatformA
   const handleSave = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const service_delay_minutes = Number(new FormData(e.currentTarget).get('service_delay_minutes'));
+    setSaved(false);
     setSaving(true);
     const response = await staffFetch('/api/admin/settings', {
       method: 'PATCH', headers: { 'Content-Type': 'application/json' },
@@ -42,7 +59,7 @@ export default function SettingsPanel({ isPlatformAdmin = false }: { isPlatformA
       document.documentElement.style.setProperty('--primary', settings.primary_color);
     }
     
-    alert('Ajustes guardados correctamente.');
+    setSaved(true);
     setSaving(false);
   };
 
@@ -111,20 +128,29 @@ export default function SettingsPanel({ isPlatformAdmin = false }: { isPlatformA
           />
         </label>
 
+        <fieldset style={{ margin: '0 0 24px', padding: '16px', border: '1px solid var(--border-color)', borderRadius: 8 }}>
+          <legend>Configuración de reservas</legend>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 14 }}>
+            {reservationMinutes.map(({ key, label, min, max }) => (
+              <label key={key}>
+                {label}
+                <input type="number" min={min} max={max} step={1} required value={settings[key]}
+                  onChange={event => setSettings({ ...settings, [key]: Number(event.target.value) })} style={reservationInputStyle} />
+              </label>
+            ))}
+            <label>
+              Zona horaria del restaurante
+              <input type="text" required maxLength={100} placeholder="America/Bogota" value={settings.reservation_timezone}
+                onChange={event => setSettings({ ...settings, reservation_timezone: event.target.value })} style={reservationInputStyle} />
+            </label>
+          </div>
+        </fieldset>
         <button type="submit" className="btn-primary" disabled={saving} style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%', justifyContent: 'center', padding: '14px' }}>
           <Save size={20} /> {saving ? 'Guardando...' : 'Guardar Ajustes Globales'}
         </button>
 
+        {saved && <p role="status">Ajustes guardados correctamente.</p>}
       </form>
-
-      <section style={{ marginTop: '32px', padding: '24px', background: 'var(--bg-surface)', border: '1px solid var(--border-color)', borderRadius: 8, maxWidth: 600 }}>
-        <h3 style={{ marginTop: 0 }}>Ventana de reservas</h3>
-        <p style={{ color: 'var(--text-muted)', fontSize: '.9rem' }}>Define cuándo puede llegar un cliente y cuándo una reserva se considera no presentada.</p>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
-          <label>Anticipación para abrir (minutos)<input type="number" min="0" max="180" value={settings.reservation_early_open_minutes} onChange={e => setSettings({ ...settings, reservation_early_open_minutes: Number(e.target.value) })} style={{ width: '100%', padding: 10, marginTop: 6, background: 'var(--bg-base)', color: 'white', border: '1px solid var(--border-color)', borderRadius: 6 }} /></label>
-          <label>Tolerancia por llegada (minutos)<input type="number" min="1" max="360" value={settings.reservation_no_show_minutes} onChange={e => setSettings({ ...settings, reservation_no_show_minutes: Number(e.target.value) })} style={{ width: '100%', padding: 10, marginTop: 6, background: 'var(--bg-base)', color: 'white', border: '1px solid var(--border-color)', borderRadius: 6 }} /></label>
-        </div>
-      </section>
 
       {/* Danger Zone */}
       {isPlatformAdmin && <div style={{ marginTop: '40px', padding: '32px', border: '1px solid #ff4757', borderRadius: '8px', background: 'rgba(255, 71, 87, 0.05)', maxWidth: '600px' }}>

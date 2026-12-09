@@ -13,6 +13,7 @@ test('a customer requests a reservation through the booking form', async ({ page
     await client.query("INSERT INTO restaurant_settings (restaurant_id,name,reservation_timezone,reservation_duration_minutes) VALUES ($1,'Restaurante de prueba','America/Bogota',90)", [restaurant]);
     await client.query('INSERT INTO tables (id,restaurant_id,table_number,capacity) VALUES ($1,$2,999,4)', [table, restaurant]);
     await page.goto('/reservar');
+    await page.waitForTimeout(2000);
     await page.getByLabel('Restaurante (identificador)').fill(slug);
     await page.getByLabel('Nombre de contacto').fill('Ana');
     await page.getByLabel('Teléfono').fill('3001234567');
@@ -23,6 +24,18 @@ test('a customer requests a reservation through the booking form', async ({ page
     await expect(page.getByText('Zona horaria: America/Bogota')).toBeVisible();
     await page.getByRole('button', { name: 'Solicitar reserva', exact: true }).click();
     await expect(page.getByRole('status')).toContainText('Guarda tu código de reserva');
+    await page.getByRole('link', { name: 'Gestionar mi reserva' }).click();
+    await expect(page.getByText('Estado: pending')).toBeVisible();
+    await page.getByLabel('Personas').fill('5');
+    await page.getByRole('button', { name: 'Guardar cambios' }).click();
+    await expect(page.getByRole('status')).toContainText('Tu reserva sigue igual');
+    await page.reload();
+    await expect(page.getByLabel('Personas')).toHaveValue('4');
+    await page.getByLabel('Personas').fill('2');
+    await page.getByRole('button', { name: 'Guardar cambios' }).click();
+    await expect(page.getByRole('status')).toContainText('Reserva actualizada');
+    await page.getByRole('button', { name: 'Cancelar reserva' }).click();
+    await expect(page.getByText('Estado: cancelled')).toBeVisible();
   } finally { await client.query('DELETE FROM table_operation_events WHERE restaurant_id = $1', [restaurant]); await client.query('DELETE FROM table_reservations WHERE restaurant_id = $1', [restaurant]); await client.query('DELETE FROM restaurants WHERE id = $1', [restaurant]); await client.end(); }
 });
 

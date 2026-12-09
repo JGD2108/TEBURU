@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 
-type Proposal = { restaurant: string; timezone: string; tables: { id: string; table_number: number; capacity: number }[] | null; access_code?: string; alternatives?: { starts_at: string }[] };
+type Proposal = { restaurant: string; timezone: string; tables: { id: string; table_number: number; capacity: number }[] | null; access_code?: string; management_token?: string; alternatives?: { starts_at: string }[] };
 export default function Reservar() {
   const [slug, setSlug] = useState('');
   const [name, setName] = useState('');
@@ -35,6 +35,6 @@ export default function Reservar() {
     </form>
     {message && <p role="alert">{message}</p>}
     {proposal?.alternatives?.length ? <section><h2>Otros horarios disponibles</h2>{proposal.alternatives.map(option => <button key={option.starts_at} onClick={() => { setWhen(option.starts_at); clearProposal(); }}>{option.starts_at.replace('T', ' ')}</button>)}</section> : null}
-    {proposal?.tables && <section><h2>{proposal.restaurant}</h2><p>Zona horaria: {proposal.timezone}</p><p>Mesas propuestas: {proposal.tables.map(t => t.table_number).join(', ')}.</p>{proposal.access_code ? <p role="status">Solicitud recibida. Guarda tu código de reserva: <strong>{proposal.access_code}</strong></p> : <button className="btn-primary" disabled={busy} onClick={() => void submit('book')}>Solicitar reserva</button>}</section>}
+    {proposal?.tables && <section><h2>{proposal.restaurant}</h2><p>Zona horaria: {proposal.timezone}</p><p>Mesas propuestas: {proposal.tables.map(t => t.table_number).join(', ')}.</p>{proposal.access_code ? <div role="status"><p>Solicitud recibida. Guarda tu código de reserva: <strong>{proposal.access_code}</strong></p><p>Guarda también este enlace para cambiar o cancelar tu reserva: <a href={`/reservar/gestionar#${proposal.management_token}`}>Gestionar mi reserva</a></p></div> : <button className="btn-primary" disabled={busy} onClick={() => void submit('book')}>Solicitar reserva</button>}</section>}
   </main>;
 }

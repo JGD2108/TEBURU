@@ -19,8 +19,12 @@ type CartItem = {
 
 export default function TableMenu() {
   const params = useParams();
+  const tableId = params.table_id as string;
+  return <VisitMenu key={tableId} table_id={tableId} />;
+}
+
+function VisitMenu({ table_id }: { table_id: string }) {
   const router = useRouter();
-  const table_id = params.table_id as string;
   
   const [activeCategory, setActiveCategory] = useState('Recomendados');
   const [activeTab, setActiveTab] = useState('menu');
@@ -33,7 +37,10 @@ export default function TableMenu() {
 
   const [myCart, setMyCart] = useState<CartItem[]>([]);
   const [tableOrders, setTableOrders] = useState<any[]>([]);
-  const [sessionReady, setSessionReady] = useState(false);
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [visitUnavailable, setVisitUnavailable] = useState(false);
+  const pinnedVisit = useRef<string | null>(null);
+  const guestAttempts = useRef(new Map<string, string>());
   
   const [toastMessage, setToastMessage] = useState('');
   const [customizationItem, setCustomizationItem] = useState<any | null>(null);
@@ -62,23 +69,49 @@ export default function TableMenu() {
   const [selectedDish, setSelectedDish] = useState<CustomerDish | null>(null);
   const detailCloseRef = useRef<HTMLButtonElement>(null);
 
-  const loadTableOrders = useCallback(async () => {
-    const response = await fetch('/api/table/orders');
-    if (response.status === 401) {
-      router.replace(`/t/${table_id}`);
+  const loadTableOrders = useCallback(async (visit: string) => {
+    const response = await fetch('/api/table/orders?session_id=' + encodeURIComponent(visit));
+    if (response.status === 401 || response.status === 409) {
+      setVisitUnavailable(true);
       return;
     }
-    if (!response.ok) throw new Error('No se pudieron cargar los pedidos de la mesa');
+    if (!response.ok) return;
     const payload = await response.json();
     setTableOrders(payload.data);
-  }, [router, table_id]);
+  }, []);
 
-  const loadBill = useCallback(async () => {
-    const [response, splitResponse, rouletteResponse] = await Promise.all([fetch('/api/table/bill'), fetch('/api/table/bill-splits'), fetch('/api/table/payer-roulette')]);
+  const loadBill = useCallback(async (visit: string) => {
+    const query = '?session_id=' + encodeURIComponent(visit);
+    const [response, splitResponse, rouletteResponse] = await Promise.all([
+      fetch('/api/table/bill' + query),
+      fetch('/api/table/bill-splits' + query),
+      fetch('/api/table/payer-roulette' + query),
+    ]);
+    if ([response, splitResponse, rouletteResponse].some(({ status }) => status === 401 || status === 409)) {
+      setVisitUnavailable(true);
+      return;
+    }
     if (response.ok) setBill((await response.json()).data);
     if (splitResponse.ok) setSplitRequest((await splitResponse.json()).data);
     if (rouletteResponse.ok) setRoulette((await rouletteResponse.json()).data);
   }, []);
+
+  const submitGuestOperation = async (path: string, input: object) => {
+    if (!sessionId) throw new Error('Vuelve a ingresar a la mesa.');
+    const body = { session_id: sessionId, ...input };
+    const key = JSON.stringify([path, body]);
+    const operationId = guestAttempts.current.get(key) ?? crypto.randomUUID();
+    guestAttempts.current.set(key, operationId);
+    const response = await fetch(path, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...body, operation_id: operationId }),
+    });
+    const payload = await response.json();
+    if (response.status < 500 && guestAttempts.current.get(key) === operationId) {
+      guestAttempts.current.delete(key);
+    }
+    return { response, payload };
+  };
 
   const requestSplit = async () => {
     if (isLocalDemo()) {
@@ -86,12 +119,15 @@ export default function TableMenu() {
       setSplitMessage('Solicitud demo enviada al mesero.');
       return;
     }
-    const participants = bill?.guests.map((guest) => ({ guestId: guest.id, amount: Number(customAmounts[guest.id] ?? 0) })) ?? [];
-    const response = await fetch('/api/table/bill-splits', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: splitMode, participants }),
-    });
-    const payload = await response.json();
-    setSplitMessage(response.ok ? 'Solicitud enviada al mesero. El desglose ya está listo.' : payload.error || 'No se pudo solicitar la cuenta.');
+    const participants = splitMode === 'custom'
+      ? bill?.guests.map((guest) => ({ guestId: guest.id, amount: Number(customAmounts[guest.id] ?? 0) }))
+      : undefined;
+    try {
+      const { response, payload } = await submitGuestOperation('/api/table/bill-splits', { mode: splitMode, participants });
+      setSplitMessage(response.ok ? 'Solicitud enviada al mesero. El desglose ya está listo.' : payload.error || 'No se pudo solicitar la cuenta.');
+    } catch {
+      setSplitMessage('No se pudo confirmar la solicitud. Inténtalo de nuevo.');
+    }
   };
 
   const callWaiter = async () => {
@@ -154,8 +190,23 @@ export default function TableMenu() {
         setCustomerName('Valentina');
         setTableOrders(demoOrders);
         setBill({ guests: [{ id: 'me', name: 'Valentina', own_total: 0 }, { id: 'lucia', name: 'Lucía', own_total: 8.5 }, { id: 'mateo', name: 'Mateo', own_total: 18 }], total: 26.5 });
-        setLoadingDb(false); setSessionReady(true); return;
+        setLoadingDb(false); return;
       }
+      const sessionQuery = new URLSearchParams({ table_id });
+      if (pinnedVisit.current) sessionQuery.set('session_id', pinnedVisit.current);
+      const sessionResponse = await fetch('/api/table/session?' + sessionQuery);
+      if (!sessionResponse.ok) {
+        if (pinnedVisit.current) setVisitUnavailable(true);
+        else router.replace(`/t/${table_id}`);
+        return;
+      }
+      const session = await sessionResponse.json();
+      if (pinnedVisit.current && pinnedVisit.current !== session.session_id) {
+        setVisitUnavailable(true);
+        return;
+      }
+      pinnedVisit.current = session.session_id;
+      setCustomerName(session.name);
       const catalogResponse = await fetch(`/api/public/catalog?table_id=${encodeURIComponent(table_id)}`);
       const catalog = await catalogResponse.json();
       const catsData = catalogResponse.ok ? catalog.categories : [];
@@ -169,25 +220,19 @@ export default function TableMenu() {
       }
       setLoadingDb(false);
       
-      const sessionResponse = await fetch(`/api/table/session?table_id=${encodeURIComponent(table_id)}`);
-      if (!sessionResponse.ok) {
-        router.replace(`/t/${table_id}`);
-        return;
-      }
-      const session = await sessionResponse.json();
-      setCustomerName(session.name);
-      setSessionReady(true);
-      await loadTableOrders();
-      await loadBill();
+      setSessionId(session.session_id);
+      await Promise.all([loadTableOrders(session.session_id), loadBill(session.session_id)]);
     }
     void loadMenu();
   }, [loadBill, loadTableOrders, router, table_id]);
 
   useEffect(() => {
-    if (!sessionReady) return;
-    const interval = window.setInterval(() => { void loadTableOrders(); void loadBill(); }, 5000);
+    if (!sessionId || visitUnavailable) return;
+    const interval = window.setInterval(() => {
+      void Promise.allSettled([loadTableOrders(sessionId), loadBill(sessionId)]);
+    }, 5000);
     return () => window.clearInterval(interval);
-  }, [loadBill, loadTableOrders, sessionReady]);
+  }, [loadBill, loadTableOrders, sessionId, visitUnavailable]);
 
   const handleAddClick = (item: CustomerDish) => {
     if (item.ingredients && item.ingredients.length > 0) {
@@ -231,30 +276,22 @@ export default function TableMenu() {
   };
 
   const confirmSendOrder = async () => {
-    if (!sessionReady) {
-      alert("No hay una sesión activa. Vuelve a escanear el código QR.");
-      return;
-    }
-
     if (isLocalDemo()) {
       setTableOrders((orders) => [...orders, ...myCart.map((item) => ({ user: customerName, item: item.name, qty: item.qty, price: item.price, item_status: 'pending', notes: item.notes }))]);
       setMyCart([]); setIsConfirmModalOpen(false); setToastMessage('¡Pedido demo enviado a cocina!'); setTimeout(() => setToastMessage(''), 2500); return;
     }
     try {
-      const res = await fetch('/api/order/create', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items: myCart })
-      });
-
-      if (res.ok) {
+      if (!sessionId) throw new Error('Vuelve a ingresar a la mesa.');
+      const items = myCart.map(({ menu_item_id, qty, notes }) => ({ menu_item_id, qty, notes }));
+      const { response, payload } = await submitGuestOperation('/api/order/create', { items });
+      if (response.ok) {
         setMyCart([]);
         setIsConfirmModalOpen(false);
         setToastMessage("¡Pedido enviado a cocina!");
-        await loadTableOrders();
+        void loadTableOrders(sessionId).catch(() => undefined);
         setTimeout(() => setToastMessage(''), 2500);
       } else {
-        alert("Error al enviar el pedido.");
+        alert(payload.error || "Error al enviar el pedido.");
       }
     } catch {
       alert("Error de conexión.");
@@ -269,8 +306,7 @@ export default function TableMenu() {
     if (!rouletteParticipantIds.length) { setRouletteError('Selecciona al menos un participante.'); return; }
     setRouletteConfirming(true); setRouletteError('');
     try {
-      const response = await fetch('/api/table/payer-roulette', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ participant_ids: rouletteParticipantIds }) });
-      const payload = await response.json();
+      const { response, payload } = await submitGuestOperation('/api/table/payer-roulette', { participant_ids: rouletteParticipantIds });
       if (!response.ok) throw new Error(payload.error || 'No se pudo girar la ruleta.');
       setRoulette(payload.data); setMinigameWinner(payload.data.winner_name);
     } catch (error) { setRouletteError(error instanceof Error ? error.message : 'No se pudo girar la ruleta.'); }
@@ -476,6 +512,13 @@ export default function TableMenu() {
       </div>
     );
   };
+
+  if (visitUnavailable) {
+    return <main className="screen-centered">
+      <p role="status">Esta visita ya no está activa en esta pantalla.</p>
+      <button className="btn-primary" onClick={() => router.replace(`/t/${table_id}`)}>Volver a ingresar a la mesa</button>
+    </main>;
+  }
 
   return (
     <div className={styles.container}><DemoBar active="guest" />

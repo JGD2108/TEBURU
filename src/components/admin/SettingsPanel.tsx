@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
 import { staffFetch } from '@/lib/api-client';
 import { AlertTriangle, Save } from 'lucide-react';
+import { defaultServiceDelayMinutes } from '@/lib/service-waits';
 
 export default function SettingsPanel({ isPlatformAdmin = false }: { isPlatformAdmin?: boolean }) {
-  const [settings, setSettings] = useState({ id: '', name: '', logo_url: '', primary_color: '', reservation_early_open_minutes: 15, reservation_no_show_minutes: 30 });
+  const [settings, setSettings] = useState({ id: '', name: '', logo_url: '', primary_color: '', reservation_early_open_minutes: 15, reservation_no_show_minutes: 30, service_delay_minutes: defaultServiceDelayMinutes });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [resetting, setResetting] = useState(false);
@@ -21,11 +22,13 @@ export default function SettingsPanel({ isPlatformAdmin = false }: { isPlatformA
     loadSettings();
   }, []);
 
-  const handleSave = async (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const service_delay_minutes = Number(new FormData(e.currentTarget).get('service_delay_minutes'));
     setSaving(true);
     const response = await staffFetch('/api/admin/settings', {
-      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(settings),
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...settings, service_delay_minutes }),
     });
     if (!response.ok) {
       const payload = await response.json();
@@ -97,6 +100,16 @@ export default function SettingsPanel({ isPlatformAdmin = false }: { isPlatformA
             Este color reemplazará el tono principal (botones, iconos, luces) en toda la aplicación de los clientes.
           </p>
         </div>
+
+        <label style={{ display: 'block', marginBottom: 24, fontWeight: 600 }}>
+          Umbral de demora en el salón (minutos)
+          <input
+            name="service_delay_minutes" type="number" min={1} max={2147483647} step={1} required
+            defaultValue={settings.service_delay_minutes}
+            style={{ display: 'block', marginTop: 8, padding: '10px 12px', width: '8rem', borderRadius: 6,
+              background: 'var(--bg-base)', border: '1px solid var(--border-color)', color: 'white' }}
+          />
+        </label>
 
         <button type="submit" className="btn-primary" disabled={saving} style={{ display: 'flex', alignItems: 'center', gap: '8px', width: '100%', justifyContent: 'center', padding: '14px' }}>
           <Save size={20} /> {saving ? 'Guardando...' : 'Guardar Ajustes Globales'}

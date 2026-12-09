@@ -3,6 +3,7 @@ import { getPoolClient, query } from '@/lib/db';
 import { isAuthorizationFailure, requireRole } from '@/lib/auth';
 import { evaluateReservationLifecycle } from '@/lib/table-operations';
 import { getOperationalProjection } from '@/lib/operational-projection';
+import { historicalClosurePendingItemsSql, legacyClosureEvidenceSql } from '@/lib/session-closure-history';
 
 const reservationColumns = `
   r.id, r.customer_name, r.customer_contact, r.access_code, r.party_size, r.starts_at, r.ends_at,
@@ -53,15 +54,32 @@ export async function GET(request: Request) {
       query(`SELECT t.id, t.table_number, t.capacity, t.status, t.needs_attention, t.current_session_id, t.access_code AS session_access_code, t.assigned_waiter_id,
         json_build_object('user_id', w.user_id, 'name', w.name) AS assigned_waiter,
         ARRAY(SELECT gt.table_number FROM tables gt WHERE gt.current_session_id = t.current_session_id AND gt.restaurant_id = t.restaurant_id ORDER BY gt.table_number) AS group_table_numbers,
-        (SELECT count(*)::int FROM order_items oi JOIN orders o ON o.id = oi.order_id AND o.restaurant_id = oi.restaurant_id WHERE o.session_id = t.current_session_id AND o.restaurant_id = t.restaurant_id AND oi.delivered_at IS NULL AND o.status NOT IN ('delivered','cancelled')) AS pending_order_count,
-        (SELECT COALESCE(json_agg(oi.id), '[]'::json) FROM order_items oi JOIN orders o ON o.id = oi.order_id AND o.restaurant_id = oi.restaurant_id WHERE o.session_id = t.current_session_id AND o.restaurant_id = t.restaurant_id AND oi.delivered_at IS NULL AND o.status NOT IN ('delivered','cancelled')) AS pending_order_item_ids,
+        t.current_session_id AS group_id,
+        visit.pending_revision,
+        COALESCE(balance.pending_count, 0) AS pending_order_count,
+        COALESCE(balance.pending_items, '[]'::json) AS pending_items,
         (SELECT json_build_object('id', r.id, 'customer_name', r.customer_name, 'starts_at', r.starts_at, 'ends_at', r.ends_at, 'party_size', r.party_size, 'status', r.status) FROM table_reservations r JOIN reservation_tables rt ON rt.reservation_id = r.id WHERE rt.table_id = t.id AND r.restaurant_id = t.restaurant_id AND r.status IN ('pending','confirmed','arrived') AND (r.ends_at > now() OR r.waiting_since IS NOT NULL) ORDER BY r.starts_at LIMIT 1) AS reservation
-        FROM tables t LEFT JOIN staff w ON w.user_id = t.assigned_waiter_id AND w.restaurant_id = t.restaurant_id WHERE t.restaurant_id = $1 ORDER BY t.table_number`, [staff.restaurantId]),
+        FROM tables t
+        LEFT JOIN staff w ON w.user_id = t.assigned_waiter_id AND w.restaurant_id = t.restaurant_id
+        LEFT JOIN sessions visit ON visit.id = t.current_session_id AND visit.restaurant_id = t.restaurant_id
+        LEFT JOIN LATERAL (
+          SELECT sum(oi.pending_quantity)::int AS pending_count,
+            json_agg(json_build_object(
+              'order_item_id', oi.id, 'item_name', COALESCE(NULLIF(oi.item_name, ''), mi.name),
+              'pending_quantity', oi.pending_quantity
+            ) ORDER BY oi.id) AS pending_items
+          FROM orders o JOIN order_items oi ON oi.order_id = o.id AND oi.restaurant_id = o.restaurant_id
+          LEFT JOIN menu_items mi ON mi.id = oi.menu_item_id AND mi.restaurant_id = oi.restaurant_id
+          WHERE o.session_id = visit.id AND o.restaurant_id = visit.restaurant_id AND oi.pending_quantity > 0
+        ) balance ON true
+        WHERE t.restaurant_id = $1 ORDER BY t.table_number`, [staff.restaurantId]),
       query(`SELECT user_id, name FROM staff WHERE restaurant_id = $1 AND role = 'waiter' ORDER BY name`, [staff.restaurantId]),
       query(`SELECT ${reservationColumns}, to_char(r.starts_at AT TIME ZONE (SELECT reservation_timezone FROM restaurant_settings WHERE restaurant_id = r.restaurant_id), 'YYYY-MM-DD"T"HH24:MI') AS starts_at_local, to_char(r.ends_at AT TIME ZONE (SELECT reservation_timezone FROM restaurant_settings WHERE restaurant_id = r.restaurant_id), 'YYYY-MM-DD"T"HH24:MI') AS ends_at_local, ARRAY_AGG(t.table_number ORDER BY t.table_number) AS table_numbers FROM table_reservations r JOIN reservation_tables rt ON rt.reservation_id = r.id JOIN tables t ON t.id = rt.table_id WHERE r.restaurant_id = $1 AND (r.ends_at > now() - interval '1 day' OR r.waiting_since IS NOT NULL) GROUP BY r.id ORDER BY r.starts_at`, [staff.restaurantId]),
       query(`SELECT e.id, e.created_at, e.operation AS action, e.reason, e.table_ids::text AS scope,
+        CASE WHEN e.operation = 'force_close' AND e.result = 'success' THEN ${historicalClosurePendingItemsSql} END AS pending_items,
         COALESCE(s.name, CASE WHEN e.metadata ? 'authenticated_actor_user_id' THEN 'Soporte Teburu' END) AS actor_name
         FROM table_operation_events e
+        ${legacyClosureEvidenceSql}
         LEFT JOIN staff s ON s.user_id = e.actor_staff_id AND s.restaurant_id = e.restaurant_id
         WHERE e.restaurant_id = $1 ORDER BY e.created_at DESC LIMIT 100`, [staff.restaurantId]),
     ]);

@@ -5,10 +5,26 @@ import {
   AlertTriangle, BellRing, CalendarClock, CheckCircle2, ClipboardList, KeyRound,
   LoaderCircle, RefreshCw, ShieldAlert, UsersRound, X,
 } from 'lucide-react';
+import type { ClosureBalance, ClosureTarget } from '@/lib/table-operations-types';
 import { readApiResponse, requireApiSuccess, staffFetch } from '@/lib/api-client';
 
 type View = 'live' | 'tables' | 'reservations';
+const reservationActionMessage = {
+  arrive: 'Llegada registrada.',
+  confirm: 'Reserva confirmada.',
+  reject: 'Reserva rechazada.',
+  seat: 'Sesión abierta.',
+  wait: 'Espera registrada.',
+  withdraw: 'Retiro confirmado.',
+};
 type Operation = 'assign' | 'unassign' | 'open' | 'close' | 'reserve' | 'regenerate_code' | 'force_close';
+type ClosureAction = Extract<Operation, 'close' | 'force_close'>;
+type ClosureRequest = {
+  action: ClosureAction;
+  closure_targets: ClosureTarget[];
+  operation_id: string;
+  reason?: string;
+};
 type TableState = 'available' | 'occupied' | 'reserved' | string;
 
 type OperationalTable = {
@@ -24,7 +40,8 @@ type OperationalTable = {
   group_id?: string | null;
   group_table_numbers?: number[];
   pending_order_count?: number;
-  pending_order_item_ids?: string[];
+  pending_revision?: string | null;
+  pending_items?: ClosureBalance['pending_items'];
   needs_attention?: boolean;
   reservation?: { id: string; customer_name: string; starts_at: string; ends_at: string; party_size: number; status: string } | null;
 };
@@ -35,7 +52,7 @@ type Reservation = {
   status: 'pending' | 'confirmed' | 'arrived' | 'cancelled' | 'completed' | 'no_show' | string;
   waiting_since?: string | null; waiting_conflict?: boolean; session_opened?: boolean; table_numbers?: number[]; notes?: string | null; customer_contact?: string | null; access_code?: string | null;
 };
-type AuditEvent = { id: string; created_at: string; action: string; actor_name?: string | null; scope?: string | null; reason?: string | null };
+type AuditEvent = { pending_items?: ClosureBalance['pending_items'] | null; id: string; created_at: string; action: string; actor_name?: string | null; scope?: string | null; reason?: string | null };
 type Notice = { id: string; message: string; created_at?: string; read?: boolean };
 
 type OperationPayload = {
@@ -87,7 +104,9 @@ export default function TableOperationsPanel({ reservationsOnly = false }: { res
   const [confirmation, setConfirmation] = useState<Operation | null>(null);
   const [waiterId, setWaiterId] = useState('');
   const [forceReason, setForceReason] = useState('');
-  const [approvedItems, setApprovedItems] = useState<string[]>([]);
+  const [closureBalances, setClosureBalances] = useState<ClosureBalance[]>([]);
+  const [closureFeedback, setClosureFeedback] = useState<string | null>(null);
+  const [closureRetry, setClosureRetry] = useState<ClosureRequest | null>(null);
   const [reservationForm, setReservationForm] = useState(emptyReservation);
   const [editingReservationId, setEditingReservationId] = useState<string | null>(null);
   const [reservationCodes, setReservationCodes] = useState<Record<string, string>>({});
@@ -128,7 +147,6 @@ export default function TableOperationsPanel({ reservationsOnly = false }: { res
     const groupIds = tables.filter((candidate) => candidate.group_id === table.group_id).map((candidate) => candidate.id);
     return groupIds.some((id) => !selected.includes(id));
   });
-  const pendingItems = Array.from(new Set(selectedTables.flatMap((table) => table.pending_order_item_ids ?? [])));
 
   const toggle = (id: string) => setSelected((current) => {
     const table = tables.find((candidate) => candidate.id === id);
@@ -139,11 +157,75 @@ export default function TableOperationsPanel({ reservationsOnly = false }: { res
   });
   const clearSelection = () => setSelected([]);
 
+  const reviewClosure = (action: ClosureAction, selection: OperationalTable[]) => {
+    const balances = new Map<string, ClosureBalance>();
+    for (const table of selection) {
+      const sessionId = table.current_session_id;
+      if (!sessionId || table.pending_revision == null) {
+        setMessage({ tone: 'error', text: 'Selecciona mesas con una sesión abierta.' });
+        return;
+      }
+      balances.set(sessionId, {
+        session_id: sessionId,
+        table_ids: tables.filter((candidate) => candidate.current_session_id === sessionId).map((candidate) => candidate.id),
+        table_numbers: table.group_table_numbers?.length ? table.group_table_numbers : [table.table_number],
+        pending_revision: table.pending_revision,
+        pending_items: table.pending_items ?? [],
+      });
+    }
+    setClosureBalances([...balances.values()]);
+    setClosureFeedback(null);
+    setForceReason('');
+    setConfirmation(action);
+  };
+
+  const sendClosure = async (action: ClosureAction) => {
+    if (working || !closureBalances.length) return;
+    if (!closureRetry && action === 'force_close' && !forceReason.trim()) {
+      setClosureFeedback('Indica el motivo del cierre forzado.');
+      return;
+    }
+    const attempt = closureRetry ?? {
+      action,
+      closure_targets: closureBalances.map(({ session_id, table_ids, pending_revision }) => ({
+        session_id, table_ids, pending_revision,
+      })),
+      operation_id: crypto.randomUUID(),
+      reason: action === 'force_close' ? forceReason : undefined,
+    };
+    setWorking(action);
+    setClosureFeedback(null);
+    try {
+      const response = await staffFetch('/api/admin/table-operations/actions', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(attempt),
+      });
+      const payload = await readApiResponse<{ success?: boolean; error?: string; closures?: ClosureBalance[] }>(response);
+      if (response.status >= 500) throw new Error(payload.error);
+      setClosureRetry(null);
+      if (!response.ok) {
+        if (payload.closures?.length) {
+          const latest = new Map(payload.closures.map((balance) => [balance.session_id, balance]));
+          setClosureBalances((current) => current.map((balance) => latest.get(balance.session_id) ?? balance));
+        }
+        setClosureFeedback(payload.error ?? 'No se pudo cerrar la sesión.');
+        return;
+      }
+      setMessage({ tone: 'success', text: 'Se confirmó el cierre de las sesiones seleccionadas.' });
+      clearSelection();
+      setConfirmation(null);
+      await load();
+    } catch {
+      setClosureRetry(attempt);
+      setClosureFeedback('No se pudo confirmar el cierre. Reintenta para recuperar su recibo.');
+    } finally {
+      setWorking(null);
+    }
+  };
+
   const sendOperation = async (operation: Operation) => {
     if (!selected.length) return setMessage({ tone: 'error', text: 'Selecciona al menos una mesa.' });
     if (hasPartialGroup) return setMessage({ tone: 'error', text: 'Completa cada grupo de mesas antes de confirmar la operación.' });
     if (operation === 'assign' && !waiterId) return setMessage({ tone: 'error', text: 'Selecciona el mesero responsable.' });
-    if (operation === 'force_close' && (!forceReason.trim() || approvedItems.length !== pendingItems.length)) return setMessage({ tone: 'error', text: 'Indica el motivo y aprueba cada plato pendiente antes de forzar el cierre.' });
     setWorking(operation);
     try {
       if (compatibilityMode && operation === 'assign' && selected.length === 1) {
@@ -152,21 +234,18 @@ export default function TableOperationsPanel({ reservationsOnly = false }: { res
       } else if (compatibilityMode && operation === 'open') {
         const response = await staffFetch('/api/table/activate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ table_ids: selected }) });
         requireApiSuccess(response, await readApiResponse<{ pin?: string; error?: string }>(response), 'No se pudieron abrir las mesas.');
-      } else if (compatibilityMode && operation === 'close' && selected.length === 1) {
-        const response = await staffFetch('/api/table/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ table_id: selected[0] }) });
-        requireApiSuccess(response, await readApiResponse<{ success?: boolean; error?: string }>(response), 'No se pudo cerrar la mesa.');
       } else {
         if (compatibilityMode) throw new Error('Esta acción estará disponible cuando se despliegue el servicio de operación de mesas.');
-        const response = await staffFetch('/api/admin/table-operations/actions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: operation, table_ids: selected, waiter_id: waiterId || undefined, reason: forceReason || undefined, approved_order_item_ids: approvedItems }) });
+        const response = await staffFetch('/api/admin/table-operations/actions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: operation, table_ids: selected, waiter_id: waiterId || undefined }) });
         const payload = requireApiSuccess(response, await readApiResponse<{ data?: { session_access_code?: string | null }; error?: string }>(response), 'La operación fue rechazada.');
         if ((operation === 'open' || operation === 'regenerate_code') && payload.data?.session_access_code) setRevealedSessionCode({ tableNumbers: selectedTables.map((table) => table.table_number), code: payload.data.session_access_code });
       }
-      setMessage({ tone: 'success', text: 'Operación confirmada para el grupo seleccionado.' }); clearSelection(); setConfirmation(null); setForceReason(''); setApprovedItems([]); await load();
+      setMessage({ tone: 'success', text: 'Operación confirmada para el grupo seleccionado.' }); clearSelection(); setConfirmation(null); await load();
     } catch (error) { setMessage({ tone: 'error', text: errorMessage(error) }); }
     finally { setWorking(null); }
   };
 
-  const reservationAction = async (reservation: Reservation, action: 'arrive' | 'seat' | 'wait' | 'withdraw', tableIds?: string[], acceptWaitingConflict = false) => {
+  const reservationAction = async (reservation: Reservation, action: keyof typeof reservationActionMessage, tableIds?: string[], acceptWaitingConflict = false) => {
     if (reservationPending) return;
     setMessage(null);
     setReservationPending(true);
@@ -176,7 +255,7 @@ export default function TableOperationsPanel({ reservationsOnly = false }: { res
       if (payload.data?.session_access_code) setRevealedSessionCode({ tableNumbers: payload.data.table_numbers ?? reservation.table_numbers ?? [], code: payload.data.session_access_code });
       if (action === 'withdraw') setWithdrawal(null);
       if (action === 'seat') setAlternative(null);
-      setMessage({ tone: 'success', text: action === 'arrive' ? 'Llegada registrada.' : action === 'wait' ? 'Espera registrada.' : action === 'withdraw' ? 'Retiro confirmado.' : 'Sesión abierta.' });
+      setMessage({ tone: 'success', text: reservationActionMessage[action] });
       await load();
     } catch (error) { setMessage({ tone: 'error', text: errorMessage(error) }); }
     finally { setReservationPending(false); }
@@ -267,13 +346,34 @@ export default function TableOperationsPanel({ reservationsOnly = false }: { res
         <label style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text-muted)', paddingInline: 6 }}><input type="checkbox" checked={pendingOnly} onChange={(event) => setPendingOnly(event.target.checked)}/> Solo pedidos pendientes</label>
       </div>
       <div aria-label="Resumen de operación" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 12, marginBottom: 16 }}>{[['Disponibles', tables.filter((table) => tableStatus(table) === 'Disponible').length, 'var(--sage)'], ['Ocupadas', tables.filter((table) => tableStatus(table) === 'Ocupada').length, 'var(--brand)'], ['Reservadas', tables.filter((table) => tableStatus(table) === 'Reservada').length, 'var(--sun)'], ['Sin mesero', tables.filter((table) => !table.assigned_waiter_id).length, '#8b9bb4']].map(([label, value, color]) => <div className="glass-panel" key={String(label)} style={{ padding: '15px 17px', borderLeft: `3px solid ${color}` }}><span style={{ display: 'block', color: 'var(--text-muted)', fontSize: '.82rem' }}>{label}</span><strong style={{ fontSize: '1.6rem' }}>{value}</strong></div>)}</div>
-      {selected.length > 0 && <div className="glass-panel" style={{ position: 'sticky', top: 12, zIndex: 2, padding: 14, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 16, borderColor: hasPartialGroup ? 'var(--sun)' : 'var(--primary)' }}><strong>{selected.length} mesas seleccionadas</strong>{hasPartialGroup && <span style={{ color: '#ffd278' }}><AlertTriangle size={16}/> Grupo incompleto</span>}<select aria-label="Mesero para asignar" value={waiterId} onChange={(event) => setWaiterId(event.target.value)} style={{ ...inputStyle, width: 'auto' }}><option value="">Elegir mesero…</option>{waiters.map((waiter) => <option key={waiter.user_id} value={waiter.user_id}>{waiter.name}</option>)}</select>{(['assign','unassign','open','close','reserve'] as Operation[]).map((operation) => <button key={operation} className={operation === 'close' ? 'btn-secondary' : 'btn-primary'} onClick={() => setConfirmation(operation)} disabled={hasPartialGroup}>{actionLabel[operation]}</button>)}<button className="btn-secondary" onClick={clearSelection}>Limpiar</button></div>}
-      {loading && !tables.length ? <p style={{ color: 'var(--text-muted)' }}>Cargando la proyección del salón…</p> : <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(285px,1fr))', gap: 14 }}>{filteredTables.map((table) => { const checked = selected.includes(table.id); const status = tableStatus(table); const responsible = table.assigned_waiter?.name ?? table.assigned_waiter_name ?? 'Sin responsable'; return <article key={table.id} className="glass-panel" style={{ padding: 18, borderColor: checked ? 'var(--primary)' : table.needs_attention ? 'var(--sun)' : 'var(--border-color)' }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}><label style={{ display: 'flex', gap: 12, cursor: 'pointer' }}><input type="checkbox" checked={checked} onChange={() => toggle(table.id)} aria-label={`Seleccionar mesa ${table.table_number}`}/><span><strong style={{ fontSize: '1.25rem' }}>Mesa {table.table_number}</strong><small style={{ display: 'block', color: status === 'Ocupada' ? '#ff9ca5' : status === 'Reservada' ? '#ffd278' : '#8ff2b2' }}>{status}</small></span></label>{table.needs_attention && <span title="Solicita atención" style={{ color: '#ffd278' }}><BellRing size={19}/></span>}</div><div style={{ display: 'grid', gap: 7, paddingTop: 14, color: 'var(--text-muted)', fontSize: '.88rem' }}><span><UsersRound size={15}/> {responsible}</span><span><ClipboardList size={15}/> {table.pending_order_count ?? 0} platos pendientes</span>{table.group_table_numbers && table.group_table_numbers.length > 1 && <span>Grupo: {table.group_table_numbers.map((number) => `M${number}`).join(' · ')}</span>}{table.current_session_id && <span>Sesión {table.current_session_id.slice(0, 8)}</span>}{table.current_session_id && <span><KeyRound size={15}/> Código de sesión: <strong>{table.session_access_code ?? '—'}</strong></span>}{table.reservation && <span style={{ color: '#ffd278' }}><CalendarClock size={15}/> {table.reservation.customer_name} · {formatWhen(table.reservation.starts_at)}</span>}</div><div style={{ display: 'flex', gap: 8, marginTop: 16 }}><button className="btn-secondary" disabled={!table.current_session_id} onClick={() => { setSelected([table.id]); setConfirmation('regenerate_code'); }}>Regenerar código de sesión</button>{table.status === 'occupied' && <button className="btn-secondary" onClick={() => { setSelected([table.id]); setConfirmation('force_close'); }}><ShieldAlert size={16}/> Forzar cierre</button>}</div></article>; })}</div>}
+      {selected.length > 0 && <div className="glass-panel" style={{ position: 'sticky', top: 12, zIndex: 2, padding: 14, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 16, borderColor: hasPartialGroup ? 'var(--sun)' : 'var(--primary)' }}><strong>{selected.length} mesas seleccionadas</strong>{hasPartialGroup && <span style={{ color: '#ffd278' }}><AlertTriangle size={16}/> Grupo incompleto</span>}<select aria-label="Mesero para asignar" value={waiterId} onChange={(event) => setWaiterId(event.target.value)} style={{ ...inputStyle, width: 'auto' }}><option value="">Elegir mesero…</option>{waiters.map((waiter) => <option key={waiter.user_id} value={waiter.user_id}>{waiter.name}</option>)}</select>{(['assign','unassign','open','close','reserve'] as Operation[]).map((operation) => <button key={operation} className={operation === 'close' ? 'btn-secondary' : 'btn-primary'} onClick={() => operation === 'close' ? reviewClosure(operation, selectedTables) : setConfirmation(operation)} disabled={hasPartialGroup || (operation === 'close' && compatibilityMode)}>{actionLabel[operation]}</button>)}<button className="btn-secondary" onClick={clearSelection}>Limpiar</button></div>}
+      {loading && !tables.length ? <p style={{ color: 'var(--text-muted)' }}>Cargando la proyección del salón…</p> : <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(285px,1fr))', gap: 14 }}>{filteredTables.map((table) => { const checked = selected.includes(table.id); const status = tableStatus(table); const responsible = table.assigned_waiter?.name ?? table.assigned_waiter_name ?? 'Sin responsable'; return <article key={table.id} className="glass-panel" style={{ padding: 18, borderColor: checked ? 'var(--primary)' : table.needs_attention ? 'var(--sun)' : 'var(--border-color)' }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}><label style={{ display: 'flex', gap: 12, cursor: 'pointer' }}><input type="checkbox" checked={checked} onChange={() => toggle(table.id)} aria-label={`Seleccionar mesa ${table.table_number}`}/><span><strong style={{ fontSize: '1.25rem' }}>Mesa {table.table_number}</strong><small style={{ display: 'block', color: status === 'Ocupada' ? '#ff9ca5' : status === 'Reservada' ? '#ffd278' : '#8ff2b2' }}>{status}</small></span></label>{table.needs_attention && <span title="Solicita atención" style={{ color: '#ffd278' }}><BellRing size={19}/></span>}</div><div style={{ display: 'grid', gap: 7, paddingTop: 14, color: 'var(--text-muted)', fontSize: '.88rem' }}><span><UsersRound size={15}/> {responsible}</span><span><ClipboardList size={15}/> {table.pending_order_count ?? 0} platos pendientes</span>{table.group_table_numbers && table.group_table_numbers.length > 1 && <span>Grupo: {table.group_table_numbers.map((number) => `M${number}`).join(' · ')}</span>}{table.current_session_id && <span>Sesión {table.current_session_id.slice(0, 8)}</span>}{table.current_session_id && <span><KeyRound size={15}/> Código de sesión: <strong>{table.session_access_code ?? '—'}</strong></span>}{table.reservation && <span style={{ color: '#ffd278' }}><CalendarClock size={15}/> {table.reservation.customer_name} · {formatWhen(table.reservation.starts_at)}</span>}</div><div style={{ display: 'flex', gap: 8, marginTop: 16 }}><button className="btn-secondary" disabled={!table.current_session_id} onClick={() => { setSelected([table.id]); setConfirmation('regenerate_code'); }}>Regenerar código de sesión</button>{table.status === 'occupied' && <button className="btn-secondary" disabled={compatibilityMode} onClick={() => reviewClosure('force_close', [table])}><ShieldAlert size={16}/> Forzar cierre</button>}</div></article>; })}</div>}
       {!loading && !filteredTables.length && <div className="glass-panel" style={{ padding: 28, color: 'var(--text-muted)' }}>No hay mesas que coincidan con estos filtros.</div>}
     </>}
-    {view === 'reservations' && <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1.35fr) minmax(290px,.65fr)', gap: 16, alignItems: 'start' }}><section className="glass-panel" style={{ padding: 20 }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center' }}><div><h2 style={{ margin: 0 }}>Agenda y reservas</h2><p style={{ color: 'var(--text-muted)' }}>Crea, ajusta o cancela reservas desde esta agenda. Las mesas se eligen dentro del formulario.</p></div>{!reservationsOnly && <button className="btn-primary" onClick={() => startReservation()} disabled={compatibilityMode}><CalendarClock size={17}/> Nueva reserva</button>}</div><input aria-label="Buscar reserva por código, nombre o teléfono" placeholder="Buscar por código, nombre o teléfono" value={reservationSearch} onChange={e => setReservationSearch(e.target.value)} style={inputStyle}/><div style={{ display: 'grid', gap: 10, marginTop: 16 }}>{reservations.length ? reservations.filter(r => [r.customer_name, r.customer_contact, r.access_code].some(v => v?.toLowerCase().includes(reservationSearch.toLowerCase()))).map((reservation) => <article key={reservation.id} style={{ padding: 14, background: 'var(--bg-base)', borderRadius: 12, borderLeft: `3px solid ${reservation.status === 'no_show' || reservation.status === 'cancelled' ? 'var(--border-color)' : 'var(--sun)'}` }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}><strong>{reservation.customer_name} · {reservation.party_size} personas</strong><span style={{ color: reservation.status === 'arrived' ? '#8ff2b2' : '#ffd278' }}>{reservation.session_opened && reservation.status === 'arrived' ? 'Sesi?n abierta' : reservation.status.replace('_', ' ')}</span></div><p style={{ margin: '7px 0', color: 'var(--text-muted)' }}>{formatWhen(reservation.starts_at)} — {formatWhen(reservation.ends_at)}</p>{reservation.waiting_conflict && !reservation.session_opened && ['pending', 'confirmed', 'arrived'].includes(reservation.status) && <div role="alert"><p>Posible conflicto: un grupo anterior espera estas mesas. Decide cómo atender ambas reservas.</p>{reservation.status === 'arrived' && <button onClick={() => { if (window.confirm('Hay un grupo esperando estas mesas. ¿Confirmas atender esta reserva?')) void reservationAction(reservation, 'seat', undefined, true); }}>Atender esta reserva pese al conflicto</button>}</div>}<small style={{ color: 'var(--text-muted)' }}>Mesas: {reservation.table_numbers?.join(', ') ?? '—'}{reservation.notes ? ` · ${reservation.notes}` : ''}</small>{reservationCodes[reservation.id] && <p style={{ margin: '10px 0 0', color: '#8ff2b2' }}><KeyRound size={15}/> Código exclusivo: <strong style={{ letterSpacing: 2 }}>{reservationCodes[reservation.id]}</strong></p>}{['pending', 'confirmed'].includes(reservation.status) && <button className="btn-secondary" onClick={() => void reservationAction(reservation, 'arrive')}>Registrar llegada</button>}{reservation.status === 'arrived' && !reservation.session_opened && <div><button className="btn-secondary" onClick={() => void reservationAction(reservation, 'seat')}>Confirmar mesas y abrir sesión</button>{!reservation.waiting_since && <button className="btn-secondary" onClick={() => void reservationAction(reservation, 'wait')}>Registrar espera</button>}{reservation.waiting_since && <><strong>En espera</strong><button className="btn-secondary" onClick={() => { setAlternativeIds([]); setAlternative(reservation); }}>Ofrecer mesas alternativas</button><button className="btn-secondary" onClick={() => setWithdrawal(reservation)}>Registrar retiro</button></>}</div>}{!reservationsOnly && ['pending', 'confirmed'].includes(reservation.status) && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}><button className="btn-secondary" onClick={() => startReservation(reservation)}>Editar o reprogramar</button><button className="btn-secondary" onClick={() => void cancelReservation(reservation)} disabled={working !== null}>Cancelar</button></div>}</article>) : <p style={{ color: 'var(--text-muted)' }}>No hay reservas en el intervalo consultado.</p>}</div></section><aside className="glass-panel" style={{ padding: 20 }}><h2 style={{ marginTop: 0 }}>Historial operativo</h2><div style={{ display: 'grid', gap: 12 }}>{audits.length ? audits.map((event) => <div key={event.id} style={{ borderLeft: '2px solid var(--primary)', paddingLeft: 10 }}><strong style={{ textTransform: 'capitalize' }}>{event.action.replaceAll('_', ' ')}</strong><small style={{ display: 'block', color: 'var(--text-muted)' }}>{event.actor_name ?? 'Sistema'} · {formatWhen(event.created_at)}</small>{event.scope && <small style={{ color: 'var(--text-muted)' }}>{event.scope}</small>}</div>) : <p style={{ color: 'var(--text-muted)' }}>El historial aparecerá con el servicio operativo.</p>}</div></aside></div>}
+    {view === 'reservations' && <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1.35fr) minmax(290px,.65fr)', gap: 16, alignItems: 'start' }}><section className="glass-panel" style={{ padding: 20 }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center' }}><div><h2 style={{ margin: 0 }}>Agenda y reservas</h2><p style={{ color: 'var(--text-muted)' }}>Crea, ajusta o cancela reservas desde esta agenda. Las mesas se eligen dentro del formulario.</p></div>{!reservationsOnly && <button className="btn-primary" onClick={() => startReservation()} disabled={compatibilityMode}><CalendarClock size={17}/> Nueva reserva</button>}</div><input aria-label="Buscar reserva por código, nombre o teléfono" placeholder="Buscar por código, nombre o teléfono" value={reservationSearch} onChange={e => setReservationSearch(e.target.value)} style={inputStyle}/><div style={{ display: 'grid', gap: 10, marginTop: 16 }}>{reservations.length ? reservations.filter(r => [r.customer_name, r.customer_contact, r.access_code].some(v => v?.toLowerCase().includes(reservationSearch.toLowerCase()))).map((reservation) => <article key={reservation.id} style={{ padding: 14, background: 'var(--bg-base)', borderRadius: 12, borderLeft: `3px solid ${reservation.status === 'no_show' || reservation.status === 'cancelled' ? 'var(--border-color)' : 'var(--sun)'}` }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}><strong>{reservation.customer_name} · {reservation.party_size} personas</strong><span style={{ color: reservation.status === 'arrived' ? '#8ff2b2' : '#ffd278' }}>{reservation.session_opened && reservation.status === 'arrived' ? 'Sesión abierta' : reservation.status.replace('_', ' ')}</span></div><p style={{ margin: '7px 0', color: 'var(--text-muted)' }}>{formatWhen(reservation.starts_at)} — {formatWhen(reservation.ends_at)}</p>{reservation.waiting_conflict && !reservation.session_opened && ['pending', 'confirmed', 'arrived'].includes(reservation.status) && <div role="alert"><p>Posible conflicto: un grupo anterior espera estas mesas. Decide cómo atender ambas reservas.</p>{reservation.status === 'arrived' && <button onClick={() => { if (window.confirm('Hay un grupo esperando estas mesas. ¿Confirmas atender esta reserva?')) void reservationAction(reservation, 'seat', undefined, true); }}>Atender esta reserva pese al conflicto</button>}</div>}<small style={{ color: 'var(--text-muted)' }}>Mesas: {reservation.table_numbers?.join(', ') ?? '—'}{reservation.notes ? ` · ${reservation.notes}` : ''}</small>{reservationCodes[reservation.id] && <p style={{ margin: '10px 0 0', color: '#8ff2b2' }}><KeyRound size={15}/> Código exclusivo: <strong style={{ letterSpacing: 2 }}>{reservationCodes[reservation.id]}</strong></p>}{reservation.status === 'pending' && <><button className="btn-secondary" onClick={() => void reservationAction(reservation, 'confirm')}>Confirmar reserva</button><button className="btn-secondary" onClick={() => void reservationAction(reservation, 'reject')}>Rechazar reserva</button></>}{['pending', 'confirmed'].includes(reservation.status) && <button className="btn-secondary" onClick={() => void reservationAction(reservation, 'arrive')}>Registrar llegada</button>}{reservation.status === 'arrived' && !reservation.session_opened && <div><button className="btn-secondary" onClick={() => void reservationAction(reservation, 'seat')}>Confirmar mesas y abrir sesión</button>{!reservation.waiting_since && <button className="btn-secondary" onClick={() => void reservationAction(reservation, 'wait')}>Registrar espera</button>}{reservation.waiting_since && <><strong>En espera</strong><button className="btn-secondary" onClick={() => { setAlternativeIds([]); setAlternative(reservation); }}>Ofrecer mesas alternativas</button><button className="btn-secondary" onClick={() => setWithdrawal(reservation)}>Registrar retiro</button></>}</div>}{!reservationsOnly && !reservation.waiting_since && !reservation.session_opened && ['pending', 'confirmed', 'arrived'].includes(reservation.status) && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}><button className="btn-secondary" onClick={() => startReservation(reservation)}>Editar o reprogramar</button>{reservation.status !== 'arrived' && <button className="btn-secondary" onClick={() => void cancelReservation(reservation)} disabled={working !== null}>Cancelar</button>}</div>}</article>) : <p style={{ color: 'var(--text-muted)' }}>No hay reservas en el intervalo consultado.</p>}</div></section><aside className="glass-panel" style={{ padding: 20 }}><h2 style={{ marginTop: 0 }}>Historial operativo</h2><div style={{ display: 'grid', gap: 12 }}>{audits.length ? audits.map((event) => <div key={event.id} style={{ borderLeft: '2px solid var(--primary)', paddingLeft: 10 }}><strong style={{ textTransform: 'capitalize' }}>{event.action.replaceAll('_', ' ')}</strong><small style={{ display: 'block', color: 'var(--text-muted)' }}>{event.actor_name ?? 'Sistema'} · {formatWhen(event.created_at)}</small>{event.scope && <small style={{ color: 'var(--text-muted)' }}>{event.scope}</small>}{event.reason && <p>{event.reason}</p>}
+      {!!event.pending_items?.length && <ul>{event.pending_items.map((item) => (
+        <li key={item.order_item_id}>{item.item_name} × {item.pending_quantity}</li>
+      ))}</ul>}</div>) : <p style={{ color: 'var(--text-muted)' }}>El historial aparecerá con el servicio operativo.</p>}</div></aside></div>}
     {notices.filter((notice) => !notice.read).length > 0 && <div className="glass-panel" style={{ padding: 14, marginTop: 16 }}><strong>Notificaciones internas</strong>{notices.filter((notice) => !notice.read).map((notice) => <p key={notice.id} style={{ marginBottom: 0, color: 'var(--text-muted)' }}>{notice.message}</p>)}</div>}
     {revealedSessionCode && <div className="glass-panel" role="status" style={{ padding: 14, marginTop: 16, borderColor: 'var(--primary)' }}><strong>Código de sesión autorizado · Mesa{revealedSessionCode.tableNumbers.length === 1 ? '' : 's'} {revealedSessionCode.tableNumbers.join(', ')}</strong><p style={{ margin: '8px 0 0', color: 'var(--text-muted)' }}>Compártelo solo con los comensales de esta sesión. No sustituye el código exclusivo de una reserva.</p><p style={{ margin: '8px 0 0', fontSize: '1.35rem', fontWeight: 700, letterSpacing: 3 }}>{revealedSessionCode.code}</p><button className="btn-secondary" style={{ marginTop: 10 }} onClick={() => setRevealedSessionCode(null)}>Ocultar código</button></div>}
-    {confirmation && <div role="dialog" aria-modal="true" aria-labelledby="operation-confirmation" style={{ position: 'fixed', inset: 0, zIndex: 10, background: 'rgba(0,0,0,.66)', display: 'grid', placeItems: 'center', padding: 18 }}><div className="glass-panel" style={{ width: 'min(580px,100%)', padding: 24, maxHeight: '90vh', overflowY: 'auto' }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 16 }}><div><p className="eyebrow">Confirmación requerida</p><h2 id="operation-confirmation" style={{ marginTop: 0 }}>{confirmation === 'reserve' && editingReservationId ? 'Editar reserva' : actionLabel[confirmation]}</h2></div><button aria-label="Cerrar confirmación" className="btn-secondary" onClick={() => { setConfirmation(null); setEditingReservationId(null); }}><X size={17}/></button></div><p style={{ color: 'var(--text-muted)' }}>{confirmation === 'reserve' ? 'Selecciona las mesas y completa los datos. El servidor comprobará cruces de horario y grupos antes de guardar.' : `Se aplicará al grupo completo de ${selectedTables.map((table) => `Mesa ${table.table_number}`).join(', ')}. El servidor validará estado, reserva y compatibilidad antes del commit.`}</p>{confirmation === 'reserve' ? <form onSubmit={submitReservation} style={{ display: 'grid', gap: 12 }}><fieldset style={{ border: 0, padding: 0, margin: 0 }}><legend style={{ marginBottom: 8 }}>Mesas reservadas</legend><div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>{tables.map((table) => <label key={table.id} style={{ display: 'flex', gap: 6, alignItems: 'center', padding: '7px 9px', background: selected.includes(table.id) ? 'rgba(255,71,87,.13)' : 'var(--bg-base)', border: '1px solid var(--border-color)', borderRadius: 8 }}><input type="checkbox" checked={selected.includes(table.id)} onChange={() => toggle(table.id)}/> Mesa {table.table_number}</label>)}</div></fieldset><label>Cliente<input required value={reservationForm.customer_name} onChange={(event) => setReservationForm({ ...reservationForm, customer_name: event.target.value })} style={inputStyle}/></label><label>Tel?fono<input required type="tel" value={reservationForm.customer_contact} onChange={(event) => setReservationForm({ ...reservationForm, customer_contact: event.target.value })} style={inputStyle}/></label><label>Personas<input required min="1" type="number" value={reservationForm.party_size} onChange={(event) => setReservationForm({ ...reservationForm, party_size: event.target.value })} style={inputStyle}/></label><label>Inicio<input required type="datetime-local" value={reservationForm.starts_at} onChange={(event) => setReservationForm({ ...reservationForm, starts_at: event.target.value })} style={inputStyle}/></label><label>Fin<input required type="datetime-local" value={reservationForm.ends_at} onChange={(event) => setReservationForm({ ...reservationForm, ends_at: event.target.value })} style={inputStyle}/></label><label>Notas<textarea value={reservationForm.notes} onChange={(event) => setReservationForm({ ...reservationForm, notes: event.target.value })} style={inputStyle}/></label><button className="btn-primary" disabled={working !== null}>{working === 'reserve' ? 'Guardando…' : editingReservationId ? 'Guardar cambios' : 'Confirmar reserva'}</button></form> : <>{confirmation === 'force_close' && <div style={{ display: 'grid', gap: 10, marginBottom: 14 }}><p style={{ color: '#ffd278', margin: 0 }}><AlertTriangle size={16}/> Cierre administrativo: aprueba individualmente los platos pendientes.</p>{pendingItems.map((item, index) => <label key={item} style={{ display: 'flex', gap: 8, padding: 10, borderRadius: 8, background: 'var(--bg-base)' }}><input type="checkbox" checked={approvedItems.includes(item)} onChange={() => setApprovedItems((current) => current.includes(item) ? current.filter((value) => value !== item) : [...current, item])}/> Aprobar plato pendiente {index + 1}</label>)}<label>Motivo obligatorio<textarea required value={forceReason} onChange={(event) => setForceReason(event.target.value)} style={inputStyle}/></label></div>}<button className={confirmation === 'force_close' ? 'btn-primary' : 'btn-secondary'} disabled={working !== null} onClick={() => void sendOperation(confirmation)}>{working === confirmation ? <><LoaderCircle size={16}/> Procesando…</> : <><CheckCircle2 size={16}/> Confirmar {actionLabel[confirmation].toLowerCase()}</>}</button></>}</div></div>}
+    {confirmation && <div role="dialog" aria-modal="true" aria-labelledby="operation-confirmation" style={{ position: 'fixed', inset: 0, zIndex: 10, background: 'rgba(0,0,0,.66)', display: 'grid', placeItems: 'center', padding: 18 }}><div className="glass-panel" style={{ width: 'min(580px,100%)', padding: 24, maxHeight: '90vh', overflowY: 'auto' }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 16 }}><div><p className="eyebrow">Confirmación requerida</p><h2 id="operation-confirmation" style={{ marginTop: 0 }}>{confirmation === 'reserve' && editingReservationId ? 'Editar reserva' : actionLabel[confirmation]}</h2></div><button aria-label="Cerrar confirmación" className="btn-secondary" disabled={working !== null || closureRetry !== null} onClick={() => { setConfirmation(null); setEditingReservationId(null); }}><X size={17}/></button></div>{confirmation !== 'close' && confirmation !== 'force_close' && <p style={{ color: 'var(--text-muted)' }}>{confirmation === 'reserve' ? 'Selecciona las mesas y completa los datos. El servidor comprobará cruces de horario y grupos antes de guardar.' : `Se aplicará al grupo completo de ${selectedTables.map((table) => `Mesa ${table.table_number}`).join(', ')}. El servidor validará estado, reserva y compatibilidad antes del commit.`}</p>}{confirmation === 'reserve' ? <form onSubmit={submitReservation} style={{ display: 'grid', gap: 12 }}><fieldset style={{ border: 0, padding: 0, margin: 0 }}><legend style={{ marginBottom: 8 }}>Mesas reservadas</legend><div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>{tables.map((table) => <label key={table.id} style={{ display: 'flex', gap: 6, alignItems: 'center', padding: '7px 9px', background: selected.includes(table.id) ? 'rgba(255,71,87,.13)' : 'var(--bg-base)', border: '1px solid var(--border-color)', borderRadius: 8 }}><input type="checkbox" checked={selected.includes(table.id)} onChange={() => toggle(table.id)}/> Mesa {table.table_number}</label>)}</div></fieldset><label>Cliente<input required value={reservationForm.customer_name} onChange={(event) => setReservationForm({ ...reservationForm, customer_name: event.target.value })} style={inputStyle}/></label><label>Tel?fono<input required type="tel" value={reservationForm.customer_contact} onChange={(event) => setReservationForm({ ...reservationForm, customer_contact: event.target.value })} style={inputStyle}/></label><label>Personas<input required min="1" type="number" value={reservationForm.party_size} onChange={(event) => setReservationForm({ ...reservationForm, party_size: event.target.value })} style={inputStyle}/></label><label>Inicio<input required type="datetime-local" value={reservationForm.starts_at} onChange={(event) => setReservationForm({ ...reservationForm, starts_at: event.target.value })} style={inputStyle}/></label><label>Fin<input required type="datetime-local" value={reservationForm.ends_at} onChange={(event) => setReservationForm({ ...reservationForm, ends_at: event.target.value })} style={inputStyle}/></label><label>Notas<textarea value={reservationForm.notes} onChange={(event) => setReservationForm({ ...reservationForm, notes: event.target.value })} style={inputStyle}/></label><button className="btn-primary" disabled={working !== null}>{working === 'reserve' ? 'Guardando…' : editingReservationId ? 'Guardar cambios' : 'Confirmar reserva'}</button></form> : confirmation === 'close' || confirmation === 'force_close' ? (
+      <div style={{ display: 'grid', gap: 12 }}>
+        {closureBalances.map((balance) => <section key={balance.session_id}>
+          <h3>Mesas {balance.table_numbers.join(', ')}</h3>
+          {balance.pending_items.length ? <ul>{balance.pending_items.map((item) => (
+            <li key={item.order_item_id}>{item.item_name} × {item.pending_quantity}</li>
+          ))}</ul> : <p>Sin platos pendientes de entrega.</p>}
+        </section>)}
+        {confirmation === 'force_close' && <label>Motivo obligatorio
+          <textarea required disabled={working !== null || closureRetry !== null} value={forceReason} onChange={(event) => setForceReason(event.target.value)} style={inputStyle}/>
+        </label>}
+        {closureFeedback && <p role="alert" style={{ color: '#ffd278' }}>{closureFeedback}</p>}
+        <button className="btn-primary" disabled={working !== null} onClick={() => void sendClosure(confirmation)}>
+          {working ? 'Procesando…' : closureRetry ? 'Reintentar cierre' : confirmation === 'force_close' ? 'Aprobar saldo y cerrar' : 'Confirmar cierre'}
+        </button>
+      </div>
+    ) : <button className="btn-secondary" disabled={working !== null} onClick={() => void sendOperation(confirmation)}>
+      {working === confirmation ? <><LoaderCircle size={16}/> Procesando…</> : <><CheckCircle2 size={16}/> Confirmar {actionLabel[confirmation].toLowerCase()}</>}
+    </button>}</div></div>}
   </section>;
 }

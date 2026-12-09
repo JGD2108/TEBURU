@@ -29,7 +29,10 @@ export async function getOperationalProjection(client: PoolClient, restaurantId:
       JOIN LATERAL (
         SELECT COALESCE(json_agg(json_build_object(
           'id', oi.id, 'name', COALESCE(NULLIF(oi.item_name, ''), mi.name),
-          'quantity', oi.quantity, 'status', oi.kitchen_status, 'delivered_at', oi.delivered_at
+          'quantity', oi.quantity, 'status', oi.kitchen_status, 'delivered_at', oi.delivered_at,
+          'ready_quantity', oi.ready_quantity, 'served_quantity', oi.served_quantity,
+          'cancelled_quantity', oi.cancelled_quantity, 'pending_quantity', oi.pending_quantity,
+          'service_course_name', oi.service_course_name
         ) ORDER BY oi.id), '[]'::json) AS items
         FROM order_items oi
         LEFT JOIN menu_items mi ON mi.id = oi.menu_item_id AND mi.restaurant_id = oi.restaurant_id

@@ -159,31 +159,24 @@ export async function regenerateCode(client: PoolClient, staff: StaffSession, ta
   return { session_id: session.id, code: accessCode, session_access_code: accessCode, table_ids: tableIds(tables) };
 }
 
-export async function closeGroup(client: PoolClient, staff: StaffSession, tableId: string, force: boolean, reason?: string, approvedItemIds?: string[]) {
-  const tables = await lockGroup(client, staff.restaurantId, tableId);
-  const session = await lockSession(client, staff.restaurantId, tables[0].current_session_id);
-  if (!session) throw new TableOperationError('SESSION_NOT_FOUND');
-  if (!staffMayOperate(staff, tables, session)) throw new TableOperationError('FORBIDDEN');
-  const pending = await client.query<{ id: string }>(`SELECT oi.id FROM order_items oi JOIN orders o ON o.id = oi.order_id AND o.restaurant_id = oi.restaurant_id WHERE o.session_id = $1 AND oi.restaurant_id = $2 AND oi.delivered_at IS NULL AND o.status NOT IN ('delivered', 'cancelled') ORDER BY oi.id FOR UPDATE`, [session.id, staff.restaurantId]);
-  if (pending.rowCount && !force) throw new TableOperationError('PENDING_ITEMS');
-  if (force) {
-    if (staff.role !== 'admin') throw new TableOperationError('FORBIDDEN');
-    if (!reason?.trim() || !Array.isArray(approvedItemIds) || approvedItemIds.length !== pending.rowCount || pending.rows.some((item) => !approvedItemIds.includes(item.id))) throw new TableOperationError('FORCE_CLOSE_APPROVAL_REQUIRED');
-    if (pending.rowCount) await client.query(`UPDATE order_items SET delivered_at = now() WHERE id = ANY($1::uuid[]) AND restaurant_id = $2`, [pending.rows.map((item) => item.id), staff.restaurantId]);
-    await client.query(`UPDATE orders SET status = 'delivered' WHERE session_id = $1 AND restaurant_id = $2 AND status NOT IN ('delivered', 'cancelled')`, [session.id, staff.restaurantId]);
-  }
-  await client.query(`UPDATE sessions SET status = 'closed', ended_at = now(), session_credential_hash = NULL, session_credential_revoked_at = now() WHERE id = $1 AND restaurant_id = $2`, [session.id, staff.restaurantId]);
-  await client.query(`UPDATE guest_access_tokens SET revoked_at = now() WHERE session_id = $1 AND revoked_at IS NULL`, [session.id]);
-  await client.query(`UPDATE tables SET status = 'available', current_session_id = NULL, access_code = NULL, needs_attention = false WHERE restaurant_id = $1 AND current_session_id = $2`, [staff.restaurantId, session.id]);
-  await recordTableOperation(client, { restaurantId: staff.restaurantId, actorId: staff.userId, operation: force ? 'force_close' : 'close', tableIds: tableIds(tables), sessionId: session.id, reason: reason?.trim(), metadata: { approved_order_item_ids: pending.rows.map((item) => item.id) } });
-  return { session_id: session.id, table_ids: tableIds(tables), force_closed: force };
-}
-
 export async function createOrUpdateReservation(client: PoolClient, staff: StaffSession, input: ReservationInput, reservationId?: string) {
   if (staff.role === 'kitchen') throw new TableOperationError('FORBIDDEN');
   const ids = parseUuidList(input.table_ids);
   const startsAt = new Date(input.starts_at); const endsAt = new Date(input.ends_at);
   if (!input.customer_name?.trim() || (!reservationId && !input.customer_contact?.trim()) || !Number.isInteger(input.party_size) || input.party_size < 1 || Number.isNaN(startsAt.valueOf()) || Number.isNaN(endsAt.valueOf()) || endsAt <= startsAt) throw new TableOperationError('INVALID_INPUT');
+  // Lock the whole room in a consistent order before the reservation: both the
+  // old and new tables must remain stable while a reassignment is committed.
+  if (reservationId) {
+    parseUuid(reservationId, 'reservation_id');
+    await client.query('SELECT id FROM tables WHERE restaurant_id = $1 ORDER BY id FOR UPDATE', [staff.restaurantId]);
+    const existing = await client.query<{ status: string; table_ids: string[] }>(`SELECT r.status, ARRAY(SELECT table_id FROM reservation_tables WHERE reservation_id = r.id) AS table_ids FROM table_reservations r WHERE r.id = $1 AND r.restaurant_id = $2 FOR UPDATE OF r`, [reservationId, staff.restaurantId]);
+    if (!existing.rowCount || !['pending', 'confirmed', 'arrived'].includes(existing.rows[0].status)) throw new TableOperationError('RESERVATION_NOT_FOUND');
+    if (staff.role === 'waiter') {
+      const own = existing.rows[0].table_ids;
+      const authorized = await client.query('SELECT 1 FROM tables WHERE restaurant_id = $1 AND id = ANY($2::uuid[]) AND assigned_waiter_id = $3 HAVING count(*) = $4', [staff.restaurantId, own, staff.userId, own.length]);
+      if (!own.length || !authorized.rowCount) throw new TableOperationError('FORBIDDEN');
+    }
+  }
   const tables = await client.query<{ id: string; capacity: number }>('SELECT id, capacity FROM tables WHERE restaurant_id = $1 AND id = ANY($2::uuid[]) ORDER BY id FOR UPDATE', [staff.restaurantId, ids]);
   if (tables.rowCount !== ids.length) throw new TableOperationError('TABLE_NOT_FOUND');
   if (tables.rows.reduce((sum, table) => sum + table.capacity, 0) < input.party_size) throw new TableOperationError('INVALID_INPUT', 'Las mesas no tienen capacidad suficiente.');
@@ -196,7 +189,7 @@ export async function createOrUpdateReservation(client: PoolClient, staff: Staff
   let id = reservationId;
   const reservationCode = reservationId ? null : code();
   if (id) {
-    const updated = await client.query<{ id: string }>(`UPDATE table_reservations SET customer_name = $1, customer_contact = $2, party_size = $3, starts_at = $4, ends_at = $5, status = $6, notes = $7, updated_at = now() WHERE id = $8 AND restaurant_id = $9 AND status NOT IN ('cancelled','no_show') RETURNING id`, [input.customer_name.trim(), input.customer_contact?.trim() || null, input.party_size, startsAt, endsAt, input.status ?? 'confirmed', input.notes?.trim() || null, id, staff.restaurantId]);
+    const updated = await client.query<{ id: string }>(`UPDATE table_reservations SET customer_name = $1, customer_contact = $2, party_size = $3, starts_at = $4, ends_at = $5, status = CASE WHEN status = 'arrived' THEN status ELSE $6 END, notes = $7, updated_at = now() WHERE id = $8 AND restaurant_id = $9 AND status IN ('pending','confirmed','arrived') RETURNING id`, [input.customer_name.trim(), input.customer_contact?.trim() || null, input.party_size, startsAt, endsAt, input.status ?? 'confirmed', input.notes?.trim() || null, id, staff.restaurantId]);
     if (!updated.rowCount) throw new TableOperationError('RESERVATION_NOT_FOUND');
     await client.query('DELETE FROM reservation_tables WHERE reservation_id = $1', [id]);
   } else {
@@ -225,7 +218,7 @@ export async function seatReservation(client: PoolClient, staff: StaffSession, r
   const selectedIds = alternativeIds === undefined ? null : parseUuidList(alternativeIds).sort();
   // Match the table-first lock order used by table and reservation mutations.
   const locked = await client.query<LockedTable & { capacity: number }>(`SELECT t.id, t.table_number, t.status, t.current_session_id, t.assigned_waiter_id, t.capacity FROM tables t WHERE t.restaurant_id = $2 AND (t.id IN (SELECT table_id FROM reservation_tables WHERE reservation_id = $1) OR t.id = ANY($3::uuid[])) ORDER BY t.id FOR UPDATE OF t`, [reservationId, staff.restaurantId, selectedIds ?? []]);
-  const reservation = await client.query<{ id: string; status: string; party_size: number; starts_at: string; table_ids: string[] }>(`SELECT r.id, r.status, r.party_size, r.starts_at, ARRAY(SELECT rt.table_id FROM reservation_tables rt WHERE rt.reservation_id = r.id ORDER BY rt.table_id) AS table_ids FROM table_reservations r WHERE r.id = $1 AND r.restaurant_id = $2 FOR UPDATE OF r`, [reservationId, staff.restaurantId]);
+  const reservation = await client.query<{ id: string; status: string; party_size: number; starts_at: string; access_code: string | null; table_ids: string[] }>(`SELECT r.id, r.status, r.party_size, r.starts_at, r.access_code, ARRAY(SELECT rt.table_id FROM reservation_tables rt WHERE rt.reservation_id = r.id ORDER BY rt.table_id) AS table_ids FROM table_reservations r WHERE r.id = $1 AND r.restaurant_id = $2 FOR UPDATE OF r`, [reservationId, staff.restaurantId]);
   if (!reservation.rowCount) throw new TableOperationError('RESERVATION_NOT_FOUND');
   if (reservation.rows[0].status !== 'arrived') throw new TableOperationError('RESERVATION_STATE_INVALID');
   if (reservation.rows[0].table_ids.some(id => !locked.rows.some(table => table.id === id))) throw new TableOperationError('TABLE_UNAVAILABLE');
@@ -253,7 +246,8 @@ export async function seatReservation(client: PoolClient, staff: StaffSession, r
     await recordTableOperation(client, { restaurantId: staff.restaurantId, actorId: staff.userId, operation: 'reservation_updated', tableIds: ids, reservationId, previous: { table_ids: reservation.rows[0].table_ids }, next: { table_ids: ids } });
   }
   await client.query('UPDATE table_reservations SET waiting_since = NULL WHERE id = $1 AND restaurant_id = $2', [reservationId, staff.restaurantId]);
-  const sessionCode = code();
+  let sessionCode = code();
+  while (sessionCode === reservation.rows[0].access_code) sessionCode = code();
   const created = await client.query<{ id: string }>(`INSERT INTO sessions (restaurant_id, table_id, status, code, waiter_id, session_credential_hash, session_credential_issued_at) VALUES ($1,$2,'active',$3,$4,$5,now()) RETURNING id`, [staff.restaurantId, ids[0], sessionCode, tables[0].assigned_waiter_id, sessionCredentialHash(sessionCode)]);
   const sessionId = created.rows[0].id;
   await client.query(`INSERT INTO session_tables (session_id, table_id, is_primary) SELECT $1, id, id = $2 FROM unnest($3::uuid[]) id`, [sessionId, ids[0], ids]);
@@ -307,7 +301,7 @@ export async function evaluateReservationLifecycle(client: PoolClient, restauran
   return { no_show_count: expired.rowCount ?? 0, warning_count: warnings.rowCount ?? 0 };
 }
 
-export async function changeReservationStatus(client: PoolClient, staff: StaffSession, reservationId: string, action: 'confirm' | 'arrive' | 'cancel' | 'no_show' | 'release' | 'wait' | 'withdraw') {
+export async function changeReservationStatus(client: PoolClient, staff: StaffSession, reservationId: string, action: 'confirm' | 'reject' | 'arrive' | 'cancel' | 'no_show' | 'release' | 'wait' | 'withdraw') {
   parseUuid(reservationId, 'id');
   // Register protection in the same table lock order used when a session opens.
   const waitingTables = action === 'wait' ? await client.query<{ id: string }>(`
@@ -322,7 +316,7 @@ export async function changeReservationStatus(client: PoolClient, staff: StaffSe
   const current = reservation.rows[0];
   if (waitingTables && current.table_ids.some(id => !waitingTables.rows.some(table => table.id === id))) throw new TableOperationError('TABLE_UNAVAILABLE');
   const allowedStates: Record<typeof action, string[]> = {
-    confirm: ['pending'], arrive: ['pending', 'confirmed'], cancel: ['pending', 'confirmed'],
+    confirm: ['pending'], reject: ['pending'], arrive: ['pending', 'confirmed'], cancel: ['pending', 'confirmed'],
     no_show: ['pending', 'confirmed'], release: ['arrived'], wait: ['arrived'], withdraw: ['arrived'],
   };
   if (!allowedStates[action]?.includes(current.status)) throw new TableOperationError('RESERVATION_STATE_INVALID');
@@ -335,11 +329,24 @@ export async function changeReservationStatus(client: PoolClient, staff: StaffSe
     const authorized = await client.query(`SELECT 1 FROM tables WHERE restaurant_id = $1 AND id = ANY($2::uuid[]) AND assigned_waiter_id = $3 HAVING count(*) = $4`, [staff.restaurantId, current.table_ids, staff.userId, current.table_ids.length]);
     if (!authorized.rowCount) throw new TableOperationError('FORBIDDEN');
   }
-  const next = action === 'confirm' ? 'confirmed' : action === 'arrive' ? 'arrived' : action === 'cancel' ? 'cancelled' : action === 'no_show' ? 'no_show' : action === 'release' || action === 'withdraw' ? 'completed' : current.status;
-  const updated = await client.query(`UPDATE table_reservations SET status = $1, waiting_since = CASE WHEN $2 = 'wait' THEN COALESCE(waiting_since, now()) WHEN $2 = 'withdraw' THEN NULL ELSE waiting_since END, arrived_at = CASE WHEN $2 = 'arrive' THEN now() ELSE arrived_at END, cancelled_at = CASE WHEN $2 = 'cancel' THEN now() ELSE cancelled_at END, cancelled_by = CASE WHEN $2 = 'cancel' THEN $3 ELSE cancelled_by END, no_show_at = CASE WHEN $2 = 'no_show' THEN now() ELSE no_show_at END, released_at = CASE WHEN $2 IN ('no_show','release','withdraw') THEN now() ELSE released_at END, updated_at = now() WHERE id = $4 AND restaurant_id = $5 AND ($2 <> 'arrive' OR now() <= starts_at + COALESCE((SELECT reservation_no_show_minutes FROM restaurant_settings WHERE restaurant_id = $5), 30) * interval '1 minute') RETURNING *`, [next, action, staff.userId, reservationId, staff.restaurantId]);
+  const next = action === 'confirm' ? 'confirmed' : action === 'arrive' ? 'arrived' : (action === 'cancel' || action === 'reject') ? 'cancelled' : action === 'no_show' ? 'no_show' : action === 'release' || action === 'withdraw' ? 'completed' : current.status;
+  const updated = await client.query(`UPDATE table_reservations SET status = $1, waiting_since = CASE WHEN $2 = 'wait' THEN COALESCE(waiting_since, now()) WHEN $2 = 'withdraw' THEN NULL ELSE waiting_since END, arrived_at = CASE WHEN $2 = 'arrive' THEN now() ELSE arrived_at END, cancelled_at = CASE WHEN $2 IN ('cancel','reject') THEN now() ELSE cancelled_at END, cancelled_by = CASE WHEN $2 IN ('cancel','reject') THEN $3 ELSE cancelled_by END, no_show_at = CASE WHEN $2 = 'no_show' THEN now() ELSE no_show_at END, released_at = CASE WHEN $2 IN ('no_show','release','withdraw') THEN now() ELSE released_at END, updated_at = now() WHERE id = $4 AND restaurant_id = $5 AND ($2 <> 'arrive' OR now() <= starts_at + COALESCE((SELECT reservation_no_show_minutes FROM restaurant_settings WHERE restaurant_id = $5), 30) * interval '1 minute') RETURNING *`, [next, action, staff.userId, reservationId, staff.restaurantId]);
   if (!updated.rowCount) throw new TableOperationError('RESERVATION_STATE_INVALID');
-  const operation = action === 'arrive' ? 'reservation_arrived' : action === 'no_show' ? 'reservation_no_show' : action === 'cancel' ? 'reservation_cancelled' : 'reservation_updated';
+  const operation = action === 'arrive' ? 'reservation_arrived' : action === 'no_show' ? 'reservation_no_show' : (action === 'cancel' || action === 'reject') ? 'reservation_cancelled' : 'reservation_updated';
   await recordTableOperation(client, { restaurantId: staff.restaurantId, actorId: staff.userId, operation, tableIds: current.table_ids, reservationId, next: { status: next, action } });
   return updated.rows[0];
 }
 
+type GroupOperationResult = { table_ids: string[] };
+
+export async function runOncePerTableGroup<T extends GroupOperationResult>(tableIds: string[], operation: (tableId: string) => Promise<T>) {
+  const remaining = new Set(tableIds);
+  const results: T[] = [];
+  while (remaining.size) {
+    const tableId = remaining.values().next().value as string;
+    const result = await operation(tableId);
+    results.push(result);
+    result.table_ids.forEach((id) => remaining.delete(id));
+  }
+  return results;
+}

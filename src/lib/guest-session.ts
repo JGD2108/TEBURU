@@ -6,7 +6,7 @@ export const guestCookieName = 'teburu_guest_access';
 const defaultGuestTokenLifetimeSeconds = 60 * 60 * 12;
 
 export type GuestSession = {
-  tokenId: string; sessionId: string; guestId: string; tableId: string; guestName: string; rawToken: string;
+  tokenId: string; restaurantId: string; sessionId: string; guestId: string; tableId: string; guestName: string; rawToken: string;
 };
 
 export function guestTokenLifetimeSeconds() {
@@ -61,7 +61,7 @@ export async function requireGuestSession(request: Request, expectedTableId?: st
       AND s.id = gat.session_id AND su.id = gat.session_user_id AND s.status = 'active'
       AND r.id = s.restaurant_id AND r.status = 'active'
       ${expectedTableCheck}
-    RETURNING gat.id AS "tokenId", gat.session_id AS "sessionId", gat.session_user_id AS "guestId",
+    RETURNING gat.id AS "tokenId", s.restaurant_id AS "restaurantId", gat.session_id AS "sessionId", gat.session_user_id AS "guestId",
       ${tableIdField} AS "tableId", su.name AS "guestName"`, parameters);
   if (!rows[0]) return NextResponse.json({ error: 'La sesión de mesa expiró o fue cerrada' }, { status: 401 });
   return { ...rows[0], rawToken: token };
@@ -69,4 +69,15 @@ export async function requireGuestSession(request: Request, expectedTableId?: st
 
 export function isGuestFailure(value: GuestSession | NextResponse): value is NextResponse {
   return value instanceof NextResponse;
+}
+
+/** Keeps polling tied to the visit rendered in the tab. */
+export async function requireGuestVisit(request: Request, expectedTableId?: string) {
+  const guest = await requireGuestSession(request, expectedTableId);
+  if (isGuestFailure(guest)) return guest;
+  const expected = new URL(request.url).searchParams.get('session_id');
+  if (expected && guest.sessionId !== expected) {
+    return NextResponse.json({ error: 'La visita cambió. Vuelve a ingresar a la mesa' }, { status: 409 });
+  }
+  return guest;
 }

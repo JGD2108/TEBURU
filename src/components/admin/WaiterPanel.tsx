@@ -5,6 +5,7 @@ import { byLongestServiceWait, type DeliveryAlert, type ReadyCourseAlert, type R
 import { supabase } from '@/lib/supabase';
 import type { DeliveryMode } from '@/lib/service-eligibility';
 import ServiceCancellation from './ServiceCancellation';
+import GuestRecoveryReset from './GuestRecoveryReset';
 import DeliveryHistory, { type DeliveryHistoryEntry } from './DeliveryHistory';
 import { AlertCircle, BellRing, CheckCircle2, ChevronDown, ChevronRight, Key, PackageCheck, QrCode, RefreshCw, UserPlus, X } from 'lucide-react';
 
@@ -403,6 +404,11 @@ export default function WaiterPanel({ role, restaurantId }: { role: 'admin' | 'w
           </div>}
         </div>}
         {table.status === 'occupied' && <div style={{ marginBottom: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(255,255,255,0.05)', padding: 12, borderRadius: 8 }}><div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Key size={18} color="var(--primary)" /><span style={{ color: 'var(--text-muted)' }}>Código de sesión:</span></div><span style={{ fontSize: '1.2rem', fontWeight: 'bold', letterSpacing: 2 }}>{table.session_access_code || '—'}</span></div>}
+        {role === 'waiter' && owned && table.status === 'occupied' && table.can_manage_delivery &&
+          table.current_session_id && table.assignment_revision && <GuestRecoveryReset
+          key={`${table.current_session_id}:${table.assignment_revision}`}
+          visit={{ table_id: table.id, session_id: table.current_session_id, assignment_revision: table.assignment_revision }}
+        />}
         {table.payer_roulette && <div role="status" style={{ marginBottom: 12, padding: 10, borderRadius: 8, background: 'rgba(255,165,2,.1)', color: '#ffd278' }}>Ruleta: <strong>{table.payer_roulette.winner_name}</strong> pagará ${Number(table.payer_roulette.total).toFixed(2)}</div>}
         <div style={{ marginTop: 'auto', borderTop: '1px solid var(--border-color)', paddingTop: '16px' }}>{!table.assigned_waiter_id ? <button className="btn-primary" disabled={assigningTableId === table.id} onClick={() => void assignTable(table.id)} style={{ width: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px' }}><UserPlus size={18} />{assigningTableId === table.id ? 'Asignando...' : 'Asignarme'}</button> : owned ? <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>{table.status === 'available' ? <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}><label style={{ display: 'flex', gap: '7px', alignItems: 'center', cursor: 'pointer', color: 'var(--text-muted)', fontSize: '0.85rem' }}><input type="checkbox" checked={selectedTableIds.includes(table.id)} onChange={() => toggleTable(table.id)} /> Combinar</label><button className="btn-primary" onClick={() => void activateTables([table.id])} style={{ flex: 1, display: 'flex', justifyContent: 'center', gap: '8px' }}><QrCode size={18} /> Activar</button></div> : <button className="btn-secondary" disabled={checkoutBusy || checkoutRetry !== null || !table.current_session_id} onClick={() => handleCheckout(table)} style={{ width: '100%', display: 'flex', justifyContent: 'center', gap: '8px', color: 'var(--primary)', borderColor: 'var(--primary)' }}><CheckCircle2 size={18} /> Cerrar sesión</button>}</div> : <div style={{ padding: '12px', borderRadius: '8px', background: 'rgba(255,255,255,0.03)', color: 'var(--text-muted)', fontSize: '0.85rem' }}>Solo lectura: las acciones pertenecen al mesero asignado.</div>}{table.needs_attention && canAcknowledgeAttention && <button className="btn-secondary" onClick={() => void clearNeedsAttention(table.id)} style={{ width: '100%', marginTop: '8px', borderColor: '#ffa502', color: '#ffa502' }}>Apagar Alerta de Llamado</button>}</div>
       </div>;

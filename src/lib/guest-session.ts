@@ -26,11 +26,15 @@ export async function createGuestAccess(client: PoolClient, input: { restaurantI
     'INSERT INTO session_users (restaurant_id, session_id, name) VALUES ($1, $2, $3) RETURNING id',
     [input.restaurantId, input.sessionId, input.name.trim().slice(0, 100)],
   );
+  return issueGuestAccess(client, { sessionId: input.sessionId, guestId: guest.id });
+}
+
+export async function issueGuestAccess(client: PoolClient, input: { sessionId: string; guestId: string }) {
   const accessToken = newGuestToken();
   await client.query(
     `INSERT INTO guest_access_tokens (session_id, session_user_id, token_hash, expires_at)
      VALUES ($1, $2, encode(digest($3, 'sha256'), 'hex'), now() + ($4::integer * interval '1 second'))`,
-    [input.sessionId, guest.id, accessToken, guestTokenLifetimeSeconds()],
+    [input.sessionId, input.guestId, accessToken, guestTokenLifetimeSeconds()],
   );
   return accessToken;
 }

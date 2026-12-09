@@ -87,9 +87,11 @@ test('a reservation admits one first guest from its assigned tables and preserve
   });
 });
 
-test('mobile diners open their reservation with a name and share their separate session PIN', async ({ browser, baseURL }) => {
+test('mobile diners open their reservation with a name and share their separate session PIN, including with a legacy reservation code', async ({ browser, baseURL }) => {
   test.skip(!databaseUrl, 'Requires a dedicated migrated PostgreSQL database.');
   await withReservation(async (database, { reservation, main, sibling, other }) => {
+    const legacyCode = 'R00000000017';
+    await database.query('UPDATE table_reservations SET access_code = $2 WHERE id = $1', [reservation, legacyCode]);
     const host = await browser.newContext({ ...devices['Pixel 7'], baseURL });
     const companion = await browser.newContext({ ...devices['Pixel 7'], baseURL });
     try {
@@ -98,7 +100,7 @@ test('mobile diners open their reservation with a name and share their separate 
 
       await first.goto('/t/' + other);
       await first.getByRole('button', { name: 'Tengo una reserva' }).click();
-      await first.getByLabel('Código de reserva').fill('148037');
+      await first.getByLabel('Código de reserva').fill(legacyCode);
       await first.getByLabel('Tu nombre').fill('Ana');
       await first.getByRole('button', { name: 'Entrar con mi reserva' }).click();
       await expect(first.getByText('No se pudo validar el acceso a la mesa.', { exact: true })).toBeVisible();
@@ -107,7 +109,7 @@ test('mobile diners open their reservation with a name and share their separate 
       await expect(first.getByRole('button', { name: 'Tengo una reserva' })).toBeVisible();
       await expect(first.getByRole('button', { name: 'Abrir mesa' })).toHaveCount(0);
       await first.getByRole('button', { name: 'Tengo una reserva' }).click();
-      await first.getByLabel('Código de reserva').fill('148037');
+      await first.getByLabel('Código de reserva').fill(legacyCode);
       await first.getByLabel('Tu nombre').fill('Ana');
       await first.getByRole('button', { name: 'Entrar con mi reserva' }).click();
       await expect(first.getByText('Hola, Ana', { exact: false })).toBeVisible();
@@ -121,7 +123,7 @@ test('mobile diners open their reservation with a name and share their separate 
       await expect(pinStatus).toBeVisible();
       const pin = (await pinStatus.textContent())?.match(/\b\d{6}\b/)?.[0];
       expect(pin).toBeDefined();
-      expect(pin).not.toBe('148037');
+      expect(pin).not.toBe(legacyCode);
 
       await second.goto('/t/' + sibling);
       await second.getByRole('button', { name: 'Unirme' }).click();

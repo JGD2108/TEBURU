@@ -47,7 +47,7 @@ export async function POST(request: Request) {
     const hasReservationCode = reservation_code !== undefined;
     const guestName = typeof name === 'string' ? name.trim() : '';
     if ((hasReservationCode && (typeof reservation_code !== 'string' || !reservation_code.trim())) ||
-      ((!hasReservationCode || name !== undefined) && (!guestName || guestName.length > 100))) {
+      ((!hasReservationCode || name !== undefined) && !guestName)) {
       throw new TableOperationError('INVALID_INPUT');
     }
     const located = await query<{ restaurant_id: string }>(`SELECT t.restaurant_id FROM tables t JOIN restaurants r ON r.id = t.restaurant_id AND r.status = 'active' WHERE t.id = $1`, [tableId]);

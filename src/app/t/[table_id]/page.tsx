@@ -203,9 +203,12 @@ function TableEntry({ table_id }: { table_id: string }) {
                   id="code"
                   placeholder="Ej. 123456"
                   value={code}
-                  onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-                  inputMode="numeric"
-                  maxLength={6}
+                  onChange={(e) => setCode(step === 'reservation'
+                    ? e.target.value.replace(/[^0-9a-z]/gi, '').toUpperCase()
+                    : e.target.value.replace(/\D/g, ''))}
+                  inputMode={step === 'reservation' ? 'text' : 'numeric'}
+                  maxLength={step === 'reservation' ? 12 : 6}
+                  spellCheck={false}
                   className={styles.input}
                   autoComplete="off"
                 />

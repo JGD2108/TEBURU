@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db';
+import { historicalClosurePendingItemsSql, legacyClosureEvidenceSql } from '@/lib/session-closure-history';
 import { isAuthorizationFailure, requireRole } from '@/lib/auth';
 
 export async function GET(request: Request) {
@@ -20,6 +21,16 @@ export async function GET(request: Request) {
       JOIN tables t ON s.table_id = t.id AND t.restaurant_id = s.restaurant_id
       LEFT JOIN staff st ON s.waiter_id = st.user_id AND st.restaurant_id = s.restaurant_id
       LEFT JOIN LATERAL (
+        SELECT evidence.approved_ids,
+          json_build_object('reason', e.reason, 'pending_items', ${historicalClosurePendingItemsSql}) AS resolution
+        FROM table_operation_events e
+        ${legacyClosureEvidenceSql}
+        WHERE e.session_id = s.id AND e.restaurant_id = s.restaurant_id
+          AND e.operation = 'force_close' AND e.result = 'success'
+        ORDER BY e.created_at DESC, e.id DESC
+        LIMIT 1
+      ) closure ON true
+      LEFT JOIN LATERAL (
         SELECT SUM(lines.subtotal) AS total_spent,
           json_agg(json_build_object('customer_name', su.name, 'items', lines.items)
             ORDER BY o.created_at, o.id) AS orders_detail
@@ -30,7 +41,7 @@ export async function GET(request: Request) {
             json_agg(json_build_object(
               'quantity', oi.quantity,
               'consumed_quantity', consumption.quantity,
-              'served_quantity', oi.served_quantity,
+              'served_quantity', CASE WHEN closure.approved_ids ? oi.id::text THEN 0 ELSE oi.served_quantity END,
               'cancelled_quantity', oi.cancelled_quantity,
               'item_name', COALESCE(NULLIF(oi.item_name, ''), mi.name),
               'menu_item', COALESCE(NULLIF(oi.item_name, ''), mi.name),
@@ -62,13 +73,6 @@ export async function GET(request: Request) {
         ) lines
         WHERE o.session_id = s.id AND o.restaurant_id = s.restaurant_id
       ) order_history ON true
-      LEFT JOIN LATERAL (
-        SELECT json_build_object('reason', e.reason, 'pending_items', e.metadata -> 'pending_items') AS resolution
-        FROM table_operation_events e
-        WHERE e.session_id = s.id AND e.restaurant_id = s.restaurant_id AND e.operation = 'force_close'
-        ORDER BY e.created_at DESC, e.id DESC
-        LIMIT 1
-      ) closure ON true
       WHERE s.status = 'closed' AND s.restaurant_id = $1
       ORDER BY s.ended_at DESC
       LIMIT 100;

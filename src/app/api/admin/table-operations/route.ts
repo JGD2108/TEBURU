@@ -3,6 +3,7 @@ import { getPoolClient, query } from '@/lib/db';
 import { isAuthorizationFailure, requireRole } from '@/lib/auth';
 import { evaluateReservationLifecycle } from '@/lib/table-operations';
 import { getOperationalProjection } from '@/lib/operational-projection';
+import { historicalClosurePendingItemsSql, legacyClosureEvidenceSql } from '@/lib/session-closure-history';
 
 export async function GET(request: Request) {
   const staff = await requireRole(request, 'admin');
@@ -38,9 +39,10 @@ export async function GET(request: Request) {
       query(`SELECT user_id, name FROM staff WHERE restaurant_id = $1 AND role = 'waiter' ORDER BY name`, [staff.restaurantId]),
       query(`SELECT r.id, r.customer_name, r.party_size, r.starts_at, r.ends_at, r.status, r.notes, ARRAY_AGG(t.table_number ORDER BY t.table_number) AS table_numbers FROM table_reservations r JOIN reservation_tables rt ON rt.reservation_id = r.id JOIN tables t ON t.id = rt.table_id WHERE r.restaurant_id = $1 AND r.ends_at > now() - interval '1 day' GROUP BY r.id ORDER BY r.starts_at`, [staff.restaurantId]),
       query(`SELECT e.id, e.created_at, e.operation AS action, e.reason, e.table_ids::text AS scope,
-        CASE WHEN e.operation = 'force_close' THEN e.metadata -> 'pending_items' END AS pending_items,
+        CASE WHEN e.operation = 'force_close' AND e.result = 'success' THEN ${historicalClosurePendingItemsSql} END AS pending_items,
         COALESCE(s.name, CASE WHEN e.metadata ? 'authenticated_actor_user_id' THEN 'Soporte Teburu' END) AS actor_name
         FROM table_operation_events e
+        ${legacyClosureEvidenceSql}
         LEFT JOIN staff s ON s.user_id = e.actor_staff_id AND s.restaurant_id = e.restaurant_id
         WHERE e.restaurant_id = $1 ORDER BY e.created_at DESC LIMIT 100`, [staff.restaurantId]),
     ]);

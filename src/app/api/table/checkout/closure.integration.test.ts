@@ -119,6 +119,42 @@ describe.skipIf(!databaseUrl)('closing a visit in PostgreSQL', () => {
     return expectJson(change(started.item.version, 'ready'));
   }
 
+  it('projects only legacy approved items as resolved by exception and preserves what was served and billed', async () => {
+    const { table_id, session_id, cookie } = await newVisit(await createTables(55));
+    const placed = await expectJson(createOrder(request({
+      session_id, operation_id: randomUUID(),
+      items: [{ menu_item_id: menuId, qty: 2, notes: 'Pendiente' }, { menu_item_id: menuId, qty: 1, notes: 'Servido' }],
+    }, undefined, cookie)));
+    // Older forced closures set the same delivery fields as real service, then recorded the approved IDs.
+    const db = fixture.pool!;
+    await db.query("UPDATE sessions SET status = 'closed', ended_at = now(), use_legacy_history_amount = true WHERE id = $1", [session_id]);
+    const { rows } = await db.query<{ id: string; notes: string }>(
+      `UPDATE order_items SET ready_quantity = quantity, served_quantity = quantity, delivered_at = now()
+       WHERE order_id = $1 RETURNING id, notes`, [placed.order_id],
+    );
+    const approved = rows.find((row) => row.notes === 'Pendiente')!;
+    await db.query(
+      `INSERT INTO table_operation_events (restaurant_id, session_id, operation, result, table_ids, reason, metadata)
+       VALUES ($1,$2,'force_close','success',ARRAY[$3::uuid],'Cierre legado',jsonb_build_object('approved_order_item_ids',jsonb_build_array($4::text)))`,
+      [restaurantId, session_id, table_id, approved.id],
+    );
+
+    const pending = { order_item_id: approved.id, item_name: 'Arroz', pending_quantity: 2 };
+    const recorded = (await expectJson(history(request(undefined, admin, undefined, 'GET')))).data
+      .find((visit: { session_id: string }) => visit.session_id === session_id);
+    expect(recorded).toMatchObject({
+      total_spent: '30.00',
+      orders_detail: [{ items: expect.arrayContaining([
+        expect.objectContaining({ quantity: 2, consumed_quantity: 2, served_quantity: 0 }),
+        expect.objectContaining({ quantity: 1, consumed_quantity: 1, served_quantity: 1 }),
+      ]) }],
+      closure: { reason: 'Cierre legado', pending_items: [pending] },
+    });
+    expect((await getOverview()).data.audit_events).toEqual(expect.arrayContaining([
+      expect.objectContaining({ action: 'force_close', reason: 'Cierre legado', pending_items: [pending] }),
+    ]));
+  });
+
   it('rejects stale approval and preserves the bill, archive, and receipt across reuse', async () => {
     const tables = await createTables(11, 12);
     const visit = await newVisit(tables);

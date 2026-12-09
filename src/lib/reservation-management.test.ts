@@ -10,10 +10,11 @@ describe('customer reservation management', () => {
   it('does not allow the customer to cancel after arrival', async () => {
     const query = vi.fn()
       .mockResolvedValueOnce({ rowCount: 1, rows: [{ id: 'reservation', restaurant_id: 'restaurant' }] })
+      .mockResolvedValueOnce({ rowCount: 1, rows: [{}] })
       .mockResolvedValueOnce({ rowCount: 1, rows: [] })
       .mockResolvedValueOnce({ rowCount: 1, rows: [{ status: 'arrived', table_ids: [] }] });
     await expect(managePublicReservation({ query } as never, { token: 'a'.repeat(64), action: 'cancel' })).rejects.toMatchObject({ code: 'RESERVATION_STATE_INVALID' });
-    expect(query).toHaveBeenCalledTimes(3);
+    expect(query.mock.calls.some(([sql]) => sql.startsWith('UPDATE'))).toBe(false);
   });
 
 });

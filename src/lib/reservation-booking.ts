@@ -15,7 +15,7 @@ export async function reservationProposal(client: PoolClient, input: BookingInpu
     ($2::timestamp AT TIME ZONE s.reservation_timezone) + s.reservation_duration_minutes * interval '1 minute' AS ends_at,
     ($2::timestamp AT TIME ZONE s.reservation_timezone) >= now() + s.reservation_minimum_notice_minutes * interval '1 minute' AS permitted,
     (($2::timestamp AT TIME ZONE s.reservation_timezone) AT TIME ZONE s.reservation_timezone) = $2::timestamp AS valid_time
-    FROM restaurants r JOIN restaurant_settings s ON s.restaurant_id = r.id WHERE r.slug = $1 AND r.status = 'active'`, [input.slug, input.starts_at]);
+    FROM restaurants r JOIN restaurant_settings s ON s.restaurant_id = r.id WHERE r.slug = $1 AND r.status = 'active'${lock ? ' FOR SHARE OF s' : ''}`, [input.slug, input.starts_at]);
   const venue = restaurant.rows[0];
   if (!venue) throw new TableOperationError('TABLE_NOT_FOUND');
   if (!venue.valid_time || !venue.permitted) throw new TableOperationError('INVALID_INPUT', 'La fecha no es válida o no cumple la anticipación mínima.');
@@ -46,8 +46,8 @@ export async function createPublicReservation(client: PoolClient, input: Booking
   }
   const managementToken = randomBytes(32).toString('hex');
   const accessCode = randomInt(0, 1_000_000).toString().padStart(6, '0');
-  const result = await client.query<{ id: string }>(`INSERT INTO table_reservations (restaurant_id, customer_name, customer_contact, party_size, starts_at, ends_at, status, access_code, management_token_hash)
-    VALUES ($1,$2,$3,$4,$5,$6,'pending',$7,$8) RETURNING id`, [proposal.venue.id, input.customer_name.trim(), input.customer_contact.trim(), input.party_size, proposal.venue.starts_at, proposal.venue.ends_at, accessCode, managementHash(managementToken)]);
+  const result = await client.query<{ id: string }>(`INSERT INTO table_reservations (restaurant_id, customer_name, customer_contact, party_size, starts_at, ends_at, status, access_code, management_token_hash, uses_default_duration)
+    VALUES ($1,$2,$3,$4,$5,$6,'pending',$7,$8,true) RETURNING id`, [proposal.venue.id, input.customer_name.trim(), input.customer_contact.trim(), input.party_size, proposal.venue.starts_at, proposal.venue.ends_at, accessCode, managementHash(managementToken)]);
   const id = result.rows[0].id;
   await client.query('INSERT INTO reservation_tables (reservation_id, table_id) SELECT $1, unnest($2::uuid[])', [id, current]);
   await recordTableOperation(client, { restaurantId: proposal.venue.id, actorId: null, operation: 'reservation_created', tableIds: current, reservationId: id, metadata: { source: 'customer' } });

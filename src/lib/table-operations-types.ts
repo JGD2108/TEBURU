@@ -15,7 +15,8 @@ export type ReservationInput = {
   customer_contact?: string | null;
   party_size: number;
   starts_at: string;
-  ends_at: string;
+  ends_at?: string;
+  duration_minutes?: number | null;
   table_ids: string[];
   status?: Extract<ReservationStatus, 'pending' | 'confirmed'>;
   notes?: string | null;

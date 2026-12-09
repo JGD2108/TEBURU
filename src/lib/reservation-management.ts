@@ -12,6 +12,7 @@ export async function managePublicReservation(client: PoolClient, input: Input) 
   const found = await client.query<{ id: string; restaurant_id: string }>('SELECT id, restaurant_id FROM table_reservations WHERE management_token_hash = $1', [hash]);
   if (!found.rowCount) throw new TableOperationError('RESERVATION_NOT_FOUND');
   const { id, restaurant_id: restaurantId } = found.rows[0];
+  await client.query('SELECT 1 FROM restaurant_settings WHERE restaurant_id = $1 FOR SHARE', [restaurantId]);
   await client.query('SELECT id FROM tables WHERE restaurant_id = $1 ORDER BY id FOR UPDATE', [restaurantId]);
   const locked = await client.query<{ status: string; party_size: number; starts_at_local: string; starts_at: Date; ends_at: Date; table_ids: string[] }>(`SELECT r.status, r.party_size, r.starts_at, r.ends_at, to_char(r.starts_at AT TIME ZONE s.reservation_timezone, 'YYYY-MM-DD"T"HH24:MI') AS starts_at_local, ARRAY(SELECT table_id FROM reservation_tables WHERE reservation_id = r.id ORDER BY table_id) AS table_ids FROM table_reservations r JOIN restaurant_settings s ON s.restaurant_id = r.restaurant_id WHERE r.id = $1 AND r.management_token_hash = $2 FOR UPDATE OF r`, [id, hash]);
   const current = locked.rows[0];

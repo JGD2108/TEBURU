@@ -7,9 +7,22 @@ import { historicalClosurePendingItemsSql, legacyClosureEvidenceSql } from '@/li
 
 const reservationColumns = `
   r.id, r.customer_name, r.customer_contact, r.access_code, r.party_size, r.starts_at, r.ends_at,
-  r.status, r.waiting_since, r.notes,
+  r.status, r.waiting_since, r.notes, r.uses_default_duration,
   COALESCE(GREATEST(r.party_size - seating.reservation_guest_limit, 0), 0) AS active_waiting_count,
-  (SELECT reservation_timezone FROM restaurant_settings WHERE restaurant_id = r.restaurant_id) AS reservation_timezone,
+  COALESCE(settings.reservation_timezone, 'America/Bogota') AS reservation_timezone,
+  to_char(r.starts_at AT TIME ZONE COALESCE(settings.reservation_timezone, 'America/Bogota'), 'YYYY-MM-DD"T"HH24:MI') AS starts_at_local,
+  to_char(r.ends_at AT TIME ZONE COALESCE(settings.reservation_timezone, 'America/Bogota'), 'YYYY-MM-DD"T"HH24:MI') AS ends_at_local,
+  (
+    r.status IN ('pending','confirmed','arrived') AND r.ends_at > now() AND EXISTS (
+      SELECT 1 FROM reservation_tables current_rt
+      JOIN reservation_tables other_rt ON other_rt.table_id = current_rt.table_id
+      JOIN table_reservations other ON other.id = other_rt.reservation_id AND other.restaurant_id = r.restaurant_id
+      WHERE current_rt.reservation_id = r.id AND other.id <> r.id
+        AND other.status IN ('pending','confirmed','arrived') AND other.ends_at > now()
+        AND other.starts_at - COALESCE(settings.reservation_early_open_minutes, 15) * interval '1 minute' < r.ends_at
+        AND r.starts_at - COALESCE(settings.reservation_early_open_minutes, 15) * interval '1 minute' < other.ends_at
+    )
+  ) AS scheduled_conflict,
   EXISTS (
     SELECT 1 FROM reservation_tables current_rt
     JOIN reservation_tables earlier_rt ON earlier_rt.table_id = current_rt.table_id
@@ -43,10 +56,12 @@ export async function GET(request: Request) {
       const reservations = await query(`SELECT ${reservationColumns}, ARRAY_AGG(t.table_number ORDER BY t.table_number) AS table_numbers
         FROM table_reservations r JOIN reservation_tables rt ON rt.reservation_id = r.id
         JOIN tables t ON t.id = rt.table_id AND t.restaurant_id = r.restaurant_id
+        LEFT JOIN restaurant_settings settings ON settings.restaurant_id = r.restaurant_id
         ${activeReservationSeating}
         WHERE r.restaurant_id = $1 AND (r.ends_at > now() - interval '1 day' OR r.waiting_since IS NOT NULL OR seating.id IS NOT NULL)
           AND NOT EXISTS (SELECT 1 FROM reservation_tables own_rt LEFT JOIN tables own_t ON own_t.id = own_rt.table_id AND own_t.restaurant_id = r.restaurant_id WHERE own_rt.reservation_id = r.id AND own_t.assigned_waiter_id IS DISTINCT FROM $2)
-        GROUP BY r.id, seating.reservation_guest_limit ORDER BY r.starts_at`, [staff.restaurantId, staff.userId]);
+        GROUP BY r.id, seating.reservation_guest_limit, settings.reservation_timezone, settings.reservation_early_open_minutes
+        ORDER BY r.starts_at`, [staff.restaurantId, staff.userId]);
       const audit = await query(`SELECT e.id, e.created_at, ${auditAction} AS action, e.reason, e.table_ids::text AS scope,
         e.metadata ->> 'source' AS source, e.metadata ->> 'actual_arrival_at' AS actual_arrival_at,
         (SELECT reservation_timezone FROM restaurant_settings WHERE restaurant_id = e.restaurant_id) AS reservation_timezone,
@@ -75,7 +90,12 @@ export async function GET(request: Request) {
         visit.pending_revision,
         COALESCE(balance.pending_count, 0) AS pending_order_count,
         COALESCE(balance.pending_items, '[]'::json) AS pending_items,
-        (SELECT json_build_object('id', r.id, 'customer_name', r.customer_name, 'starts_at', r.starts_at, 'ends_at', r.ends_at, 'party_size', r.party_size, 'status', r.status) FROM table_reservations r JOIN reservation_tables rt ON rt.reservation_id = r.id WHERE rt.table_id = t.id AND r.restaurant_id = t.restaurant_id AND r.status IN ('pending','confirmed','arrived') AND (r.ends_at > now() OR r.waiting_since IS NOT NULL) ORDER BY r.starts_at LIMIT 1) AS reservation
+        (SELECT json_build_object('id', r.id, 'customer_name', r.customer_name, 'starts_at', r.starts_at, 'ends_at', r.ends_at,
+            'party_size', r.party_size, 'status', r.status, 'reservation_timezone', COALESCE(settings.reservation_timezone, 'America/Bogota'))
+          FROM table_reservations r JOIN reservation_tables rt ON rt.reservation_id = r.id
+          LEFT JOIN restaurant_settings settings ON settings.restaurant_id = r.restaurant_id
+          WHERE rt.table_id = t.id AND r.restaurant_id = t.restaurant_id AND r.status IN ('pending','confirmed','arrived')
+            AND (r.ends_at > now() OR r.waiting_since IS NOT NULL) ORDER BY r.starts_at LIMIT 1) AS reservation
         FROM tables t
         LEFT JOIN staff w ON w.user_id = t.assigned_waiter_id AND w.restaurant_id = t.restaurant_id
         LEFT JOIN sessions visit ON visit.id = t.current_session_id AND visit.restaurant_id = t.restaurant_id
@@ -91,10 +111,14 @@ export async function GET(request: Request) {
         ) balance ON true
         WHERE t.restaurant_id = $1 ORDER BY t.table_number`, [staff.restaurantId]),
       query(`SELECT user_id, name FROM staff WHERE restaurant_id = $1 AND role = 'waiter' ORDER BY name`, [staff.restaurantId]),
-      query(`SELECT ${reservationColumns}, to_char(r.starts_at AT TIME ZONE (SELECT reservation_timezone FROM restaurant_settings WHERE restaurant_id = r.restaurant_id), 'YYYY-MM-DD"T"HH24:MI') AS starts_at_local, to_char(r.ends_at AT TIME ZONE (SELECT reservation_timezone FROM restaurant_settings WHERE restaurant_id = r.restaurant_id), 'YYYY-MM-DD"T"HH24:MI') AS ends_at_local, ARRAY_AGG(t.table_number ORDER BY t.table_number) AS table_numbers FROM table_reservations r JOIN reservation_tables rt ON rt.reservation_id = r.id JOIN tables t ON t.id = rt.table_id AND t.restaurant_id = r.restaurant_id
+      query(`SELECT ${reservationColumns}, ARRAY_AGG(t.table_number ORDER BY t.table_number) AS table_numbers
+        FROM table_reservations r JOIN reservation_tables rt ON rt.reservation_id = r.id
+        JOIN tables t ON t.id = rt.table_id AND t.restaurant_id = r.restaurant_id
+        LEFT JOIN restaurant_settings settings ON settings.restaurant_id = r.restaurant_id
         ${activeReservationSeating}
         WHERE r.restaurant_id = $1 AND (r.ends_at > now() - interval '1 day' OR r.waiting_since IS NOT NULL OR seating.id IS NOT NULL)
-        GROUP BY r.id, seating.reservation_guest_limit ORDER BY r.starts_at`, [staff.restaurantId]),
+        GROUP BY r.id, seating.reservation_guest_limit, settings.reservation_timezone, settings.reservation_early_open_minutes
+        ORDER BY r.starts_at`, [staff.restaurantId]),
       query(`SELECT e.id, e.created_at, ${auditAction} AS action, e.reason, e.table_ids::text AS scope,
         CASE WHEN e.operation = 'force_close' AND e.result = 'success' THEN ${historicalClosurePendingItemsSql} END AS pending_items,
         e.metadata ->> 'source' AS source, e.metadata ->> 'actual_arrival_at' AS actual_arrival_at,

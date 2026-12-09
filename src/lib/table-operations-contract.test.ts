@@ -82,7 +82,7 @@ describe('table operations contracts', () => {
 
 it('rejects a staff reservation when the selected tables do not fit the group', async () => {
   const { createOrUpdateReservation } = await import('@/lib/table-operations');
-  const client = clientWith([[{ id: '11111111-1111-1111-1111-111111111111', capacity: 2 }]]);
+  const client = clientWith([[{ reservation_duration_minutes: 90 }], [{ id: '11111111-1111-1111-1111-111111111111', capacity: 2 }]]);
   await expect(createOrUpdateReservation(client as never, admin, { customer_name: 'Ana', customer_contact: '123', party_size: 3, starts_at: '2030-01-01T18:00:00Z', ends_at: '2030-01-01T19:00:00Z', table_ids: ['11111111-1111-1111-1111-111111111111'] })).rejects.toMatchObject({ code: 'INVALID_INPUT' });
 });
 
@@ -98,6 +98,6 @@ it('only rejects a pending reservation and leaves unrelated sessions untouched',
 
 it('prevents a waiter from reassigning a reservation belonging to someone else', async () => {
   const { createOrUpdateReservation } = await import('@/lib/table-operations');
-  const client = clientWith([[], [{ status: 'pending', table_ids: ['22222222-2222-2222-2222-222222222222'] }], []]);
+  const client = clientWith([[{ reservation_duration_minutes: 90 }], [], [{ status: 'pending', table_ids: ['22222222-2222-2222-2222-222222222222'] }], []]);
   await expect(createOrUpdateReservation(client as never, waiter, { customer_name: 'Ana', party_size: 2, starts_at: '2099-01-01T18:00:00Z', ends_at: '2099-01-01T19:00:00Z', table_ids: ['11111111-1111-1111-1111-111111111111'] }, '33333333-3333-3333-3333-333333333333')).rejects.toMatchObject({ code: 'FORBIDDEN' });
 });

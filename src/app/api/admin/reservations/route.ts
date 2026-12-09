@@ -18,8 +18,8 @@ export async function POST(request: Request) {
       if (typeof input[field] === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(input[field])) {
         const converted = await client.query<{ instant: Date; valid: boolean }>(`SELECT ($2::timestamp AT TIME ZONE reservation_timezone) AS instant,
           (($2::timestamp AT TIME ZONE reservation_timezone) AT TIME ZONE reservation_timezone) = $2::timestamp AS valid
-          FROM restaurant_settings WHERE restaurant_id = $1`, [staff.restaurantId, input[field]]);
-        if (!converted.rows[0]?.valid) throw new TableOperationError('INVALID_INPUT', 'La fecha u hora no es v?lida en la zona del restaurante.');
+          FROM restaurant_settings WHERE restaurant_id = $1 FOR SHARE`, [staff.restaurantId, input[field]]);
+        if (!converted.rows[0]?.valid) throw new TableOperationError('INVALID_INPUT', 'La fecha u hora no es válida en la zona del restaurante.');
         input[field] = converted.rows[0].instant.toISOString();
       }
     }
@@ -47,7 +47,7 @@ export async function GET(request: Request) {
     } finally { client.release(); }
   }
   const result = await query(`
-    SELECT r.id, r.customer_name, r.customer_contact, r.party_size, r.starts_at, r.ends_at, r.status, r.notes, r.access_code,
+    SELECT r.id, r.customer_name, r.customer_contact, r.party_size, r.starts_at, r.ends_at, r.uses_default_duration, r.status, r.notes, r.access_code,
       ARRAY_AGG(t.table_number ORDER BY t.table_number) AS table_numbers
     FROM table_reservations r
     JOIN reservation_tables rt ON rt.reservation_id = r.id

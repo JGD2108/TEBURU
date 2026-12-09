@@ -170,14 +170,30 @@ export async function regenerateCode(client: PoolClient, staff: StaffSession, ta
 export async function createOrUpdateReservation(client: PoolClient, staff: StaffSession, input: ReservationInput, reservationId?: string) {
   if (staff.role === 'kitchen') throw new TableOperationError('FORBIDDEN');
   const ids = parseUuidList(input.table_ids);
-  const startsAt = new Date(input.starts_at); const endsAt = new Date(input.ends_at);
-  if (!input.customer_name?.trim() || (!reservationId && !input.customer_contact?.trim()) || !Number.isInteger(input.party_size) || input.party_size < 1 || Number.isNaN(startsAt.valueOf()) || Number.isNaN(endsAt.valueOf()) || endsAt <= startsAt) throw new TableOperationError('INVALID_INPUT');
+  if (typeof input.starts_at !== 'string') throw new TableOperationError('INVALID_INPUT');
+  const startsAt = new Date(input.starts_at);
+  if (typeof input.customer_name !== 'string' || !input.customer_name.trim() ||
+      (!reservationId && !input.customer_contact?.trim()) || !Number.isInteger(input.party_size) ||
+      input.party_size < 1 || Number.isNaN(startsAt.valueOf())) throw new TableOperationError('INVALID_INPUT');
+  if (input.duration_minutes != null &&
+      (!Number.isInteger(input.duration_minutes) || input.duration_minutes < 1 || input.duration_minutes > 1440)) {
+    throw new TableOperationError('INVALID_INPUT', 'La duración debe ser de 1 a 1440 minutos.');
+  }
+  // Take the settings lock before the table and reservation locks. A settings
+  // update cannot change the default between checking availability and saving.
+  const settings = await client.query<{ reservation_duration_minutes: number }>(
+    'SELECT reservation_duration_minutes FROM restaurant_settings WHERE restaurant_id = $1 FOR SHARE', [staff.restaurantId],
+  );
+  const defaultMinutes = settings.rows[0]?.reservation_duration_minutes ?? 90;
+  const explicitEnd = input.duration_minutes === undefined && input.ends_at !== undefined;
+  let usesDefault = input.duration_minutes == null && !explicitEnd;
+  let durationMs = (input.duration_minutes ?? defaultMinutes) * 60_000;
   // Lock the whole room in a consistent order before the reservation: both the
   // old and new tables must remain stable while a reassignment is committed.
   if (reservationId) {
     parseUuid(reservationId, 'reservation_id');
     await client.query('SELECT id FROM tables WHERE restaurant_id = $1 ORDER BY id FOR UPDATE', [staff.restaurantId]);
-    const existing = await client.query<{ status: string; table_ids: string[] }>(`SELECT r.status, ARRAY(SELECT table_id FROM reservation_tables WHERE reservation_id = r.id) AS table_ids FROM table_reservations r WHERE r.id = $1 AND r.restaurant_id = $2 FOR UPDATE OF r`, [reservationId, staff.restaurantId]);
+    const existing = await client.query<{ status: string; table_ids: string[]; uses_default_duration: boolean; starts_at: Date; ends_at: Date }>(`SELECT r.status, r.uses_default_duration, r.starts_at, r.ends_at, ARRAY(SELECT table_id FROM reservation_tables WHERE reservation_id = r.id) AS table_ids FROM table_reservations r WHERE r.id = $1 AND r.restaurant_id = $2 FOR UPDATE OF r`, [reservationId, staff.restaurantId]);
     if (!existing.rowCount || !['pending', 'confirmed', 'arrived'].includes(existing.rows[0].status)) throw new TableOperationError('RESERVATION_NOT_FOUND');
     if (staff.role === 'waiter') {
       const own = existing.rows[0].table_ids;
@@ -189,7 +205,14 @@ export async function createOrUpdateReservation(client: PoolClient, staff: Staff
         AND ${openingOperation} AND result = 'success' LIMIT 1`, [reservationId, staff.restaurantId]);
       if (opened.rowCount) throw new TableOperationError('RESERVATION_STATE_INVALID');
     }
+    if (input.duration_minutes === undefined && !explicitEnd) {
+      const previous = existing.rows[0];
+      usesDefault = previous.uses_default_duration;
+      if (!usesDefault) durationMs = previous.ends_at.valueOf() - previous.starts_at.valueOf();
+    }
   }
+  const endsAt = explicitEnd ? new Date(input.ends_at!) : new Date(startsAt.valueOf() + durationMs);
+  if (Number.isNaN(endsAt.valueOf()) || endsAt <= startsAt) throw new TableOperationError('INVALID_INPUT');
   const tables = await client.query<{ id: string; capacity: number }>('SELECT id, capacity FROM tables WHERE restaurant_id = $1 AND id = ANY($2::uuid[]) ORDER BY id FOR UPDATE', [staff.restaurantId, ids]);
   if (tables.rowCount !== ids.length) throw new TableOperationError('TABLE_NOT_FOUND');
   if (tables.rows.reduce((sum, table) => sum + table.capacity, 0) < input.party_size) throw new TableOperationError('INVALID_INPUT', 'Las mesas no tienen capacidad suficiente.');
@@ -202,11 +225,11 @@ export async function createOrUpdateReservation(client: PoolClient, staff: Staff
   let id = reservationId;
   const reservationCode = reservationId ? null : code();
   if (id) {
-    const updated = await client.query<{ id: string }>(`UPDATE table_reservations SET customer_name = $1, customer_contact = $2, party_size = $3, starts_at = $4, ends_at = $5, status = CASE WHEN status = 'arrived' THEN status ELSE $6 END, notes = $7, updated_at = now() WHERE id = $8 AND restaurant_id = $9 AND status IN ('pending','confirmed','arrived') RETURNING id`, [input.customer_name.trim(), input.customer_contact?.trim() || null, input.party_size, startsAt, endsAt, input.status ?? 'confirmed', input.notes?.trim() || null, id, staff.restaurantId]);
+    const updated = await client.query<{ id: string }>(`UPDATE table_reservations SET customer_name = $1, customer_contact = $2, party_size = $3, starts_at = $4, ends_at = $5, status = CASE WHEN status = 'arrived' THEN status ELSE $6 END, notes = $7, uses_default_duration = $10, updated_at = now() WHERE id = $8 AND restaurant_id = $9 AND status IN ('pending','confirmed','arrived') RETURNING id`, [input.customer_name.trim(), input.customer_contact?.trim() || null, input.party_size, startsAt, endsAt, input.status ?? 'confirmed', input.notes?.trim() || null, id, staff.restaurantId, usesDefault]);
     if (!updated.rowCount) throw new TableOperationError('RESERVATION_NOT_FOUND');
     await client.query('DELETE FROM reservation_tables WHERE reservation_id = $1', [id]);
   } else {
-    const created = await client.query<{ id: string }>(`INSERT INTO table_reservations (restaurant_id, customer_name, customer_contact, party_size, starts_at, ends_at, status, notes, access_code, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`, [staff.restaurantId, input.customer_name.trim(), input.customer_contact?.trim() || null, input.party_size, startsAt, endsAt, input.status ?? 'confirmed', input.notes?.trim() || null, reservationCode, staff.userId]);
+    const created = await client.query<{ id: string }>(`INSERT INTO table_reservations (restaurant_id, customer_name, customer_contact, party_size, starts_at, ends_at, status, notes, access_code, created_by, uses_default_duration) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`, [staff.restaurantId, input.customer_name.trim(), input.customer_contact?.trim() || null, input.party_size, startsAt, endsAt, input.status ?? 'confirmed', input.notes?.trim() || null, reservationCode, staff.userId, usesDefault]);
     id = created.rows[0].id;
   }
   await client.query('INSERT INTO reservation_tables (reservation_id, table_id) SELECT $1, unnest($2::uuid[])', [id, ids]);
@@ -438,6 +461,7 @@ export async function correctReservationArrival(client: PoolClient, staff: Staff
   if (typeof actualArrivalAt !== 'string' || !localTime.test(actualArrivalAt.replace(offsetTime, ''))) throw arrivalError();
   const hasOffset = offsetTime.test(actualArrivalAt);
 
+  await client.query('SELECT 1 FROM restaurant_settings WHERE restaurant_id = $1 FOR SHARE', [staff.restaurantId]);
   const tables = await client.query<LockedTable>(`
     SELECT t.id, t.status, t.current_session_id, t.assigned_waiter_id
     FROM tables t JOIN reservation_tables rt ON rt.table_id = t.id
@@ -464,7 +488,8 @@ export async function correctReservationArrival(client: PoolClient, staff: Staff
   }>(`
     WITH settings AS (
       SELECT r.id, r.starts_at, COALESCE(s.reservation_timezone, 'America/Bogota') AS timezone,
-        COALESCE(s.reservation_no_show_minutes, 30) AS tolerance
+        COALESCE(s.reservation_no_show_minutes, 30) AS tolerance,
+        COALESCE(s.reservation_duration_minutes, 90) AS duration
       FROM table_reservations r LEFT JOIN restaurant_settings s ON s.restaurant_id = r.restaurant_id
       WHERE r.id = $1 AND r.restaurant_id = $2
     ), arrival AS (
@@ -477,6 +502,8 @@ export async function correctReservationArrival(client: PoolClient, staff: Staff
     )
     UPDATE table_reservations r
     SET status = CASE WHEN correction.on_time THEN 'arrived' ELSE 'no_show' END,
+      ends_at = CASE WHEN correction.on_time AND r.uses_default_duration
+        THEN r.starts_at + correction.duration * interval '1 minute' ELSE r.ends_at END,
       arrived_at = CASE WHEN correction.on_time THEN correction.actual_at END,
       waiting_since = CASE WHEN correction.on_time AND $5::boolean THEN now() END,
       no_show_at = CASE WHEN NOT correction.on_time THEN COALESCE(r.no_show_at, now()) END,

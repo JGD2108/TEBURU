@@ -14,7 +14,7 @@ suite('booking against PostgreSQL', () => {
       CREATE TABLE restaurants (id uuid PRIMARY KEY, name text, slug text, status text);
       CREATE TABLE restaurant_settings (restaurant_id uuid, reservation_timezone text, reservation_minimum_notice_minutes int, reservation_duration_minutes int, reservation_early_open_minutes int);
       CREATE TABLE tables (id uuid PRIMARY KEY, restaurant_id uuid, capacity int, table_number int);
-      CREATE TABLE table_reservations (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), restaurant_id uuid, customer_name text, customer_contact text, party_size int, starts_at timestamptz, ends_at timestamptz, status text, access_code text, management_token_hash text, cancelled_at timestamptz, updated_at timestamptz);
+      CREATE TABLE table_reservations (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), restaurant_id uuid, customer_name text, customer_contact text, party_size int, starts_at timestamptz, ends_at timestamptz, status text, access_code text, management_token_hash text, uses_default_duration boolean NOT NULL DEFAULT false, cancelled_at timestamptz, updated_at timestamptz);
       CREATE TABLE reservation_tables (reservation_id uuid, table_id uuid);
       CREATE TABLE staff (user_id uuid, restaurant_id uuid);
       CREATE TABLE table_operation_events (restaurant_id uuid, actor_staff_id uuid, operation text, result text, table_ids uuid[], session_id uuid, reservation_id uuid, reason text, previous_state jsonb, next_state jsonb, metadata jsonb);

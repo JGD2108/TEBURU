@@ -129,6 +129,10 @@ test('the assigned waiter issues a personal replacement after verbal confirmatio
       headers: assignedHeaders, data: { ...attempt, verbally_confirmed: false },
     })).status()).toBe(400);
     expect(await profile(previous, table)).toEqual(firstProfile);
+    const previousAttempt = { table_id: table, ...firstProfile, attempt_id: randomUUID() };
+    const recoveredBeforeReset = await previous.request.post('/api/table/recovery', { data: previousAttempt });
+    expect(recoveredBeforeReset.ok()).toBe(true);
+    const credentialsBeforeReset = await profile(previous, table);
 
     const staffPage = await browser.newPage({ baseURL });
     contexts.push(staffPage.context());
@@ -162,7 +166,7 @@ test('the assigned waiter issues a personal replacement after verbal confirmatio
     expect(reset.headers()['cache-control']).toBe('no-store');
     const { code } = await reset.json();
     expect(await reset.json()).toEqual({ code: expect.stringMatching(/^\d{4}$/) });
-    expect(code).not.toBe(firstProfile.code);
+    expect(code).not.toBe(credentialsBeforeReset.code);
     await expect(tableCard.getByLabel('Nuevo código personal')).toHaveText(code);
     await tableCard.getByRole('button', { name: 'Cerrar recuperación' }).click();
     await expect(tableCard.getByLabel('Nuevo código personal')).toHaveCount(0);
@@ -170,8 +174,13 @@ test('the assigned waiter issues a personal replacement after verbal confirmatio
     expect((await previous.request.get('/api/table/session', { params: { table_id: table } })).status()).toBe(401);
     expect((await order(previous, 1)).status()).toBe(401);
     expect(await profile(namesake, table)).toEqual(secondProfile);
-    const obsoleteRecovery = await replacement.request.post('/api/table/recovery', { data: { table_id: table, ...firstProfile } });
-    expect(obsoleteRecovery.status()).toBe(403);
+    const invalidatedCode = await replacement.request.post('/api/table/recovery', {
+      data: { table_id: table, ...credentialsBeforeReset, attempt_id: randomUUID() },
+    });
+    expect(invalidatedCode.status()).toBe(403);
+    const revokedAttempt = await replacement.request.post('/api/table/recovery', { data: previousAttempt });
+    expect(revokedAttempt.status()).toBe(403);
+    expect(revokedAttempt.headers()['set-cookie']).toBeUndefined();
 
     const recoveryPage = await replacement.newPage();
     await recoveryPage.goto('/t/' + table);

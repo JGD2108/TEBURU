@@ -59,7 +59,23 @@ test('a diner recovers their own orders on a second mobile device and loses acce
     await second.getByRole('button', { name: 'Recuperar mi acceso' }).click();
     await second.getByLabel('Identificador personal').fill(await identifier.innerText());
     await second.getByLabel('Código personal').fill(await personalCode.innerText());
-    await second.getByRole('button', { name: 'Recuperar acceso', exact: true }).click();
+    // Let PostgreSQL commit the first attempt while the browser misses the response and its cookie.
+    await second.route('**/api/table/recovery', async (route) => {
+      const submitted = route.request();
+      const committed = await fetch(submitted.url(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: submitted.postData(),
+      });
+      await committed.body?.cancel();
+      await route.abort();
+      expect(committed.status).toBe(200);
+    }, { times: 1 });
+    const recover = second.getByRole('button', { name: 'Recuperar acceso', exact: true });
+    await recover.click();
+    await expect(second.getByRole('alert')).toBeVisible();
+    expect((await replacementDevice.request.get('/api/table/session?table_id=' + table)).status()).toBe(401);
+    await recover.click();
     await expect(second).toHaveURL('/t/' + table + '/menu');
     await second.getByRole('button', { name: 'Cuenta', exact: true }).click();
     await expect(second.getByText('1x Arroz', { exact: true })).toBeVisible();

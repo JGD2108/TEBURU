@@ -1,15 +1,23 @@
+import { createHash } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { readJsonObject } from '@/lib/api-response';
 import { getPoolClient, query } from '@/lib/db';
 import { isServiceId, lockDeliverySessions } from '@/lib/deliveries';
 import { guestAccessAttempts } from '@/lib/guest-access-attempts';
 import { rotateGuestRecoveryCode } from '@/lib/guest-recovery';
-import { isGuestFailure, issueGuestAccess, requireGuestVisit, setGuestCookie } from '@/lib/guest-session';
+import { guestTokenHash, isGuestFailure, issueGuestAccess, requireGuestVisit, setGuestCookie } from '@/lib/guest-session';
 
+const recoveryAttemptId = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 const noStore = { 'Cache-Control': 'no-store' };
 
 function privateFailure(status = 403) {
   return NextResponse.json({ error: 'No se pudo recuperar el acceso a la mesa.' }, { status, headers: noStore });
+}
+
+function recoveredAccess(tableId: string, token: string) {
+  const response = NextResponse.json({ table_id: tableId.toLowerCase() }, { headers: noStore });
+  setGuestCookie(response, token);
+  return response;
 }
 
 export async function GET(request: Request) {
@@ -35,9 +43,10 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const { table_id: tableId, recovery_id: recoveryId, code } = await readJsonObject(request) ?? {};
+  const { table_id: tableId, recovery_id: recoveryId, code, attempt_id: attemptId } = await readJsonObject(request) ?? {};
   if (!isServiceId(tableId) || typeof recoveryId !== 'string' || !/^[a-f0-9]{12}$/i.test(recoveryId) ||
-    typeof code !== 'string' || !/^\d{4}$/.test(code)) return privateFailure(400);
+    typeof code !== 'string' || !/^\d{4}$/.test(code) ||
+    typeof attemptId !== 'string' || !recoveryAttemptId.test(attemptId)) return privateFailure(400);
 
   let client;
   try {
@@ -59,6 +68,25 @@ export async function POST(request: Request) {
       return privateFailure();
     }
 
+    // The client keeps this random nonce for retries of the same submission.
+    // Store only the bearer hash so a lost response can be replayed without rotating again.
+    const identifier = recoveryId.toUpperCase();
+    const bearer = createHash('sha256')
+      .update(`teburu:guest-recovery:${sessionId}:${identifier}:${code}:${attemptId.toLowerCase()}`)
+      .digest('base64url');
+    const { rows: [prior] } = await client.query<{ active: boolean }>(`
+      SELECT access.revoked_at IS NULL AND access.expires_at > statement_timestamp() AS active
+      FROM guest_access_tokens access
+      JOIN session_users guest ON guest.id = access.session_user_id AND guest.session_id = access.session_id
+      JOIN guest_recovery_credentials credential ON credential.session_user_id = guest.id
+      WHERE access.token_hash = $1 AND access.session_id = $2
+        AND guest.restaurant_id = $3 AND credential.recovery_id = $4
+      FOR SHARE OF credential`, [guestTokenHash(bearer), sessionId, restaurantId, identifier]);
+    if (prior) {
+      await client.query('ROLLBACK');
+      return prior.active ? recoveredAccess(tableId, bearer) : privateFailure();
+    }
+
     const attempts = await guestAccessAttempts(client, sessionId, request, 'recovery');
     if (attempts.limited) {
       await client.query('ROLLBACK');
@@ -71,7 +99,8 @@ export async function POST(request: Request) {
       FROM guest_recovery_credentials credential
       JOIN session_users guest ON guest.id = credential.session_user_id
       WHERE guest.session_id = $1 AND guest.restaurant_id = $2
-        AND credential.recovery_id = $3 AND credential.code = $4`, [sessionId, restaurantId, recoveryId.toUpperCase(), code]);
+        AND credential.recovery_id = $3 AND credential.code = $4
+      FOR UPDATE OF credential`, [sessionId, restaurantId, identifier, code]);
     if (!guest) {
       await attempts.recordFailure();
       await client.query('COMMIT');
@@ -83,11 +112,9 @@ export async function POST(request: Request) {
       await client.query('ROLLBACK');
       return privateFailure();
     }
-    const access = await issueGuestAccess(client, { sessionId, guestId: guest.id });
+    await issueGuestAccess(client, { sessionId, guestId: guest.id }, bearer);
     await client.query('COMMIT');
-    const response = NextResponse.json({ table_id: tableId.toLowerCase() }, { headers: noStore });
-    setGuestCookie(response, access);
-    return response;
+    return recoveredAccess(tableId, bearer);
   } catch {
     if (client) await client.query('ROLLBACK').catch(() => undefined);
     return NextResponse.json({ error: 'No se pudo recuperar el acceso. Inténtalo de nuevo.' }, { status: 500, headers: noStore });

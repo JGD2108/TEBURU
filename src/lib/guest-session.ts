@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import type { PoolClient } from 'pg';
 import { query } from '@/lib/db';
@@ -21,6 +21,10 @@ export function newGuestToken() {
   return randomBytes(32).toString('base64url');
 }
 
+export function guestTokenHash(token: string) {
+  return createHash('sha256').update(token).digest('hex');
+}
+
 export async function createGuestAccess(client: PoolClient, input: { restaurantId: string; sessionId: string; name: string }) {
   const { rows: [guest] } = await client.query<{ id: string }>(
     'INSERT INTO session_users (restaurant_id, session_id, name) VALUES ($1, $2, $3) RETURNING id',
@@ -29,12 +33,13 @@ export async function createGuestAccess(client: PoolClient, input: { restaurantI
   return issueGuestAccess(client, { sessionId: input.sessionId, guestId: guest.id });
 }
 
-export async function issueGuestAccess(client: PoolClient, input: { sessionId: string; guestId: string }) {
-  const accessToken = newGuestToken();
+export async function issueGuestAccess(
+  client: PoolClient, input: { sessionId: string; guestId: string }, accessToken = newGuestToken(),
+) {
   await client.query(
     `INSERT INTO guest_access_tokens (session_id, session_user_id, token_hash, expires_at)
-     VALUES ($1, $2, encode(digest($3, 'sha256'), 'hex'), now() + ($4::integer * interval '1 second'))`,
-    [input.sessionId, input.guestId, accessToken, guestTokenLifetimeSeconds()],
+     VALUES ($1, $2, $3, now() + ($4::integer * interval '1 second'))`,
+    [input.sessionId, input.guestId, guestTokenHash(accessToken), guestTokenLifetimeSeconds()],
   );
   return accessToken;
 }
@@ -55,8 +60,8 @@ export async function requireGuestSession(request: Request, expectedTableId?: st
 
   const lifetimeParameter = expectedTableId ? 3 : 2;
   const parameters = expectedTableId
-    ? [token, expectedTableId, guestTokenLifetimeSeconds()]
-    : [token, guestTokenLifetimeSeconds()];
+    ? [guestTokenHash(token), expectedTableId, guestTokenLifetimeSeconds()]
+    : [guestTokenHash(token), guestTokenLifetimeSeconds()];
   const expectedTableCheck = expectedTableId
     ? 'AND EXISTS (SELECT 1 FROM tables requested_table WHERE requested_table.id = $2 AND requested_table.restaurant_id = s.restaurant_id AND requested_table.current_session_id = gat.session_id)'
     : '';
@@ -65,7 +70,7 @@ export async function requireGuestSession(request: Request, expectedTableId?: st
     UPDATE guest_access_tokens gat
     SET last_used_at = now(), expires_at = now() + ($${lifetimeParameter}::integer * interval '1 second')
     FROM sessions s, session_users su, restaurants r
-    WHERE gat.token_hash = encode(digest($1, 'sha256'), 'hex')
+    WHERE gat.token_hash = $1
       AND gat.revoked_at IS NULL AND gat.expires_at > now()
       AND s.id = gat.session_id AND su.id = gat.session_user_id AND su.session_id = s.id
       AND su.restaurant_id = s.restaurant_id AND s.status = 'active'

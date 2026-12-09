@@ -56,8 +56,9 @@ async function assertNoReservation(client: PoolClient, restaurantId: string, ids
     `SELECT 1 FROM table_reservations r JOIN reservation_tables rt ON rt.reservation_id = r.id
      WHERE r.restaurant_id = $1 AND rt.table_id = ANY($2::uuid[])
        AND r.status IN ('pending', 'confirmed', 'arrived')
-       AND now() >= r.starts_at - COALESCE((SELECT reservation_early_open_minutes FROM restaurant_settings WHERE restaurant_id = r.restaurant_id), 15) * interval '1 minute'
-       AND (now() < r.ends_at OR (r.status = 'arrived' AND r.waiting_since IS NOT NULL)) LIMIT 1`,
+       AND ((r.status = 'arrived' AND r.waiting_since IS NOT NULL)
+         OR (now() >= r.starts_at - COALESCE((SELECT reservation_early_open_minutes FROM restaurant_settings WHERE restaurant_id = r.restaurant_id), 15) * interval '1 minute'
+           AND now() < r.ends_at)) LIMIT 1`,
     [restaurantId, ids],
   );
   if (result.rowCount) throw new TableOperationError('RESERVATION_ACTIVE');
@@ -221,7 +222,7 @@ export async function openReservationTables(client: PoolClient, tableId: string,
 export async function seatReservation(client: PoolClient, staff: StaffSession, reservationId: string, alternativeIds?: string[], acceptWaitingConflict = false) {
   parseUuid(reservationId, 'reservation_id');
   if (staff.role === 'kitchen') throw new TableOperationError('FORBIDDEN');
-  const selectedIds = alternativeIds ? parseUuidList(alternativeIds).sort() : null;
+  const selectedIds = alternativeIds === undefined ? null : parseUuidList(alternativeIds).sort();
   // Match the table-first lock order used by table and reservation mutations.
   const locked = await client.query<LockedTable & { capacity: number }>(`SELECT t.id, t.table_number, t.status, t.current_session_id, t.assigned_waiter_id, t.capacity FROM tables t WHERE t.restaurant_id = $2 AND (t.id IN (SELECT table_id FROM reservation_tables WHERE reservation_id = $1) OR t.id = ANY($3::uuid[])) ORDER BY t.id FOR UPDATE OF t`, [reservationId, staff.restaurantId, selectedIds ?? []]);
   const reservation = await client.query<{ id: string; status: string; party_size: number; starts_at: string; table_ids: string[] }>(`SELECT r.id, r.status, r.party_size, r.starts_at, ARRAY(SELECT rt.table_id FROM reservation_tables rt WHERE rt.reservation_id = r.id ORDER BY rt.table_id) AS table_ids FROM table_reservations r WHERE r.id = $1 AND r.restaurant_id = $2 FOR UPDATE OF r`, [reservationId, staff.restaurantId]);
@@ -234,10 +235,18 @@ export async function seatReservation(client: PoolClient, staff: StaffSession, r
   if (staff.role === 'waiter' && locked.rows.some(t => t.assigned_waiter_id !== staff.userId)) throw new TableOperationError('FORBIDDEN');
   const tables = selectedIds ? locked.rows.filter(t => selectedIds.includes(t.id)) : locked.rows;
   if (!tables.length || tables.some(t => t.status !== 'available' || t.current_session_id) || tables.reduce((sum, t) => sum + t.capacity, 0) < reservation.rows[0].party_size) throw new TableOperationError('TABLE_UNAVAILABLE');
-  if (staff.role === 'waiter' && tables.some(t => t.assigned_waiter_id !== staff.userId)) throw new TableOperationError('FORBIDDEN');
+  if (new Set(tables.map(table => table.assigned_waiter_id)).size > 1) throw new TableOperationError('GROUP_CONFLICT');
   const ids = tableIds(tables);
-  const conflicts = await client.query(`SELECT 1 FROM table_reservations r JOIN reservation_tables rt ON rt.reservation_id = r.id WHERE r.restaurant_id = $1 AND r.id <> $2 AND rt.table_id = ANY($3::uuid[]) AND r.status IN ('pending','confirmed','arrived') AND r.starts_at - COALESCE((SELECT reservation_early_open_minutes FROM restaurant_settings WHERE restaurant_id = r.restaurant_id), 15) * interval '1 minute' < GREATEST($4::timestamptz, now()) AND (r.ends_at > now() OR r.waiting_since IS NOT NULL) AND NOT ($5::boolean AND r.waiting_since IS NOT NULL) LIMIT 1`, [staff.restaurantId, reservationId, ids, reservation.rows[0].starts_at, acceptWaitingConflict]);
-  if (conflicts.rowCount) throw new TableOperationError('RESERVATION_CONFLICT');
+  const conflicts = await client.query<{ id: string; earlier_wait: boolean }>(`
+    SELECT DISTINCT r.id, (r.status = 'arrived' AND r.waiting_since IS NOT NULL AND r.starts_at < $4::timestamptz) AS earlier_wait
+    FROM table_reservations r JOIN reservation_tables rt ON rt.reservation_id = r.id
+    WHERE r.restaurant_id = $1 AND r.id <> $2 AND rt.table_id = ANY($3::uuid[])
+      AND r.status IN ('pending','confirmed','arrived')
+      AND ((r.status = 'arrived' AND r.waiting_since IS NOT NULL)
+        OR (r.starts_at - COALESCE((SELECT reservation_early_open_minutes FROM restaurant_settings WHERE restaurant_id = r.restaurant_id), 15) * interval '1 minute' < GREATEST($4::timestamptz, now())
+          AND r.ends_at > now()))`, [staff.restaurantId, reservationId, ids, reservation.rows[0].starts_at]);
+  const allowEarlierWait = acceptWaitingConflict && selectedIds === null;
+  if (conflicts.rows.some(conflict => !allowEarlierWait || !conflict.earlier_wait)) throw new TableOperationError('RESERVATION_CONFLICT');
   if (selectedIds) {
     await client.query('DELETE FROM reservation_tables WHERE reservation_id = $1', [reservationId]);
     await client.query('INSERT INTO reservation_tables (reservation_id, table_id) SELECT $1, unnest($2::uuid[])', [reservationId, ids]);
@@ -249,8 +258,8 @@ export async function seatReservation(client: PoolClient, staff: StaffSession, r
   const sessionId = created.rows[0].id;
   await client.query(`INSERT INTO session_tables (session_id, table_id, is_primary) SELECT $1, id, id = $2 FROM unnest($3::uuid[]) id`, [sessionId, ids[0], ids]);
   await client.query(`UPDATE tables SET status = 'occupied', current_session_id = $1, access_code = $2 WHERE restaurant_id = $3 AND id = ANY($4::uuid[])`, [sessionId, sessionCode, staff.restaurantId, ids]);
-  await recordTableOperation(client, { restaurantId: staff.restaurantId, actorId: staff.userId, operation: 'open', tableIds: ids, sessionId, reservationId, metadata: { accepted_waiting_conflict: acceptWaitingConflict } });
-  return { session_id: sessionId, table_ids: ids, session_access_code: sessionCode };
+  await recordTableOperation(client, { restaurantId: staff.restaurantId, actorId: staff.userId, operation: 'open', tableIds: ids, sessionId, reservationId, metadata: { waiting_conflicts: conflicts.rows.map(conflict => conflict.id) } });
+  return { session_id: sessionId, table_ids: ids, table_numbers: tables.map(table => table.table_number).sort((a, b) => a - b), session_access_code: sessionCode };
 }
 
 export async function recordInvalidTableAccessAttempt(client: PoolClient, args: { restaurantId: string | null; tableId: string | null; kind: 'reservation_open' | 'session_join'; fingerprint: string }) {
@@ -300,20 +309,26 @@ export async function evaluateReservationLifecycle(client: PoolClient, restauran
 
 export async function changeReservationStatus(client: PoolClient, staff: StaffSession, reservationId: string, action: 'confirm' | 'arrive' | 'cancel' | 'no_show' | 'release' | 'wait' | 'withdraw') {
   parseUuid(reservationId, 'id');
+  // Register protection in the same table lock order used when a session opens.
+  const waitingTables = action === 'wait' ? await client.query<{ id: string }>(`
+    SELECT t.id FROM tables t JOIN reservation_tables rt ON rt.table_id = t.id
+    WHERE t.restaurant_id = $2 AND rt.reservation_id = $1
+    ORDER BY t.id FOR UPDATE OF t`, [reservationId, staff.restaurantId]) : null;
   const reservation = await client.query<{ id: string; status: string; table_ids: string[]; waiting_since: Date | null }>(`
     SELECT r.id, r.status, r.waiting_since, ARRAY(SELECT rt.table_id FROM reservation_tables rt WHERE rt.reservation_id = r.id) AS table_ids
     FROM table_reservations r
     WHERE r.id = $1 AND r.restaurant_id = $2 FOR UPDATE`, [reservationId, staff.restaurantId]);
   if (!reservation.rowCount) throw new TableOperationError('RESERVATION_NOT_FOUND');
   const current = reservation.rows[0];
+  if (waitingTables && current.table_ids.some(id => !waitingTables.rows.some(table => table.id === id))) throw new TableOperationError('TABLE_UNAVAILABLE');
   const allowedStates: Record<typeof action, string[]> = {
     confirm: ['pending'], arrive: ['pending', 'confirmed'], cancel: ['pending', 'confirmed'],
     no_show: ['pending', 'confirmed'], release: ['arrived'], wait: ['arrived'], withdraw: ['arrived'],
   };
   if (!allowedStates[action]?.includes(current.status)) throw new TableOperationError('RESERVATION_STATE_INVALID');
-  if (action === 'withdraw' && !current.waiting_since) throw new TableOperationError('RESERVATION_STATE_INVALID');
+  if (action === 'withdraw' && !current.waiting_since || (action === 'release' || action === 'wait') && current.waiting_since) throw new TableOperationError('RESERVATION_STATE_INVALID');
   if (action === 'wait' || action === 'withdraw') {
-    const opened = await client.query(`SELECT 1 FROM table_operation_events WHERE reservation_id = $1 AND restaurant_id = $2 AND operation = 'open' LIMIT 1`, [reservationId, staff.restaurantId]);
+    const opened = await client.query(`SELECT 1 FROM table_operation_events WHERE reservation_id = $1 AND restaurant_id = $2 AND (operation = 'open' OR (operation = 'reservation_arrived' AND session_id IS NOT NULL)) LIMIT 1`, [reservationId, staff.restaurantId]);
     if (opened.rowCount) throw new TableOperationError('RESERVATION_STATE_INVALID');
   }
   if (staff.role === 'waiter') {

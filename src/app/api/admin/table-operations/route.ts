@@ -4,12 +4,28 @@ import { isAuthorizationFailure, requireRole } from '@/lib/auth';
 import { evaluateReservationLifecycle } from '@/lib/table-operations';
 import { getOperationalProjection } from '@/lib/operational-projection';
 
+const reservationColumns = `
+  r.id, r.customer_name, r.customer_contact, r.access_code, r.party_size, r.starts_at, r.ends_at,
+  r.status, r.waiting_since, r.notes,
+  EXISTS (
+    SELECT 1 FROM reservation_tables current_rt
+    JOIN reservation_tables earlier_rt ON earlier_rt.table_id = current_rt.table_id
+    JOIN table_reservations earlier ON earlier.id = earlier_rt.reservation_id AND earlier.restaurant_id = r.restaurant_id
+    WHERE current_rt.reservation_id = r.id AND earlier.status = 'arrived'
+      AND earlier.waiting_since IS NOT NULL AND earlier.starts_at < r.starts_at
+  ) AS waiting_conflict,
+  EXISTS (
+    SELECT 1 FROM table_operation_events e
+    WHERE e.reservation_id = r.id AND e.restaurant_id = r.restaurant_id
+      AND (e.operation = 'open' OR (e.operation = 'reservation_arrived' AND e.session_id IS NOT NULL))
+  ) AS session_opened`;
+
 export async function GET(request: Request) {
   const staff = await requireRole(request, 'admin', 'waiter');
   if (isAuthorizationFailure(staff)) return staff;
   if (staff.role === 'waiter') {
     try {
-      const reservations = await query(`SELECT r.id, r.customer_name, r.customer_contact, r.access_code, r.party_size, r.starts_at, r.ends_at, r.status, r.waiting_since, EXISTS (SELECT 1 FROM table_reservations waiting JOIN reservation_tables wrt ON wrt.reservation_id = waiting.id JOIN reservation_tables current_rt ON current_rt.table_id = wrt.table_id WHERE current_rt.reservation_id = r.id AND waiting.restaurant_id = r.restaurant_id AND waiting.id <> r.id AND waiting.status = 'arrived' AND waiting.waiting_since IS NOT NULL AND waiting.starts_at < r.starts_at) AS waiting_conflict, r.notes, ARRAY_AGG(t.table_number ORDER BY t.table_number) AS table_numbers
+      const reservations = await query(`SELECT ${reservationColumns}, ARRAY_AGG(t.table_number ORDER BY t.table_number) AS table_numbers
         FROM table_reservations r JOIN reservation_tables rt ON rt.reservation_id = r.id
         JOIN tables t ON t.id = rt.table_id AND t.restaurant_id = r.restaurant_id
         WHERE r.restaurant_id = $1 AND (r.ends_at > now() - interval '1 day' OR r.waiting_since IS NOT NULL)
@@ -42,7 +58,7 @@ export async function GET(request: Request) {
         (SELECT json_build_object('id', r.id, 'customer_name', r.customer_name, 'starts_at', r.starts_at, 'ends_at', r.ends_at, 'party_size', r.party_size, 'status', r.status) FROM table_reservations r JOIN reservation_tables rt ON rt.reservation_id = r.id WHERE rt.table_id = t.id AND r.restaurant_id = t.restaurant_id AND r.status IN ('pending','confirmed','arrived') AND (r.ends_at > now() OR r.waiting_since IS NOT NULL) ORDER BY r.starts_at LIMIT 1) AS reservation
         FROM tables t LEFT JOIN staff w ON w.user_id = t.assigned_waiter_id AND w.restaurant_id = t.restaurant_id WHERE t.restaurant_id = $1 ORDER BY t.table_number`, [staff.restaurantId]),
       query(`SELECT user_id, name FROM staff WHERE restaurant_id = $1 AND role = 'waiter' ORDER BY name`, [staff.restaurantId]),
-      query(`SELECT r.id, r.customer_name, r.customer_contact, r.access_code, r.party_size, r.starts_at, r.ends_at, r.status, r.waiting_since, EXISTS (SELECT 1 FROM table_reservations waiting JOIN reservation_tables wrt ON wrt.reservation_id = waiting.id JOIN reservation_tables current_rt ON current_rt.table_id = wrt.table_id WHERE current_rt.reservation_id = r.id AND waiting.restaurant_id = r.restaurant_id AND waiting.id <> r.id AND waiting.status = 'arrived' AND waiting.waiting_since IS NOT NULL AND waiting.starts_at < r.starts_at) AS waiting_conflict, r.notes, to_char(r.starts_at AT TIME ZONE (SELECT reservation_timezone FROM restaurant_settings WHERE restaurant_id = r.restaurant_id), 'YYYY-MM-DD"T"HH24:MI') AS starts_at_local, to_char(r.ends_at AT TIME ZONE (SELECT reservation_timezone FROM restaurant_settings WHERE restaurant_id = r.restaurant_id), 'YYYY-MM-DD"T"HH24:MI') AS ends_at_local, ARRAY_AGG(t.table_number ORDER BY t.table_number) AS table_numbers FROM table_reservations r JOIN reservation_tables rt ON rt.reservation_id = r.id JOIN tables t ON t.id = rt.table_id WHERE r.restaurant_id = $1 AND (r.ends_at > now() - interval '1 day' OR r.waiting_since IS NOT NULL) GROUP BY r.id ORDER BY r.starts_at`, [staff.restaurantId]),
+      query(`SELECT ${reservationColumns}, to_char(r.starts_at AT TIME ZONE (SELECT reservation_timezone FROM restaurant_settings WHERE restaurant_id = r.restaurant_id), 'YYYY-MM-DD"T"HH24:MI') AS starts_at_local, to_char(r.ends_at AT TIME ZONE (SELECT reservation_timezone FROM restaurant_settings WHERE restaurant_id = r.restaurant_id), 'YYYY-MM-DD"T"HH24:MI') AS ends_at_local, ARRAY_AGG(t.table_number ORDER BY t.table_number) AS table_numbers FROM table_reservations r JOIN reservation_tables rt ON rt.reservation_id = r.id JOIN tables t ON t.id = rt.table_id WHERE r.restaurant_id = $1 AND (r.ends_at > now() - interval '1 day' OR r.waiting_since IS NOT NULL) GROUP BY r.id ORDER BY r.starts_at`, [staff.restaurantId]),
       query(`SELECT e.id, e.created_at, e.operation AS action, e.reason, e.table_ids::text AS scope,
         COALESCE(s.name, CASE WHEN e.metadata ? 'authenticated_actor_user_id' THEN 'Soporte Teburu' END) AS actor_name
         FROM table_operation_events e

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { expect, it } from 'vitest';
+import { reservedTableIds } from './reservation-availability';
 import { openTables } from './table-operations';
 
 const url = process.env.RESERVATION_TEST_DATABASE_URL;
@@ -21,6 +22,8 @@ it.skipIf(!url)('protects an arrived group’s table after its planned end witho
     await client.query(`INSERT INTO reservation_tables VALUES ($1,$2)`, [reservation, table]);
     await client.query('BEGIN');
     await expect(openTables(client, { restaurantId: restaurant, role: 'admin', userId: randomUUID() } as never, [table], 'staff')).rejects.toMatchObject({ code: 'RESERVATION_ACTIVE' });
+    const future = new Date(Date.now() + 60 * 60_000);
+    await expect(reservedTableIds(client, restaurant, [table], future, new Date(future.getTime() + 60 * 60_000))).resolves.toEqual(new Set());
     await client.query('ROLLBACK');
   } finally {
     await client.query(`DROP SCHEMA ${schema} CASCADE`);

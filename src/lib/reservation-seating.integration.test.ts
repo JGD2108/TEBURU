@@ -40,7 +40,18 @@ it.skipIf(!dbUrl)('opens only one session when two staff members seat the same r
     await setup.query('ROLLBACK');
     await setup.query(`INSERT INTO tables VALUES ($1,$2,2,'available',NULL,$3,4,NULL)`, [alternativeId, restaurantId, userId]);
     await setup.query('BEGIN');
-    await expect(seatReservation(setup, staff, reservationId, [alternativeId])).resolves.toMatchObject({ table_ids: [alternativeId] });
+    await expect(changeReservationStatus(setup, staff, reservationId, 'wait')).resolves.toMatchObject({ waiting_since: expect.any(Date) });
+    await expect(seatReservation(setup, staff, reservationId, [alternativeId])).resolves.toMatchObject({ table_ids: [alternativeId], table_numbers: [2] });
+    await setup.query('ROLLBACK');
+    await setup.query('BEGIN');
+    const earlierId = randomUUID();
+    await setup.query(`INSERT INTO table_reservations (id, restaurant_id, status, party_size, starts_at, ends_at, waiting_since)
+      VALUES ($1,$2,'arrived',4,now()-interval '3 hours',now()-interval '2 hours',now()-interval '3 hours')`, [earlierId, restaurantId]);
+    await setup.query('INSERT INTO reservation_tables VALUES ($1,$2)', [earlierId, tableId]);
+    await expect(seatReservation(setup, staff, reservationId)).rejects.toMatchObject({ code: 'RESERVATION_CONFLICT' });
+    await expect(seatReservation(setup, staff, reservationId, [tableId], true)).rejects.toMatchObject({ code: 'RESERVATION_CONFLICT' });
+    await expect(seatReservation(setup, staff, reservationId, undefined, true)).resolves.toMatchObject({ table_ids: [tableId] });
+    await expect(changeReservationStatus(setup, staff, earlierId, 'withdraw')).resolves.toMatchObject({ status: 'completed' });
     await setup.query('ROLLBACK');
     await setup.query('BEGIN');
     const waiter = { userId, restaurantId, role: 'waiter' } as never;

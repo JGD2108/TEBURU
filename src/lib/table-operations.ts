@@ -183,8 +183,9 @@ export async function createOrUpdateReservation(client: PoolClient, staff: Staff
   const ids = parseUuidList(input.table_ids);
   const startsAt = new Date(input.starts_at); const endsAt = new Date(input.ends_at);
   if (!input.customer_name?.trim() || !Number.isInteger(input.party_size) || input.party_size < 1 || Number.isNaN(startsAt.valueOf()) || Number.isNaN(endsAt.valueOf()) || endsAt <= startsAt) throw new TableOperationError('INVALID_INPUT');
-  const tables = await client.query<{ id: string }>('SELECT id FROM tables WHERE restaurant_id = $1 AND id = ANY($2::uuid[]) ORDER BY id FOR UPDATE', [staff.restaurantId, ids]);
+  const tables = await client.query<{ id: string; capacity: number }>('SELECT id, capacity FROM tables WHERE restaurant_id = $1 AND id = ANY($2::uuid[]) ORDER BY id FOR UPDATE', [staff.restaurantId, ids]);
   if (tables.rowCount !== ids.length) throw new TableOperationError('TABLE_NOT_FOUND');
+  if (tables.rows.reduce((sum, table) => sum + table.capacity, 0) < input.party_size) throw new TableOperationError('INVALID_INPUT', 'Las mesas no tienen capacidad suficiente.');
   if (staff.role === 'waiter') {
     const authorized = await client.query(`SELECT 1 FROM tables WHERE restaurant_id = $1 AND id = ANY($2::uuid[]) AND assigned_waiter_id = $3 HAVING count(*) = $4`, [staff.restaurantId, ids, staff.userId, ids.length]);
     if (!authorized.rowCount) throw new TableOperationError('FORBIDDEN');

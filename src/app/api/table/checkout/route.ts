@@ -17,6 +17,7 @@ export async function POST(request: Request) {
     }
     const attempt = parseClosureAttempt({
       table_id: input.table_id, session_id: input.session_id, operation_id: input.operation_id,
+      assignment_revision: input.assignment_revision,
     }, 'close');
     client = await getPoolClient();
     await client.query('BEGIN');

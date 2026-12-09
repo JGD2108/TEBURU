@@ -189,7 +189,7 @@ integration('service corrections against PostgreSQL', () => {
     expect(confirmed.status).toBe(200);
 
     const closed = await checkout(request('table/checkout', visit.waiter, {
-      table_id: visit.table, session_id: visit.session, operation_id: randomUUID(),
+      table_id: visit.table, session_id: visit.session, assignment_revision: '0', operation_id: randomUUID(),
     }));
     expect(closed.status).toBe(200);
 

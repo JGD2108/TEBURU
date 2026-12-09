@@ -1,5 +1,8 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db';
+import {
+  correctableDeliveryQuantitySql, correctedDeliveryQuantitySql, correctionEventsForDeliverySql,
+} from '@/lib/delivery-correction-balance';
 import { isAuthorizationFailure, requireRole } from '@/lib/auth';
 import { projectReadyAlerts, type SalonDeliveryTable } from '@/lib/ready-item-alerts';
 
@@ -44,7 +47,7 @@ export async function GET(request: Request) {
                     SELECT json_agg(json_build_object(
                       'id', delivery.id,
                       'quantity', (delivery.metadata->>'quantity')::int,
-                      'correctable_quantity', (delivery.metadata->>'quantity')::int - adjustments.quantity,
+                      'correctable_quantity', ${correctableDeliveryQuantitySql},
                       'actor_user_id', delivery.metadata->>'authenticated_actor_user_id',
                       'actor_name', delivery_actor.name,
                       'confirmed_at', CASE WHEN delivery.metadata->>'legacy_backfill' = 'true'
@@ -55,7 +58,7 @@ export async function GET(request: Request) {
                     LEFT JOIN staff delivery_actor
                       ON delivery_actor.user_id = delivery.actor_staff_id AND delivery_actor.restaurant_id = oi.restaurant_id
                     CROSS JOIN LATERAL (
-                      SELECT COALESCE(SUM((adjustment.metadata->>'quantity')::int)::int, 0) AS quantity,
+                      SELECT ${correctedDeliveryQuantitySql} AS quantity,
                         COALESCE(json_agg(json_build_object(
                           'id', adjustment.id,
                           'quantity', (adjustment.metadata->>'quantity')::int,
@@ -67,9 +70,7 @@ export async function GET(request: Request) {
                       FROM order_events adjustment
                       LEFT JOIN staff adjustment_actor
                         ON adjustment_actor.user_id = adjustment.actor_staff_id AND adjustment_actor.restaurant_id = oi.restaurant_id
-                      WHERE adjustment.order_id = delivery.order_id AND adjustment.order_item_id = delivery.order_item_id
-                        AND adjustment.event_type = 'item_delivery_corrected'
-                        AND adjustment.metadata->>'delivery_event_id' = delivery.id::text
+                      WHERE ${correctionEventsForDeliverySql}
                     ) adjustments
                     WHERE delivery.order_id = o.id AND delivery.order_item_id = oi.id AND delivery.event_type = 'item_delivered'
                   ), '[]'::json),

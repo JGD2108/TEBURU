@@ -1,11 +1,14 @@
 import type { PoolClient } from 'pg';
 import type { StaffSession } from '@/lib/auth';
 import {
-  assertDeliveryAssignment, assertServiceActor, assertSessionCanChange,
+  assertAssignmentRevision, assertDeliveryPermission, assertServiceActor, assertSessionCanChange,
   isServiceId, isServiceQuantity, isServiceRevision, isServiceVersion,
   lockDeliverySessions, lockServiceOrder, readServiceReceipt, recordServiceEvent, ServiceError,
   serviceItemColumns, writeServiceReceipt, type ServiceItem,
 } from '@/lib/deliveries';
+import {
+  correctableDeliveryQuantitySql, correctedDeliveryQuantitySql, correctionEventsForDeliverySql,
+} from '@/lib/delivery-correction-balance';
 import { readServiceWaitClock } from '@/lib/service-wait-clock';
 import { saveServiceWaits } from '@/lib/service-waits';
 
@@ -58,18 +61,18 @@ async function returnToPreparation(client: PoolClient, staff: StaffSession, curr
 async function returnToPending(client: PoolClient, staff: StaffSession, current: ServiceItem, correction: Extract<ServiceCorrection, { kind: 'delivery' }>, occurredAt: Date) {
   const { quantity, operation_id, reason, delivery_event_id } = correction;
   const { rows: [original] } = await client.query<{ correctable_quantity: number }>(
-    `SELECT (delivery.metadata->>'quantity')::int - COALESCE((
-       SELECT SUM((adjustment.metadata->>'quantity')::int)::int
-       FROM order_events adjustment
-       WHERE adjustment.order_id = delivery.order_id AND adjustment.order_item_id = delivery.order_item_id
-         AND adjustment.event_type = 'item_delivery_corrected' AND adjustment.metadata->>'delivery_event_id' = delivery.id::text
-     ), 0) AS correctable_quantity
+    `SELECT ${correctableDeliveryQuantitySql} AS correctable_quantity
      FROM order_events delivery
+     JOIN order_items oi ON oi.id = delivery.order_item_id AND oi.order_id = delivery.order_id
+     CROSS JOIN LATERAL (
+       SELECT ${correctedDeliveryQuantitySql} AS quantity
+       FROM order_events adjustment WHERE ${correctionEventsForDeliverySql}
+     ) adjustments
      WHERE delivery.id = $1 AND delivery.order_item_id = $2 AND delivery.order_id = $3
        AND delivery.event_type = 'item_delivered'`,
     [delivery_event_id, current.id, current.order_id],
   );
-  if (!original?.correctable_quantity || quantity > original.correctable_quantity || quantity > current.served_quantity) {
+  if (!original?.correctable_quantity || quantity > original.correctable_quantity) {
     throw new ServiceError(409, 'La cantidad supera las unidades confirmadas en esa entrega');
   }
 
@@ -98,7 +101,7 @@ export async function applyServiceCorrection(client: PoolClient, staff: StaffSes
   const sessions = await lockDeliverySessions(client, staff.restaurantId, [session_id]);
   const session = sessions.get(session_id);
   if (!session) throw new ServiceError(409, 'La sesión no está disponible');
-  if (correction.kind === 'delivery') assertDeliveryAssignment(staff, session, correction.assignment_revision);
+  if (correction.kind === 'delivery') assertDeliveryPermission(staff, session);
 
   const key = {
     sessionId: session_id, targetId: order_item_id, operationId: operation_id,
@@ -106,6 +109,8 @@ export async function applyServiceCorrection(client: PoolClient, staff: StaffSes
   };
   const receipt = await readServiceReceipt(client, staff, key);
   if (receipt) return receipt;
+
+  if (correction.kind === 'delivery') assertAssignmentRevision(session, correction.assignment_revision);
 
   assertSessionCanChange(session);
   const { order, lines } = await lockServiceOrder(client, staff.restaurantId, session_id, order_id);

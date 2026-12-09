@@ -30,6 +30,7 @@ export type TableOperationInput = {
   session_id?: string;
   operation_id?: string;
   pending_revision?: string;
+  assignment_revision?: string;
   closure_targets?: ClosureTarget[];
 };
 
@@ -37,9 +38,10 @@ export type ClosureTarget = {
   session_id: string;
   table_ids: string[];
   pending_revision?: string;
+  assignment_revision?: string;
 };
 
-export type ClosureBalance = Required<ClosureTarget> & {
+export type ClosureBalance = Required<Omit<ClosureTarget, 'assignment_revision'>> & {
   table_numbers: number[];
   pending_items: PendingServiceItem[];
 };

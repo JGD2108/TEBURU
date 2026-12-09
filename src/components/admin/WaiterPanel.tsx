@@ -18,11 +18,18 @@ type TableRecord = {
 };
 type OrderItem = { service_course_name?: string; id?: string; item_id?: string; order_item_id?: string; quantity?: number; ready_quantity?: number; served_quantity?: number; pending_quantity?: number; item_name?: string | null; menu_item?: string | null; notes?: string | null; special_instructions?: string | null; status?: string | null; kitchen_status?: string | null; version?: number; delivery_history?: DeliveryHistoryEntry[] };
 type OrderRecord = { order_id: string; delivery_mode: DeliveryMode; delivery_mode_locked: boolean; service_revision: string; customer_name?: string | null; status?: string | null; notes?: string | null; items?: OrderItem[] };
-type CheckoutAttempt = { table_id: string; session_id: string; operation_id: string };
+type CheckoutAttempt = { table_id: string; session_id: string; operation_id: string; assignment_revision: string };
 type DeliveryAttempt = {
   path: '/api/orders/deliver' | '/api/orders/delivery-mode';
   method: 'POST' | 'PATCH';
   body: Record<string, string | number>;
+};
+type OpenBillSplit = {
+  id: string; session_id: string; assignment_revision: string; status: 'requested' | 'acknowledged';
+  table_number: number; total: number; participants: { name: string; amount: number }[];
+};
+type BillSplitAttempt = Pick<OpenBillSplit, 'id' | 'session_id' | 'assignment_revision'> & {
+  operation_id: string; expected_status: OpenBillSplit['status']; status: 'acknowledged' | 'completed' | 'cancelled';
 };
 type AssignmentNotice = { id: string; kind: string; table_ids?: string[]; created_at: string };
 type SalonPayload = { data?: TableRecord[]; ready_item_alerts?: ReadyItemAlert[]; ready_course_alerts?: ReadyCourseAlert[]; error?: string };
@@ -65,7 +72,11 @@ function DeliveryConfirmation({ alert, disabled, onConfirm }: {
 
 export default function WaiterPanel({ role, restaurantId }: { role: 'admin' | 'waiter'; restaurantId: string }) {
   const [tables, setTables] = useState<TableRecord[]>([]);
-  const [billSplits, setBillSplits] = useState<any[]>([]);
+  const [billSplits, setBillSplits] = useState<OpenBillSplit[]>([]);
+  const [splitRetry, setSplitRetry] = useState<BillSplitAttempt | null>(null);
+  const [splitFeedback, setSplitFeedback] = useState<string | null>(null);
+  const [splitBusy, setSplitBusy] = useState(false);
+  const splitInFlight = useRef(false);
   const [loading, setLoading] = useState(true);
   const [selectedTableIds, setSelectedTableIds] = useState<string[]>([]);
   const [openTableIds, setOpenTableIds] = useState<string[]>([]);
@@ -199,10 +210,13 @@ export default function WaiterPanel({ role, restaurantId }: { role: 'admin' | 'w
   };
 
   const handleCheckout = (table: TableRecord) => {
-    if (!table.current_session_id || checkoutRetry) return;
+    if (!table.current_session_id || table.assignment_revision == null || checkoutRetry) return;
     const numbers = table.group_table_numbers?.length ? table.group_table_numbers : [table.table_number];
     if (!window.confirm(`¿Cerrar la sesión de las mesas ${numbers.join(', ')} y liberarlas para el siguiente servicio?`)) return;
-    void checkout({ table_id: table.id, session_id: table.current_session_id, operation_id: crypto.randomUUID() });
+    void checkout({
+      table_id: table.id, session_id: table.current_session_id,
+      assignment_revision: table.assignment_revision, operation_id: crypto.randomUUID(),
+    });
   };
   const submitDelivery = async (attempt: DeliveryAttempt) => {
     if (deliveryInFlight.current) return;
@@ -251,9 +265,31 @@ export default function WaiterPanel({ role, restaurantId }: { role: 'admin' | 'w
   };
   const deliveryDisabled = deliveryBusy || deliveryRetry !== null;
 
-  const updateBillSplit = async (id: string, status: 'acknowledged' | 'completed' | 'cancelled') => {
-    const response = await staffFetch('/api/bill-splits', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, status }) });
-    const payload = await response.json(); if (!response.ok) return window.alert(payload.error ?? 'No se pudo actualizar la solicitud'); await loadTables();
+  const submitBillSplit = async (attempt: BillSplitAttempt) => {
+    if (splitInFlight.current) return;
+    splitInFlight.current = true;
+    setSplitBusy(true);
+    setSplitFeedback(null);
+    try {
+      const response = await staffFetch('/api/bill-splits', {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(attempt),
+      });
+      const payload = await response.json();
+      if (response.status >= 500) throw new Error(payload.error);
+      setSplitRetry(null);
+      if (!response.ok) setSplitFeedback(payload.error ?? 'No se pudo actualizar la solicitud');
+      await loadTables();
+    } catch {
+      setSplitRetry(attempt);
+      setSplitFeedback('No se pudo confirmar la actualización de cobro.');
+    } finally {
+      setSplitBusy(false);
+      splitInFlight.current = false;
+    }
+  };
+  const updateBillSplit = (bill: OpenBillSplit, status: BillSplitAttempt['status']) => {
+    const { id, session_id, assignment_revision, status: expected_status } = bill;
+    void submitBillSplit({ id, session_id, assignment_revision, expected_status, status, operation_id: crypto.randomUUID() });
   };
   const acknowledgeAssignmentNotices = async () => {
     const ids = assignmentNotices.map((notice) => notice.id);
@@ -294,7 +330,10 @@ export default function WaiterPanel({ role, restaurantId }: { role: 'admin' | 'w
       </div> : <p style={{ margin: 0, color: 'var(--text-muted)' }}>No hay platos listos pendientes para tus mesas.</p>}
     </section>}
     {selectedTableIds.length > 0 && <div style={{ marginBottom: '24px', display: 'flex', gap: '12px', alignItems: 'center', padding: '14px', borderRadius: '10px', background: 'rgba(255,255,255,0.05)' }}><span>{selectedTableIds.length} mesa(s) seleccionada(s)</span><button className="btn-primary" onClick={() => void activateTables(selectedTableIds)}>Activar {selectedTableIds.length > 1 ? 'como grupo' : 'mesa'}</button><button className="btn-secondary" onClick={() => setSelectedTableIds([])}>Cancelar</button></div>}
-    {billSplits.length > 0 && <section style={{ marginBottom: '28px' }}><h3 style={{ marginBottom: '12px' }}>Solicitudes de cobro</h3><div style={{ display: 'grid', gap: '12px' }}>{billSplits.map((bill) => <article key={bill.id} style={{ padding: '16px', borderRadius: '12px', border: '1px solid #ffa502', background: 'rgba(255,165,2,.08)' }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}><strong>Mesa {bill.table_number} · ${Number(bill.total).toFixed(2)}</strong><span style={{ color: '#ffa502' }}>{bill.status === 'requested' ? 'Nueva solicitud' : 'En atención'}</span></div><div style={{ display: 'grid', gap: '5px', margin: '12px 0', color: 'var(--text-muted)' }}>{bill.participants.map((participant: any) => <span key={participant.name}>{participant.name}: ${Number(participant.amount).toFixed(2)}</span>)}</div><div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>{bill.status === 'requested' && <button className="btn-primary" onClick={() => void updateBillSplit(bill.id, 'acknowledged')}>Estoy atendiendo</button>}<button className="btn-secondary" onClick={() => void updateBillSplit(bill.id, 'completed')}>Cobro completado</button><button className="btn-secondary" onClick={() => void updateBillSplit(bill.id, 'cancelled')}>Cancelar</button></div></article>)}</div></section>}
+    {splitFeedback && <div role="status" style={{ marginBottom: 12 }}>
+      {splitFeedback} {splitRetry && <button className="btn-secondary" disabled={splitBusy} onClick={() => void submitBillSplit(splitRetry)}>Reintentar actualización</button>}
+    </div>}
+    {billSplits.length > 0 && <section style={{ marginBottom: '28px' }}><h3 style={{ marginBottom: '12px' }}>Solicitudes de cobro</h3><div style={{ display: 'grid', gap: '12px' }}>{billSplits.map((bill) => <article key={bill.id} style={{ padding: '16px', borderRadius: '12px', border: '1px solid #ffa502', background: 'rgba(255,165,2,.08)' }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}><strong>Mesa {bill.table_number} · ${Number(bill.total).toFixed(2)}</strong><span style={{ color: '#ffa502' }}>{bill.status === 'requested' ? 'Nueva solicitud' : 'En atención'}</span></div><div style={{ display: 'grid', gap: '5px', margin: '12px 0', color: 'var(--text-muted)' }}>{bill.participants.map((participant) => <span key={participant.name}>{participant.name}: ${Number(participant.amount).toFixed(2)}</span>)}</div><div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>{bill.status === 'requested' && <button className="btn-primary" disabled={splitBusy || splitRetry !== null} onClick={() => updateBillSplit(bill, 'acknowledged')}>Estoy atendiendo</button>}<button className="btn-secondary" disabled={splitBusy || splitRetry !== null} onClick={() => updateBillSplit(bill, 'completed')}>Cobro completado</button><button className="btn-secondary" disabled={splitBusy || splitRetry !== null} onClick={() => updateBillSplit(bill, 'cancelled')}>Cancelar</button></div></article>)}</div></section>}
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '24px' }}>{tables.map((table) => {
       const owned = isOwnedByMe(table); const canAcknowledgeAttention = role === 'admin' || owned; const ordersOpen = openTableIds.includes(table.id); const orders = table.active_orders ?? []; const statusLabel = table.status === 'occupied' ? 'Ocupada' : 'Disponible';
       return <div key={table.id} role="region" aria-label={`Mesa ${table.table_number}`} style={{ background: 'var(--bg-surface)', padding: '24px', borderRadius: '12px', border: table.needs_attention ? '2px solid #ffa502' : '1px solid var(--border-color)', position: 'relative' }}>

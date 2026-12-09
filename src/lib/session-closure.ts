@@ -1,8 +1,8 @@
 import type { PoolClient } from 'pg';
 import type { StaffSession } from '@/lib/auth';
 import {
-  assertServiceActor, getPendingServiceItems, isServiceRevision, lockDeliverySessions,
-  readServiceReceipt, writeServiceReceipt, type ServiceReceiptKey,
+  assertAssignmentRevision, assertServiceActor, getPendingServiceItems, isServiceRevision, lockDeliverySessions,
+  readServiceReceipt, staffMayAccessLockedSession, writeServiceReceipt, type ServiceReceiptKey,
 } from '@/lib/deliveries';
 import { parseUuid, parseUuidList, recordTableOperation } from '@/lib/table-operations';
 import { TableOperationError, type ClosureBalance, type ClosureTarget } from '@/lib/table-operations-types';
@@ -23,6 +23,7 @@ export function parseClosureAttempt(input: {
   session_id?: unknown;
   operation_id?: unknown;
   pending_revision?: unknown;
+  assignment_revision?: unknown;
   reason?: unknown;
 }, action: ClosureAttempt['action']): ClosureAttempt {
   const operationId = parseUuid(input.operation_id, 'operation_id').toLowerCase();
@@ -34,6 +35,7 @@ export function parseClosureAttempt(input: {
     session_id: input.session_id,
     table_ids: input.table_ids ?? [input.table_id],
     pending_revision: input.pending_revision,
+    assignment_revision: input.assignment_revision,
   }];
   if (!Array.isArray(rawTargets) || !rawTargets.length || rawTargets.length > 20) {
     throw new TableOperationError('INVALID_INPUT', 'Selecciona las sesiones que vas a cerrar.');
@@ -41,11 +43,12 @@ export function parseClosureAttempt(input: {
 
   const targets = rawTargets.map((target): ClosureTarget => {
     if (!target || typeof target !== 'object') throw new TableOperationError('INVALID_INPUT');
-    const { session_id, table_ids, pending_revision } = target;
+    const { session_id, table_ids, pending_revision, assignment_revision } = target;
     return {
       session_id: parseUuid(session_id, 'session_id').toLowerCase(),
       table_ids: [...new Set(parseUuidList(table_ids).map((id) => id.toLowerCase()))].sort(),
       ...(action === 'force_close' && isServiceRevision(pending_revision) ? { pending_revision } : {}),
+      ...(action === 'close' && isServiceRevision(assignment_revision) ? { assignment_revision } : {}),
     };
   }).sort((left, right) => left.session_id.localeCompare(right.session_id));
   const tableIds = targets.flatMap((target) => target.table_ids);
@@ -72,8 +75,7 @@ export async function closeGroups(client: PoolClient, staff: StaffSession, attem
   for (const target of targets) {
     const session = sessions.get(target.session_id);
     if (!session) throw new TableOperationError('SESSION_NOT_FOUND');
-    if (staff.role === 'waiter' && (session.waiter_id !== staff.userId ||
-        session.tables.some((table) => table.assigned_waiter_id !== staff.userId))) {
+    if (!staffMayAccessLockedSession(staff, session)) {
       throw new TableOperationError('FORBIDDEN');
     }
 
@@ -84,7 +86,8 @@ export async function closeGroups(client: PoolClient, staff: StaffSession, attem
       continue;
     }
 
-    if (session.status === 'closed' || !session.tables.length) throw new TableOperationError('SESSION_CLOSED');
+    if (session.status !== 'active' || !session.tables.length) throw new TableOperationError('SESSION_CLOSED');
+    if (staff.role === 'waiter') assertAssignmentRevision(session, target.assignment_revision);
     const tableIds = session.tables.map((table) => table.id);
     const historicalTables = await client.query<{ id: string }>(
       'SELECT table_id AS id FROM session_tables WHERE session_id = $1', [session.id],

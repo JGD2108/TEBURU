@@ -88,11 +88,20 @@ export async function lockGuestServiceSession(
   assertSessionCanChange(session);
 }
 
-export function assertDeliveryAssignment(staff: StaffSession, session: LockedDeliverySession, revision: string) {
-  if (staff.role === 'waiter' && (session.waiter_id !== staff.userId ||
-      session.tables.some((table) => table.assigned_waiter_id !== staff.userId))) {
+export function staffMayAccessLockedSession(staff: StaffSession, session: LockedDeliverySession) {
+  return staff.role === 'admin' || (
+    staff.role === 'waiter' && session.waiter_id === staff.userId &&
+    session.tables.every((table) => table.assigned_waiter_id === staff.userId)
+  );
+}
+
+export function assertDeliveryPermission(staff: StaffSession, session: LockedDeliverySession) {
+  if (!staffMayAccessLockedSession(staff, session)) {
     throw new ServiceError(403, 'No puedes entregar pedidos de otra mesa');
   }
+}
+
+export function assertAssignmentRevision(session: LockedDeliverySession, revision: string | undefined) {
   if (session.assignment_revision !== revision) {
     throw new ServiceError(409, 'Cambió la asignación de la mesa. Actualiza el salón');
   }

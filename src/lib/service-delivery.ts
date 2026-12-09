@@ -1,7 +1,7 @@
 import type { PoolClient } from 'pg';
 import type { StaffSession } from '@/lib/auth';
 import {
-  assertDeliveryAssignment, assertServiceActor, assertSessionCanChange,
+  assertAssignmentRevision, assertDeliveryPermission, assertServiceActor, assertSessionCanChange,
   isServiceId, isServiceQuantity, isServiceRevision, isServiceVersion, lockDeliverySessions, lockServiceOrder,
   readServiceReceipt, recordServiceEvent, ServiceError, serviceItemColumns, writeServiceReceipt, type ServiceItem, type ServiceOrderLine,
 } from '@/lib/deliveries';
@@ -61,7 +61,7 @@ export async function applyServiceDelivery(client: PoolClient, staff: StaffSessi
   const sessions = await lockDeliverySessions(client, staff.restaurantId, [session_id]);
   const session = sessions.get(session_id);
   if (!session) throw new ServiceError(409, 'La sesión no está disponible');
-  assertDeliveryAssignment(staff, session, assignment_revision);
+  assertDeliveryPermission(staff, session);
 
   const context = { order_id, assignment_revision, service_revision };
   const key = {
@@ -74,6 +74,8 @@ export async function applyServiceDelivery(client: PoolClient, staff: StaffSessi
   };
   const receipt = await readServiceReceipt(client, staff, key);
   if (receipt) return receipt;
+
+  assertAssignmentRevision(session, assignment_revision);
 
   assertSessionCanChange(session);
   const { order, lines } = await lockServiceOrder(client, staff.restaurantId, session_id, order_id);

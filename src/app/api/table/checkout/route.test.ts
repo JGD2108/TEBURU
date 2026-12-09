@@ -24,7 +24,7 @@ const otherWaiterId = '00000000-0000-4000-8000-000000000005';
 const operationId = '00000000-0000-4000-8000-000000000006';
 
 const requestFor = () => new Request('http://localhost/api/table/checkout', {
-  method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ table_id: tableId, session_id: sessionId, operation_id: operationId }),
+  method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ table_id: tableId, session_id: sessionId, assignment_revision: '1', operation_id: operationId }),
 });
 
 function mockOccupiedTable(assignedWaiterId: string, pendingItems: unknown[] = []) {
@@ -42,7 +42,7 @@ function mockOccupiedTable(assignedWaiterId: string, pendingItems: unknown[] = [
       return { rows: [table], rowCount: 1 };
     }
     if (sql.includes('FROM sessions WHERE')) {
-      return { rows: [{ id: sessionId, waiter_id: assignedWaiterId, status: 'active', pending_revision: '3' }], rowCount: 1 };
+      return { rows: [{ id: sessionId, waiter_id: assignedWaiterId, status: 'active', pending_revision: '3', assignment_revision: '1' }], rowCount: 1 };
     }
     if (sql.includes('SELECT oi.id AS order_item_id')) return { rows: pendingItems, rowCount: pendingItems.length };
     return { rows: [], rowCount: 1 };

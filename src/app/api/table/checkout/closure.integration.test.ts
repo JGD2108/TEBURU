@@ -55,6 +55,7 @@ describe.skipIf(!databaseUrl)('closing a visit in PostgreSQL', () => {
   const menuId = randomUUID();
   const admin = actor('admin');
   const waiter = actor('waiter');
+  const relief = actor('waiter');
   const cook = actor('kitchen');
 
   function actor(role: StaffSession['role']): StaffSession {
@@ -70,7 +71,7 @@ describe.skipIf(!databaseUrl)('closing a visit in PostgreSQL', () => {
     const suffix = restaurantId.slice(0, 8);
     await fixture.pool.query('INSERT INTO restaurants (id, name, slug) VALUES ($1, $2, $3)', [restaurantId, 'Cierre', `cierre-${suffix}`]);
     await fixture.pool.query("INSERT INTO restaurant_settings (restaurant_id, name) VALUES ($1, 'Cierre')", [restaurantId]);
-    for (const staff of [admin, waiter, cook]) {
+    for (const staff of [admin, waiter, relief, cook]) {
       await fixture.pool.query('INSERT INTO staff (user_id, restaurant_id, name, role) VALUES ($1,$2,$3,$4)', [staff.userId, restaurantId, staff.name, staff.role]);
       fixture.actors.set(staff.userId, staff);
     }
@@ -101,14 +102,17 @@ describe.skipIf(!databaseUrl)('closing a visit in PostgreSQL', () => {
     return { table_id: tableIds[0], session_id: visit.session_id as string, cookie, pin: visit.pin };
   }
 
-  const newOrder = (cookie: string, quantity: number) => createOrder(request({
-    items: [{ menu_item_id: menuId, qty: quantity }],
+  const newOrder = (session_id: string, cookie: string, quantity: number) => createOrder(request({
+    session_id, operation_id: randomUUID(), items: [{ menu_item_id: menuId, qty: quantity }],
   }, undefined, cookie));
   const ready = (sessionId: string) => kitchenQueue(request(undefined, cook, undefined, 'GET')).then((r) => r.json())
     .then(({ data }) => data.find((item: { session_id: string }) => item.session_id === sessionId));
   const getOverview = () => expectJson(overview(request(undefined, admin, undefined, 'GET')));
-  const getGuestSession = (tableId: string, cookie: string) =>
-    guestSession(new Request(`http://localhost/api?table_id=${tableId}`, { headers: { cookie } }));
+  const getGuestSession = (tableId: string, cookie: string, expectedSessionId?: string) => {
+    const params = new URLSearchParams({ table_id: tableId });
+    if (expectedSessionId) params.set('session_id', expectedSessionId);
+    return guestSession(new Request('http://localhost/api?' + params, { headers: { cookie } }));
+  };
 
   async function prepareVisit(sessionId: string) {
     const line = await ready(sessionId);
@@ -118,6 +122,64 @@ describe.skipIf(!databaseUrl)('closing a visit in PostgreSQL', () => {
     const started = await expectJson(change(line.version, 'preparing'));
     return expectJson(change(started.item.version, 'ready'));
   }
+
+  it('honors the displayed split state and replays a staff receipt after completion', async () => {
+    const { session_id, cookie } = await newVisit(await createTables(53));
+    const split = await expectJson(requestSplit(request({
+      session_id, operation_id: randomUUID(), mode: 'equal',
+    }, undefined, cookie)), 201);
+    const draft = { id: split.data.id, session_id, assignment_revision: '0', expected_status: 'requested' };
+    const complete = { ...draft, status: 'completed', operation_id: randomUUID() };
+    const patch = (body: typeof complete) => updateSplit(request(body, waiter, undefined, 'PATCH'));
+
+    const done = await expectJson(patch(complete));
+    await expectJson(patch({ ...draft, status: 'acknowledged', operation_id: randomUUID() }), 409);
+    expect(await expectJson(patch(complete))).toEqual(done);
+    expect((await expectJson(listSplits(request(undefined, waiter, undefined, 'GET')))).data)
+      .not.toEqual(expect.arrayContaining([expect.objectContaining({ id: draft.id })]));
+  });
+
+  it('rejects a normal closure presented by a waiter whose assignment changed away and back', async () => {
+    const { table_id, session_id, cookie } = await newVisit(await createTables(54));
+    const attempt = { table_id, session_id, operation_id: randomUUID(), assignment_revision: '0' };
+    const assign = (waiter_id: string) => expectJson(operate(request({ action: 'assign', table_id, waiter_id }, admin)));
+    await assign(relief.userId);
+    await expectJson(close(request(attempt, waiter)), 403);
+    await assign(waiter.userId);
+    await expectJson(close(request(attempt, waiter)), 409);
+    expect((await getGuestSession(table_id, cookie)).status).toBe(200);
+
+    const revised = { ...attempt, assignment_revision: '2', operation_id: randomUUID() };
+    const receipt = await expectJson(close(request(revised, waiter)));
+    await newVisit([table_id]);
+    expect(await expectJson(close(request(revised, waiter)))).toEqual(receipt);
+  });
+
+  it('replays deliveries and corrections only while the actor still has permission', async () => {
+    const { table_id, session_id, cookie } = await newVisit(await createTables(56));
+    const { order_id } = await expectJson(newOrder(session_id, cookie, 3));
+    const { item } = await prepareVisit(session_id);
+    const target = { order_id, order_item_id: item.id, session_id, assignment_revision: '0', quantity: 1 };
+    const first = { ...target, version: item.version, operation_id: randomUUID() };
+    const confirmed = await expectJson(deliver(request(first, waiter)));
+    const correction = {
+      ...target, kind: 'delivery', version: confirmed.item.version, operation_id: randomUUID(),
+      delivery_event_id: confirmed.delivery.id, reason: 'Devolución de una unidad',
+    };
+    const corrected = await expectJson(correct(request(correction, waiter)));
+    const second = { ...target, version: corrected.item.version, operation_id: randomUUID() };
+    const adminDelivery = await expectJson(deliver(request(second, admin)));
+
+    const assign = (waiter_id: string) => expectJson(operate(request({ action: 'assign', table_id, waiter_id }, admin)));
+    await assign(relief.userId);
+    expect(await expectJson(deliver(request(second, admin)))).toEqual(adminDelivery);
+    await expectJson(deliver(request({ ...second, operation_id: randomUUID() }, admin)), 409);
+    await expectJson(deliver(request(first, waiter)), 403);
+    await expectJson(correct(request(correction, waiter)), 403);
+
+    await assign(waiter.userId);
+    expect(await expectJson(correct(request(correction, waiter)))).toEqual(corrected);
+  });
 
   it('projects only legacy approved items as resolved by exception and preserves what was served and billed', async () => {
     const { table_id, session_id, cookie } = await newVisit(await createTables(55));
@@ -159,10 +221,13 @@ describe.skipIf(!databaseUrl)('closing a visit in PostgreSQL', () => {
     const tables = await createTables(11, 12);
     const visit = await newVisit(tables);
     const { table_id, session_id, cookie } = visit;
-    const { order_id } = await expectJson(newOrder(cookie, 3));
-    const split = await expectJson(requestSplit(request({ mode: 'own_items' }, undefined, cookie)), 201);
+    const { order_id } = await expectJson(newOrder(session_id, cookie, 3));
+    const split = await expectJson(requestSplit(request({ session_id, operation_id: randomUUID(), mode: 'own_items' }, undefined, cookie)), 201);
     expect(split.data.total).toBe(30);
-    await expectJson(updateSplit(request({ id: split.data.id, status: 'acknowledged' }, waiter, undefined, 'PATCH')));
+    const splitTarget = { id: split.data.id, session_id, assignment_revision: '0' };
+    await expectJson(updateSplit(request({
+      ...splitTarget, expected_status: 'requested', status: 'acknowledged', operation_id: randomUUID(),
+    }, waiter, undefined, 'PATCH')));
     const prepared = await prepareVisit(session_id);
     const itemId = prepared.item.id;
     const serve = (version: number) => deliver(request({
@@ -170,7 +235,7 @@ describe.skipIf(!databaseUrl)('closing a visit in PostgreSQL', () => {
     }, waiter));
     const firstDelivery = await expectJson(serve(prepared.item.version));
 
-    const attempt = { table_id, session_id, operation_id: randomUUID() };
+    const attempt = { table_id, session_id, assignment_revision: '0', operation_id: randomUUID() };
     const blocked = await expectJson(close(request(attempt, waiter)), 409);
     expect(blocked.closures[0]).toMatchObject({
       session_id, table_numbers: [11, 12], pending_items: [{ item_name: 'Arroz', pending_quantity: 2 }],
@@ -212,7 +277,9 @@ describe.skipIf(!databaseUrl)('closing a visit in PostgreSQL', () => {
 
     expect((await getGuestSession(table_id, cookie)).status).toBe(401);
     expect((await join(request({ table_id, code: visit.pin, name: 'Ana' }))).status).toBe(403);
-    await expectJson(updateSplit(request({ id: split.data.id, status: 'completed' }, waiter, undefined, 'PATCH')), 404);
+    await expectJson(updateSplit(request({
+      ...splitTarget, expected_status: 'acknowledged', status: 'completed', operation_id: randomUUID(),
+    }, waiter, undefined, 'PATCH')), 404);
     const outstanding = await expectJson(listSplits(request(undefined, waiter, undefined, 'GET')));
     expect(outstanding.data).not.toEqual(expect.arrayContaining([expect.objectContaining({ id: split.data.id })]));
     expect(await ready(session_id)).toBeUndefined();
@@ -248,10 +315,10 @@ describe.skipIf(!databaseUrl)('closing a visit in PostgreSQL', () => {
   it('serializes concurrent closure, ordering and splitting', async () => {
     const visit = await newVisit(await createTables(21));
     const { table_id, session_id, cookie } = visit;
-    const attempt = { table_id, session_id, operation_id: randomUUID() };
+    const attempt = { table_id, session_id, assignment_revision: '0', operation_id: randomUUID() };
     const [sale, split, closure] = await Promise.all([
-      newOrder(cookie, 1),
-      requestSplit(request({ mode: 'equal' }, undefined, cookie)),
+      newOrder(session_id, cookie, 1),
+      requestSplit(request({ session_id, operation_id: randomUUID(), mode: 'equal' }, undefined, cookie)),
       close(request(attempt, waiter)),
     ]);
     expect([200, 409, 401]).toContain(sale.status);
@@ -276,7 +343,7 @@ describe.skipIf(!databaseUrl)('closing a visit in PostgreSQL', () => {
   it('shares the finishing delivery with an atomic batch closure', async () => {
     const first = await newVisit(await createTables(41));
     const second = await newVisit(await createTables(42));
-    const { order_id } = await expectJson(newOrder(second.cookie, 1));
+    const { order_id } = await expectJson(newOrder(second.session_id, second.cookie, 1));
     const { item } = await prepareVisit(second.session_id);
     const attempt = {
       action: 'close', operation_id: randomUUID(), closure_targets: [first, second].map((visit) => ({
@@ -318,14 +385,14 @@ describe.skipIf(!databaseUrl)('closing a visit in PostgreSQL', () => {
     await expectJson(scanGroup(reservation.access_code), 403);
     await expectJson(cancelReservation(request({ id: reservation.id }, admin, undefined, 'DELETE')));
     expect((await getGuestSession(table_id, walkIn.cookie)).status).toBe(200);
-    await expectJson(close(request({ table_id, session_id: walkIn.session_id, operation_id: randomUUID() }, waiter)));
+    await expectJson(close(request({ table_id, session_id: walkIn.session_id, assignment_revision: '0', operation_id: randomUUID() }, waiter)));
 
     const arrival = await scanGroup((await expectJson(reserveGroup())).data.access_code);
     expect(arrival.status).toBe(200);
     const cookie = arrival.headers.get('set-cookie')!.split(';')[0];
     const { data: { session_id } } = await arrival.json();
-    await expectJson(newOrder(cookie, 1));
-    const attempt = { table_id, session_id, operation_id: randomUUID() };
+    await expectJson(newOrder(session_id, cookie, 1));
+    const attempt = { table_id, session_id, assignment_revision: '0', operation_id: randomUUID() };
     const pending = await expectJson(close(request(attempt, waiter)), 409);
     expect(pending.closures[0]).toMatchObject({
       table_numbers: [31, 32], pending_items: [{ item_name: 'Arroz', pending_quantity: 1 }],

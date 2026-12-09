@@ -85,7 +85,7 @@ test('the kitchen and current waiter share the remaining delivery balance throug
     await expect(restored.json()).resolves.toMatchObject({ table_id: tableId, name: 'Invitado E2E' });
 
     const order = await restoredGuest.post('/api/order/create', {
-      data: { items: [
+      data: { session_id: sessionId, operation_id: randomUUID(), items: [
         { menu_item_id: process.env.E2E_MENU_ITEM_ID, qty: 3, notes: 'E2E primera tanda' },
         { menu_item_id: process.env.E2E_MENU_ITEM_ID, qty: 3, notes: 'E2E segunda tanda' },
       ] },
@@ -165,7 +165,9 @@ test('the kitchen and current waiter share the remaining delivery balance throug
     const [remaining] = await getAlerts(nextWaiter.client);
     expect(remaining).toMatchObject({ waiter_id: nextWaiter.id, servable_quantity: 2, pending_quantity: 2 });
 
-    const blocked = await nextWaiter.client.post('/api/table/checkout', { data: { table_id: tableId, session_id: sessionId, operation_id: randomUUID() } });
+    const blocked = await nextWaiter.client.post('/api/table/checkout', {
+      data: { table_id: tableId, session_id: sessionId, assignment_revision: remaining.assignment_revision, operation_id: randomUUID() },
+    });
     expect(blocked.status()).toBe(409);
     expect(await blocked.json()).toMatchObject({
       code: 'PENDING_ITEMS',
@@ -189,7 +191,9 @@ test('the kitchen and current waiter share the remaining delivery balance throug
     expect(finalAlert).toMatchObject({ order_item_id: first.item_id, servable_quantity: 2, pending_quantity: 2 });
     expect((await deliver(nextWaiter.client, finalAlert, 2)).ok()).toBeTruthy();
     expect(await getAlerts(nextWaiter.client)).toEqual([]);
-    expect((await nextWaiter.client.post('/api/table/checkout', { data: { table_id: tableId, session_id: sessionId, operation_id: randomUUID() } })).ok()).toBeTruthy();
+    expect((await nextWaiter.client.post('/api/table/checkout', {
+      data: { table_id: tableId, session_id: sessionId, assignment_revision: finalAlert.assignment_revision, operation_id: randomUUID() },
+    })).ok()).toBeTruthy();
     expect((await restoredGuest.get(`/api/table/session?table_id=${tableId}`)).status()).toBe(401);
   } finally {
     if (tableId && sessionId) {
@@ -242,7 +246,7 @@ test('an administrator reviews the updated group balance and retries its receipt
     })).ok()).toBeTruthy();
 
     const placeOrder = (qty: number) => guest.post('/api/order/create', {
-      data: { items: [{ menu_item_id: process.env.E2E_MENU_ITEM_ID, qty }] },
+      data: { session_id: sessionId, operation_id: randomUUID(), items: [{ menu_item_id: process.env.E2E_MENU_ITEM_ID, qty }] },
     });
     expect((await placeOrder(1)).ok()).toBeTruthy();
     await signIntoDashboard(page, credentials);
@@ -325,7 +329,7 @@ test('the waiter switches to course service and confirms the whole ready course'
     const { pin, session_id } = await activated.json();
     sessionId = session_id;
     expect((await guest.post('/api/table/join', { data: { table_id: tableId, code: pin, name: 'Cliente de dos platos' } })).ok()).toBeTruthy();
-    const placed = await guest.post('/api/order/create', { data: { items: [
+    const placed = await guest.post('/api/order/create', { data: { session_id: sessionId, operation_id: randomUUID(), items: [
       { menu_item_id: process.env.E2E_MENU_ITEM_ID, qty: 1, notes: 'Primero' },
       { menu_item_id: process.env.E2E_MENU_ITEM_ID, qty: 2, notes: 'Después' },
     ] } });

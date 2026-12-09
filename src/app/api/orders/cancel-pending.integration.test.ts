@@ -145,15 +145,15 @@ describe.skipIf(process.env.RUN_CANCELLATION_DB_TESTS !== 'true')('cancel pendin
     await expect((await orders(method('table/orders', undefined, undefined, guestCookie))).json()).resolves.toMatchObject({
       data: [{ item_name: 'Taco pedido', qty: 1, price: 10.25 }],
     });
-    const newSplit = await split(method('table/bill-splits', undefined, { mode: 'own_items' }, guestCookie));
+    const newSplit = await split(method('table/bill-splits', undefined, { session_id: target.session_id, operation_id: randomUUID(), mode: 'own_items' }, guestCookie));
     expect(newSplit.status).toBe(201);
     await expect(newSplit.json()).resolves.toMatchObject({ data: { total: 10.25, participants: [{ guestId, amount: 10.25 }] } });
-    const spin = await roulette(method('table/payer-roulette', undefined, { participant_ids: [guestId] }, guestCookie));
+    const spin = await roulette(method('table/payer-roulette', undefined, { session_id: target.session_id, operation_id: randomUUID(), participant_ids: [guestId] }, guestCookie));
     expect(spin.status).toBe(201);
     await expect(spin.json()).resolves.toMatchObject({ data: { total: 10.25, winner_id: guestId } });
 
     const closed = await checkout(method('table/checkout', waiterId, {
-      table_id: tableId, session_id: target.session_id, operation_id: randomUUID(),
+      table_id: tableId, session_id: target.session_id, assignment_revision: '0', operation_id: randomUUID(),
     }));
     expect(closed.status).toBe(200);
     const report = await (await history(method('history', adminId))).json();
@@ -187,7 +187,7 @@ describe.skipIf(process.env.RUN_CANCELLATION_DB_TESTS !== 'true')('cancel pendin
     await db.query("UPDATE sessions SET status = 'closed', ended_at = now(), use_legacy_history_amount = true WHERE id = $1",
       [previousVisit.target.session_id]);
     const closed = await checkout(method('table/checkout', waiterId, {
-      table_id: tableId, session_id: target.session_id, operation_id: randomUUID(),
+      table_id: tableId, session_id: target.session_id, assignment_revision: '0', operation_id: randomUUID(),
     }));
     expect(closed.status).toBe(200);
     const report = await (await history(method('history', adminId))).json();

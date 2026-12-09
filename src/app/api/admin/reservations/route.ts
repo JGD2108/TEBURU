@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getPoolClient, query } from '@/lib/db';
 import { isAuthorizationFailure, requireRole } from '@/lib/auth';
-import { addReservationSessionTables, changeReservationStatus, createOrUpdateReservation, getReservationSeatingOptions, resizeReservationParty, seatReservation } from '@/lib/table-operations';
+import { addReservationSessionTables, changeReservationStatus, correctReservationArrival, createOrUpdateReservation, getReservationSeatingOptions, resizeReservationParty, seatReservation } from '@/lib/table-operations';
 import { TableOperationError } from '@/lib/table-operations-types';
 
 export async function POST(request: Request) {
@@ -84,10 +84,13 @@ export async function PATCH(request: Request) {
   if (isAuthorizationFailure(staff)) return staff;
   let client;
   try {
-    const { id, action, table_ids, accept_waiting_conflict, party_size, initially_seated } = await request.json();
+    const { id, action, table_ids, accept_waiting_conflict, party_size, initially_seated, actual_arrival_at } = await request.json();
     client = await getPoolClient(); await client.query('BEGIN');
     let data;
     switch (action) {
+      case 'correct_arrival':
+        data = await correctReservationArrival(client, staff, id, actual_arrival_at);
+        break;
       case 'seat':
         data = await seatReservation(client, staff, id, table_ids, accept_waiting_conflict === true, initially_seated);
         break;

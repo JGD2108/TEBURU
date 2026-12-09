@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getPoolClient } from '@/lib/db';
 import { isAuthorizationFailure, requireRole } from '@/lib/auth';
-import { evaluateReservationLifecycle } from '@/lib/table-operations';
+import { recordReservationWarnings } from '@/lib/table-operations';
 import { getOperationalProjection } from '@/lib/operational-projection';
 
 /**
@@ -15,7 +15,7 @@ export async function GET(request: Request) {
   let client;
   try {
     client = await getPoolClient(); await client.query('BEGIN');
-    await evaluateReservationLifecycle(client, staff.restaurantId);
+    await recordReservationWarnings(client, staff.restaurantId);
     const [groups, warnings] = await Promise.all([
       getOperationalProjection(client, staff.restaurantId),
       client.query(`SELECT id, reservation_id, table_ids, kind, created_at FROM table_reservation_warnings WHERE restaurant_id = $1 AND acknowledged_at IS NULL ORDER BY created_at DESC`, [staff.restaurantId]),

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getPoolClient, query } from '@/lib/db';
 import { isAuthorizationFailure, requireRole } from '@/lib/auth';
-import { evaluateReservationLifecycle } from '@/lib/table-operations';
+import { recordReservationWarnings } from '@/lib/table-operations';
 import { getOperationalProjection } from '@/lib/operational-projection';
 import { historicalClosurePendingItemsSql, legacyClosureEvidenceSql } from '@/lib/session-closure-history';
 
@@ -9,6 +9,7 @@ const reservationColumns = `
   r.id, r.customer_name, r.customer_contact, r.access_code, r.party_size, r.starts_at, r.ends_at,
   r.status, r.waiting_since, r.notes,
   COALESCE(GREATEST(r.party_size - seating.reservation_guest_limit, 0), 0) AS active_waiting_count,
+  (SELECT reservation_timezone FROM restaurant_settings WHERE restaurant_id = r.restaurant_id) AS reservation_timezone,
   EXISTS (
     SELECT 1 FROM reservation_tables current_rt
     JOIN reservation_tables earlier_rt ON earlier_rt.table_id = current_rt.table_id
@@ -47,6 +48,8 @@ export async function GET(request: Request) {
           AND NOT EXISTS (SELECT 1 FROM reservation_tables own_rt LEFT JOIN tables own_t ON own_t.id = own_rt.table_id AND own_t.restaurant_id = r.restaurant_id WHERE own_rt.reservation_id = r.id AND own_t.assigned_waiter_id IS DISTINCT FROM $2)
         GROUP BY r.id, seating.reservation_guest_limit ORDER BY r.starts_at`, [staff.restaurantId, staff.userId]);
       const audit = await query(`SELECT e.id, e.created_at, ${auditAction} AS action, e.reason, e.table_ids::text AS scope,
+        e.metadata ->> 'source' AS source, e.metadata ->> 'actual_arrival_at' AS actual_arrival_at,
+        (SELECT reservation_timezone FROM restaurant_settings WHERE restaurant_id = e.restaurant_id) AS reservation_timezone,
         COALESCE(s.name, CASE WHEN e.metadata ? 'authenticated_actor_user_id' THEN 'Soporte Teburu' END) AS actor_name
         FROM table_operation_events e LEFT JOIN staff s ON s.user_id = e.actor_staff_id AND s.restaurant_id = e.restaurant_id
         WHERE e.restaurant_id = $1 AND cardinality(e.table_ids) > 0 AND NOT EXISTS (
@@ -63,7 +66,7 @@ export async function GET(request: Request) {
   try {
     client = await getPoolClient();
     await client.query('BEGIN');
-    await evaluateReservationLifecycle(client, staff.restaurantId);
+    await recordReservationWarnings(client, staff.restaurantId);
     const [tables, waiters, reservations, audit] = await Promise.all([
       query(`SELECT t.id, t.table_number, t.capacity, t.status, t.needs_attention, t.current_session_id, t.access_code AS session_access_code, t.assigned_waiter_id,
         json_build_object('user_id', w.user_id, 'name', w.name) AS assigned_waiter,
@@ -94,6 +97,8 @@ export async function GET(request: Request) {
         GROUP BY r.id, seating.reservation_guest_limit ORDER BY r.starts_at`, [staff.restaurantId]),
       query(`SELECT e.id, e.created_at, ${auditAction} AS action, e.reason, e.table_ids::text AS scope,
         CASE WHEN e.operation = 'force_close' AND e.result = 'success' THEN ${historicalClosurePendingItemsSql} END AS pending_items,
+        e.metadata ->> 'source' AS source, e.metadata ->> 'actual_arrival_at' AS actual_arrival_at,
+        (SELECT reservation_timezone FROM restaurant_settings WHERE restaurant_id = e.restaurant_id) AS reservation_timezone,
         COALESCE(s.name, CASE WHEN e.metadata ? 'authenticated_actor_user_id' THEN 'Soporte Teburu' END) AS actor_name
         FROM table_operation_events e
         ${legacyClosureEvidenceSql}

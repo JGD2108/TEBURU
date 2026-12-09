@@ -54,17 +54,22 @@ function staffMayOperate(staff: StaffSession, tables: LockedTable[], session: Ac
   return staff.role === 'admin' || (tables.every((table) => table.assigned_waiter_id === staff.userId) && (!session || session.waiter_id === staff.userId));
 }
 
-async function assertNoReservation(client: PoolClient, restaurantId: string, ids: string[]) {
+async function hasActiveReservation(client: PoolClient, restaurantId: string, ids: string[], excludeReservationId?: string) {
   const result = await client.query(
     `SELECT 1 FROM table_reservations r JOIN reservation_tables rt ON rt.reservation_id = r.id
      WHERE r.restaurant_id = $1 AND rt.table_id = ANY($2::uuid[])
+       AND ($3::uuid IS NULL OR r.id <> $3::uuid)
        AND r.status IN ('pending', 'confirmed', 'arrived')
        AND ((r.status = 'arrived' AND r.waiting_since IS NOT NULL)
          OR (now() >= r.starts_at - COALESCE((SELECT reservation_early_open_minutes FROM restaurant_settings WHERE restaurant_id = r.restaurant_id), 15) * interval '1 minute'
            AND now() < r.ends_at)) LIMIT 1`,
-    [restaurantId, ids],
+    [restaurantId, ids, excludeReservationId ?? null],
   );
-  if (result.rowCount) throw new TableOperationError('RESERVATION_ACTIVE');
+  return Boolean(result.rowCount);
+}
+
+async function assertNoReservation(client: PoolClient, restaurantId: string, ids: string[]) {
+  if (await hasActiveReservation(client, restaurantId, ids)) throw new TableOperationError('RESERVATION_ACTIVE');
 }
 
 export async function recordTableOperation(client: PoolClient, args: {
@@ -404,22 +409,7 @@ export async function recordInvalidTableAccessAttempt(client: PoolClient, args: 
   return result.rows[0]?.attempt_count ?? 1;
 }
 
-export async function evaluateReservationLifecycle(client: PoolClient, restaurantId: string) {
-  const expired = await client.query<{ id: string; table_ids: string[] }>(`
-    WITH expired AS (
-      SELECT r.id FROM table_reservations r
-      JOIN restaurant_settings rs ON rs.restaurant_id = r.restaurant_id
-      WHERE r.restaurant_id = $1 AND r.status IN ('pending', 'confirmed')
-        AND now() > r.starts_at + rs.reservation_no_show_minutes * interval '1 minute'
-      FOR UPDATE OF r
-    )
-    UPDATE table_reservations r SET status = 'no_show', no_show_at = now(), released_at = now(), updated_at = now()
-    FROM expired WHERE r.id = expired.id
-    RETURNING r.id, ARRAY(SELECT table_id FROM reservation_tables WHERE reservation_id = r.id) AS table_ids`, [restaurantId]);
-  for (const reservation of expired.rows) {
-    await recordTableOperation(client, { restaurantId, actorId: null, operation: 'reservation_no_show', tableIds: reservation.table_ids, reservationId: reservation.id, metadata: { source: 'lifecycle_evaluation' } });
-  }
-
+export async function recordReservationWarnings(client: PoolClient, restaurantId: string) {
   const warnings = await client.query<{ reservation_id: string; table_ids: string[] }>(`
     INSERT INTO table_reservation_warnings (restaurant_id, reservation_id, table_ids, kind)
     SELECT r.restaurant_id, r.id, array_agg(t.id ORDER BY t.id), 'occupied_at_window'
@@ -436,7 +426,81 @@ export async function evaluateReservationLifecycle(client: PoolClient, restauran
   for (const warning of warnings.rows) {
     await recordTableOperation(client, { restaurantId, actorId: null, operation: 'reservation_warning', tableIds: warning.table_ids, reservationId: warning.reservation_id, metadata: { kind: 'occupied_at_window' } });
   }
-  return { no_show_count: expired.rowCount ?? 0, warning_count: warnings.rowCount ?? 0 };
+}
+
+export async function correctReservationArrival(client: PoolClient, staff: StaffSession, reservationId: string, actualArrivalAt: unknown) {
+  parseUuid(reservationId, 'id');
+  if (staff.role !== 'admin' && staff.role !== 'waiter') throw new TableOperationError('FORBIDDEN');
+
+  const localTime = /^\d{4}-\d\d-\d\dT(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,6})?)?$/;
+  const offsetTime = /(?:Z|[+-]\d\d:[0-5]\d)$/;
+  const arrivalError = () => new TableOperationError('INVALID_INPUT', 'Indica una fecha y hora de llegada válidas que ya hayan ocurrido.');
+  if (typeof actualArrivalAt !== 'string' || !localTime.test(actualArrivalAt.replace(offsetTime, ''))) throw arrivalError();
+  const hasOffset = offsetTime.test(actualArrivalAt);
+
+  const tables = await client.query<LockedTable>(`
+    SELECT t.id, t.status, t.current_session_id, t.assigned_waiter_id
+    FROM tables t JOIN reservation_tables rt ON rt.table_id = t.id
+    WHERE t.restaurant_id = $2 AND rt.reservation_id = $1
+    ORDER BY t.id FOR UPDATE OF t`, [reservationId, staff.restaurantId]);
+  const reservation = await client.query<{ status: string; arrived_at: Date | null; table_ids: string[] }>(`
+    SELECT r.status, r.arrived_at, ARRAY(SELECT rt.table_id FROM reservation_tables rt WHERE rt.reservation_id = r.id ORDER BY rt.table_id) AS table_ids
+    FROM table_reservations r WHERE r.id = $1 AND r.restaurant_id = $2 FOR UPDATE OF r`, [reservationId, staff.restaurantId]);
+  const current = reservation.rows[0];
+  if (!current) throw new TableOperationError('RESERVATION_NOT_FOUND');
+  if (current.arrived_at || !['pending', 'confirmed', 'no_show'].includes(current.status)) {
+    throw new TableOperationError('RESERVATION_STATE_INVALID');
+  }
+  if (current.table_ids.some(id => !tables.rows.some(table => table.id === id))) throw new TableOperationError('TABLE_UNAVAILABLE');
+  if (!staffMayOperate(staff, tables.rows, null) || (staff.role === 'waiter' && tables.rows.length === 0)) {
+    throw new TableOperationError('FORBIDDEN');
+  }
+
+  const unavailable = tables.rows.length === 0 || tables.rows.some(table => table.status !== 'available' || table.current_session_id)
+    || await hasActiveReservation(client, staff.restaurantId, current.table_ids, reservationId);
+  const updated = await client.query<{
+    status: 'arrived' | 'no_show'; arrived_at: Date | null; waiting_since: Date | null;
+    no_show_at: Date | null; released_at: Date | null; actual_arrival_at: string;
+  }>(`
+    WITH settings AS (
+      SELECT r.id, r.starts_at, COALESCE(s.reservation_timezone, 'America/Bogota') AS timezone,
+        COALESCE(s.reservation_no_show_minutes, 30) AS tolerance
+      FROM table_reservations r LEFT JOIN restaurant_settings s ON s.restaurant_id = r.restaurant_id
+      WHERE r.id = $1 AND r.restaurant_id = $2
+    ), arrival AS (
+      SELECT *, CASE WHEN $4::boolean THEN $3::timestamptz ELSE $3::timestamp AT TIME ZONE timezone END AS actual_at
+      FROM settings
+    ), correction AS (
+      SELECT *, actual_at <= starts_at + tolerance * interval '1 minute' AS on_time
+      FROM arrival
+      WHERE actual_at <= now() AND ($4 OR actual_at AT TIME ZONE timezone = $3::timestamp)
+    )
+    UPDATE table_reservations r
+    SET status = CASE WHEN correction.on_time THEN 'arrived' ELSE 'no_show' END,
+      arrived_at = CASE WHEN correction.on_time THEN correction.actual_at END,
+      waiting_since = CASE WHEN correction.on_time AND $5::boolean THEN now() END,
+      no_show_at = CASE WHEN NOT correction.on_time THEN COALESCE(r.no_show_at, now()) END,
+      released_at = CASE WHEN NOT correction.on_time THEN COALESCE(r.released_at, now()) END,
+      updated_at = now()
+    FROM correction WHERE r.id = correction.id
+    RETURNING r.status, r.arrived_at, r.waiting_since, r.no_show_at, r.released_at,
+      to_char(correction.actual_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS actual_arrival_at`,
+    [reservationId, staff.restaurantId, actualArrivalAt, hasOffset, unavailable]).catch((error: unknown) => {
+      if (typeof error === 'object' && error !== null && 'code' in error && ['22007', '22008', '22009'].includes(String(error.code))) {
+        throw arrivalError();
+      }
+      throw error;
+    });
+  const correction = updated.rows[0];
+  if (!correction) throw arrivalError();
+
+  await recordTableOperation(client, {
+    restaurantId: staff.restaurantId, actorId: staff.userId, reservationId, tableIds: current.table_ids,
+    operation: correction.status === 'arrived' ? 'reservation_arrived' : 'reservation_updated',
+    previous: { status: current.status }, next: { status: correction.status, waiting_since: correction.waiting_since },
+    metadata: { source: 'arrival_correction', actual_arrival_at: correction.actual_arrival_at },
+  });
+  return correction;
 }
 
 export async function changeReservationStatus(client: PoolClient, staff: StaffSession, reservationId: string, action: 'confirm' | 'reject' | 'arrive' | 'cancel' | 'no_show' | 'release' | 'wait' | 'withdraw') {

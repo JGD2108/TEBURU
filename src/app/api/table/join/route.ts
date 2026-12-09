@@ -28,13 +28,25 @@ export async function POST(request: Request) {
       await client.query('COMMIT');
       return privateFailure();
     }
-    const activeSession = await client.query(
-      `SELECT id FROM sessions WHERE id = $1 AND restaurant_id = $2 AND status = 'active' AND session_credential_revoked_at IS NULL AND session_credential_hash = $3 FOR UPDATE`, [table.current_session_id, table.restaurant_id, createHash('sha256').update(code).digest('hex')]
+    const activeSession = await client.query<{ reservation_guest_limit: number | null }>(
+      `SELECT reservation_guest_limit FROM sessions WHERE id = $1 AND restaurant_id = $2 AND status = 'active' AND session_credential_revoked_at IS NULL AND session_credential_hash = $3 FOR UPDATE`, [table.current_session_id, table.restaurant_id, createHash('sha256').update(code).digest('hex')]
     );
     if (!activeSession.rowCount) {
       const attempts = await recordInvalidTableAccessAttempt(client, { restaurantId: table.restaurant_id, tableId: table.id, kind: 'session_join', fingerprint: fingerprint(request) });
       await client.query('COMMIT');
       return attempts > maxInvalidAttempts ? NextResponse.json({ error: 'Demasiados intentos. Inténtalo más tarde.' }, { status: 429 }) : privateFailure();
+    }
+    const guestLimit = activeSession.rows[0].reservation_guest_limit;
+    if (guestLimit !== null) {
+      // Count after locking the session so concurrent joins see earlier admissions.
+      const { rows: [guests] } = await client.query<{ count: number }>(
+        'SELECT count(*)::int AS count FROM session_users WHERE restaurant_id = $1 AND session_id = $2',
+        [table.restaurant_id, table.current_session_id],
+      );
+      if (guests.count >= guestLimit) {
+        await client.query('COMMIT');
+        return NextResponse.json({ error: 'Aún no hay un lugar para unirse a la sesión. Consulta al personal.' }, { status: 409 });
+      }
     }
     const guest = await client.query(
       `INSERT INTO session_users (restaurant_id, session_id, name) VALUES ($1, $2, $3) RETURNING id`,

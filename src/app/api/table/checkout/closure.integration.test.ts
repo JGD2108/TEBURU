@@ -453,4 +453,38 @@ describe.skipIf(!databaseUrl)('closing a visit in PostgreSQL', () => {
     expect(closed).toMatchObject({ session_credential_hash: null, session_credential_revoked_at: expect.any(Date), status: 'completed' });
     expect((await newVisit([table_id, companion])).session_id).not.toBe(session_id);
   });
+
+  it('admits waiting guests only after staff add seats to their original reservation session', async () => {
+    const [table_id, companion] = await createTables(33, 34);
+    const { data: reservation } = await expectJson(reserve(request({
+      table_ids: [table_id], customer_name: 'María', customer_contact: '3001234567', party_size: 2,
+      starts_at: new Date(Date.now() + 2 * 60_000).toISOString(),
+      ends_at: new Date(Date.now() + 60 * 60_000).toISOString(),
+    }, admin)));
+    const update = (action: Record<string, unknown>) =>
+      updateReservation(request({ id: reservation.id, ...action }, waiter, undefined, 'PATCH'));
+    await expectJson(update({ action: 'arrive' }));
+    await expectJson(update({ action: 'resize_party', party_size: 4 }));
+    await expectJson(update({ action: 'seat' }), 409);
+    const { data: opened } = await expectJson(update({ action: 'seat', table_ids: [table_id], initially_seated: 2 }));
+    const joinParty = (tableId: string, name: string) => join(request({ table_id: tableId, code: opened.session_access_code, name }));
+    const arrivals = await Promise.all(['Ada', 'Luis', 'María'].map(name => joinParty(table_id, name)));
+    expect(arrivals.map(response => response.status).sort()).toEqual([200, 200, 409]);
+    const seatedGuest = arrivals.find(response => response.status === 200)!;
+    const seatedCookie = seatedGuest.headers.get('set-cookie')!.split(';')[0];
+    await expectJson(newOrder(opened.session_id, seatedCookie, 1));
+    const partial = (await getOverview()).data.reservations.find((item: { id: string }) => item.id === reservation.id);
+    expect(partial).toMatchObject({ active_waiting_count: 2, table_numbers: [33] });
+
+    const { data: expanded } = await expectJson(update({ action: 'add_session_tables', table_ids: [companion] }));
+    expect(expanded).toMatchObject({ session_id: opened.session_id, table_numbers: [33, 34], seated_count: 4, waiting_count: 0 });
+    const nextGuest = await joinParty(companion, 'Sofía');
+    expect(nextGuest.status).toBe(200);
+    const cookie = nextGuest.headers.get('set-cookie')!.split(';')[0];
+    expect(await expectJson(getGuestSession(companion, cookie))).toMatchObject({ session_id: opened.session_id });
+    const { data: overviewWithAttachment } = await getOverview();
+    expect(overviewWithAttachment.reservations.find((item: { id: string }) => item.id === reservation.id))
+      .toMatchObject({ active_waiting_count: 0, table_numbers: [33, 34] });
+    expect(overviewWithAttachment.audit_events).toContainEqual(expect.objectContaining({ action: 'Mesas añadidas a la sesión', actor_name: 'waiter' }));
+  });
 });

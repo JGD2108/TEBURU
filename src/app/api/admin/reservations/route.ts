@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getPoolClient, query } from '@/lib/db';
 import { isAuthorizationFailure, requireRole } from '@/lib/auth';
-import { changeReservationStatus, createOrUpdateReservation, seatReservation } from '@/lib/table-operations';
+import { addReservationSessionTables, changeReservationStatus, createOrUpdateReservation, getReservationSeatingOptions, resizeReservationParty, seatReservation } from '@/lib/table-operations';
 import { TableOperationError } from '@/lib/table-operations-types';
 
 export async function POST(request: Request) {
@@ -36,6 +36,16 @@ export async function POST(request: Request) {
 export async function GET(request: Request) {
   const staff = await requireRole(request, 'admin', 'waiter');
   if (isAuthorizationFailure(staff)) return staff;
+  const seatingId = new URL(request.url).searchParams.get('seating');
+  if (seatingId !== null) {
+    const client = await getPoolClient();
+    try {
+      return NextResponse.json({ success: true, data: await getReservationSeatingOptions(client, staff, seatingId) });
+    } catch (error) {
+      if (error instanceof TableOperationError) return reservationActionError(error);
+      return NextResponse.json({ error: 'No se pudieron consultar las mesas disponibles.' }, { status: 500 });
+    } finally { client.release(); }
+  }
   const result = await query(`
     SELECT r.id, r.customer_name, r.customer_contact, r.party_size, r.starts_at, r.ends_at, r.status, r.notes, r.access_code,
       ARRAY_AGG(t.table_number ORDER BY t.table_number) AS table_numbers
@@ -74,17 +84,38 @@ export async function PATCH(request: Request) {
   if (isAuthorizationFailure(staff)) return staff;
   let client;
   try {
-    const { id, action, table_ids, accept_waiting_conflict } = await request.json();
+    const { id, action, table_ids, accept_waiting_conflict, party_size, initially_seated } = await request.json();
     client = await getPoolClient(); await client.query('BEGIN');
-    if (action !== 'arrive' && action !== 'seat' && action !== 'wait' && action !== 'withdraw' && action !== 'confirm' && action !== 'reject') throw new TableOperationError('INVALID_INPUT');
-    const data = action === 'seat'
-      ? await seatReservation(client, staff, id, table_ids, accept_waiting_conflict === true)
-      : await changeReservationStatus(client, staff, id, action);
+    let data;
+    switch (action) {
+      case 'seat':
+        data = await seatReservation(client, staff, id, table_ids, accept_waiting_conflict === true, initially_seated);
+        break;
+      case 'resize_party':
+        data = await resizeReservationParty(client, staff, id, party_size);
+        break;
+      case 'add_session_tables':
+        data = await addReservationSessionTables(client, staff, id, table_ids);
+        break;
+      case 'arrive': case 'wait': case 'withdraw': case 'confirm': case 'reject':
+        data = await changeReservationStatus(client, staff, id, action);
+        break;
+      default:
+        throw new TableOperationError('INVALID_INPUT');
+    }
     await client.query('COMMIT');
     return NextResponse.json({ success: true, data });
   } catch (error) {
     if (client) await client.query('ROLLBACK').catch(() => undefined);
-    if (error instanceof TableOperationError) return NextResponse.json({ error: 'No se pudo realizar la acción. Comprueba el estado y la disponibilidad de las mesas.', code: error.code }, { status: error.code === 'FORBIDDEN' ? 403 : 409 });
+    if (error instanceof TableOperationError) return reservationActionError(error);
     return NextResponse.json({ error: 'No se pudo realizar la acción.' }, { status: 500 });
   } finally { client?.release(); }
+}
+
+function reservationActionError(error: TableOperationError) {
+  const invalid = error.code === 'INVALID_INPUT';
+  return NextResponse.json({
+    error: invalid && error.message !== error.code ? error.message : 'No se pudo realizar la acción. Comprueba el estado y la disponibilidad de las mesas.',
+    code: error.code,
+  }, { status: error.code === 'FORBIDDEN' ? 403 : invalid ? 400 : 409 });
 }

@@ -8,6 +8,7 @@ import { historicalClosurePendingItemsSql, legacyClosureEvidenceSql } from '@/li
 const reservationColumns = `
   r.id, r.customer_name, r.customer_contact, r.access_code, r.party_size, r.starts_at, r.ends_at,
   r.status, r.waiting_since, r.notes,
+  COALESCE(GREATEST(r.party_size - seating.reservation_guest_limit, 0), 0) AS active_waiting_count,
   EXISTS (
     SELECT 1 FROM reservation_tables current_rt
     JOIN reservation_tables earlier_rt ON earlier_rt.table_id = current_rt.table_id
@@ -21,6 +22,18 @@ const reservationColumns = `
       AND (e.operation = 'open' OR (e.operation = 'reservation_arrived' AND e.session_id IS NOT NULL))
   ) AS session_opened`;
 
+const activeReservationSeating = `
+  LEFT JOIN LATERAL (
+    SELECT s.id, s.reservation_guest_limit FROM table_operation_events e
+    JOIN sessions s ON s.id = e.session_id AND s.restaurant_id = e.restaurant_id AND s.status = 'active'
+    WHERE e.reservation_id = r.id AND e.restaurant_id = r.restaurant_id AND e.result = 'success'
+      AND e.operation IN ('open', 'reservation_arrived')
+    LIMIT 1
+  ) seating ON true`;
+
+const auditAction = `CASE WHEN e.operation = 'reservation_updated' AND e.metadata->>'action' = 'add_session_tables'
+  THEN 'Mesas añadidas a la sesión' ELSE e.operation END`;
+
 export async function GET(request: Request) {
   const staff = await requireRole(request, 'admin', 'waiter');
   if (isAuthorizationFailure(staff)) return staff;
@@ -29,10 +42,11 @@ export async function GET(request: Request) {
       const reservations = await query(`SELECT ${reservationColumns}, ARRAY_AGG(t.table_number ORDER BY t.table_number) AS table_numbers
         FROM table_reservations r JOIN reservation_tables rt ON rt.reservation_id = r.id
         JOIN tables t ON t.id = rt.table_id AND t.restaurant_id = r.restaurant_id
-        WHERE r.restaurant_id = $1 AND (r.ends_at > now() - interval '1 day' OR r.waiting_since IS NOT NULL)
+        ${activeReservationSeating}
+        WHERE r.restaurant_id = $1 AND (r.ends_at > now() - interval '1 day' OR r.waiting_since IS NOT NULL OR seating.id IS NOT NULL)
           AND NOT EXISTS (SELECT 1 FROM reservation_tables own_rt LEFT JOIN tables own_t ON own_t.id = own_rt.table_id AND own_t.restaurant_id = r.restaurant_id WHERE own_rt.reservation_id = r.id AND own_t.assigned_waiter_id IS DISTINCT FROM $2)
-        GROUP BY r.id ORDER BY r.starts_at`, [staff.restaurantId, staff.userId]);
-      const audit = await query(`SELECT e.id, e.created_at, e.operation AS action, e.reason, e.table_ids::text AS scope,
+        GROUP BY r.id, seating.reservation_guest_limit ORDER BY r.starts_at`, [staff.restaurantId, staff.userId]);
+      const audit = await query(`SELECT e.id, e.created_at, ${auditAction} AS action, e.reason, e.table_ids::text AS scope,
         COALESCE(s.name, CASE WHEN e.metadata ? 'authenticated_actor_user_id' THEN 'Soporte Teburu' END) AS actor_name
         FROM table_operation_events e LEFT JOIN staff s ON s.user_id = e.actor_staff_id AND s.restaurant_id = e.restaurant_id
         WHERE e.restaurant_id = $1 AND cardinality(e.table_ids) > 0 AND NOT EXISTS (
@@ -74,8 +88,11 @@ export async function GET(request: Request) {
         ) balance ON true
         WHERE t.restaurant_id = $1 ORDER BY t.table_number`, [staff.restaurantId]),
       query(`SELECT user_id, name FROM staff WHERE restaurant_id = $1 AND role = 'waiter' ORDER BY name`, [staff.restaurantId]),
-      query(`SELECT ${reservationColumns}, to_char(r.starts_at AT TIME ZONE (SELECT reservation_timezone FROM restaurant_settings WHERE restaurant_id = r.restaurant_id), 'YYYY-MM-DD"T"HH24:MI') AS starts_at_local, to_char(r.ends_at AT TIME ZONE (SELECT reservation_timezone FROM restaurant_settings WHERE restaurant_id = r.restaurant_id), 'YYYY-MM-DD"T"HH24:MI') AS ends_at_local, ARRAY_AGG(t.table_number ORDER BY t.table_number) AS table_numbers FROM table_reservations r JOIN reservation_tables rt ON rt.reservation_id = r.id JOIN tables t ON t.id = rt.table_id WHERE r.restaurant_id = $1 AND (r.ends_at > now() - interval '1 day' OR r.waiting_since IS NOT NULL) GROUP BY r.id ORDER BY r.starts_at`, [staff.restaurantId]),
-      query(`SELECT e.id, e.created_at, e.operation AS action, e.reason, e.table_ids::text AS scope,
+      query(`SELECT ${reservationColumns}, to_char(r.starts_at AT TIME ZONE (SELECT reservation_timezone FROM restaurant_settings WHERE restaurant_id = r.restaurant_id), 'YYYY-MM-DD"T"HH24:MI') AS starts_at_local, to_char(r.ends_at AT TIME ZONE (SELECT reservation_timezone FROM restaurant_settings WHERE restaurant_id = r.restaurant_id), 'YYYY-MM-DD"T"HH24:MI') AS ends_at_local, ARRAY_AGG(t.table_number ORDER BY t.table_number) AS table_numbers FROM table_reservations r JOIN reservation_tables rt ON rt.reservation_id = r.id JOIN tables t ON t.id = rt.table_id AND t.restaurant_id = r.restaurant_id
+        ${activeReservationSeating}
+        WHERE r.restaurant_id = $1 AND (r.ends_at > now() - interval '1 day' OR r.waiting_since IS NOT NULL OR seating.id IS NOT NULL)
+        GROUP BY r.id, seating.reservation_guest_limit ORDER BY r.starts_at`, [staff.restaurantId]),
+      query(`SELECT e.id, e.created_at, ${auditAction} AS action, e.reason, e.table_ids::text AS scope,
         CASE WHEN e.operation = 'force_close' AND e.result = 'success' THEN ${historicalClosurePendingItemsSql} END AS pending_items,
         COALESCE(s.name, CASE WHEN e.metadata ? 'authenticated_actor_user_id' THEN 'Soporte Teburu' END) AS actor_name
         FROM table_operation_events e

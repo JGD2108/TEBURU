@@ -5,8 +5,28 @@ import { evaluateReservationLifecycle } from '@/lib/table-operations';
 import { getOperationalProjection } from '@/lib/operational-projection';
 
 export async function GET(request: Request) {
-  const staff = await requireRole(request, 'admin');
+  const staff = await requireRole(request, 'admin', 'waiter');
   if (isAuthorizationFailure(staff)) return staff;
+  if (staff.role === 'waiter') {
+    try {
+      const reservations = await query(`SELECT r.id, r.customer_name, r.customer_contact, r.access_code, r.party_size, r.starts_at, r.ends_at, r.status, r.notes, ARRAY_AGG(t.table_number ORDER BY t.table_number) AS table_numbers
+        FROM table_reservations r JOIN reservation_tables rt ON rt.reservation_id = r.id
+        JOIN tables t ON t.id = rt.table_id AND t.restaurant_id = r.restaurant_id
+        WHERE r.restaurant_id = $1 AND r.ends_at > now() - interval '1 day'
+          AND NOT EXISTS (SELECT 1 FROM reservation_tables own_rt LEFT JOIN tables own_t ON own_t.id = own_rt.table_id AND own_t.restaurant_id = r.restaurant_id WHERE own_rt.reservation_id = r.id AND own_t.assigned_waiter_id IS DISTINCT FROM $2)
+        GROUP BY r.id ORDER BY r.starts_at`, [staff.restaurantId, staff.userId]);
+      const audit = await query(`SELECT e.id, e.created_at, e.operation AS action, e.reason, e.table_ids::text AS scope,
+        COALESCE(s.name, CASE WHEN e.metadata ? 'authenticated_actor_user_id' THEN 'Soporte Teburu' END) AS actor_name
+        FROM table_operation_events e LEFT JOIN staff s ON s.user_id = e.actor_staff_id AND s.restaurant_id = e.restaurant_id
+        WHERE e.restaurant_id = $1 AND cardinality(e.table_ids) > 0 AND NOT EXISTS (
+          SELECT 1 FROM unnest(e.table_ids) AS owned(id) LEFT JOIN tables t ON t.id = owned.id AND t.restaurant_id = e.restaurant_id
+          WHERE t.assigned_waiter_id IS DISTINCT FROM $2
+        ) ORDER BY e.created_at DESC LIMIT 100`, [staff.restaurantId, staff.userId]);
+      return NextResponse.json({ success: true, data: { reservations: reservations.rows, tables: [], waiters: [], audit_events: audit.rows, notifications: [] } });
+    } catch {
+      return NextResponse.json({ error: 'No se pudieron cargar las reservas.' }, { status: 500 });
+    }
+  }
   let client;
   try {
     client = await getPoolClient();

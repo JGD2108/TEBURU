@@ -1,7 +1,7 @@
 ﻿import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { expect, it } from 'vitest';
-import { seatReservation } from './table-operations';
+import { changeReservationStatus, seatReservation } from './table-operations';
 
 const dbUrl = process.env.RESERVATION_TEST_DATABASE_URL;
 it.skipIf(!dbUrl)('opens only one session when two staff members seat the same reservation concurrently', async () => {
@@ -24,6 +24,20 @@ it.skipIf(!dbUrl)('opens only one session when two staff members seat the same r
     await setup.query(`INSERT INTO table_reservations VALUES ($1,$2,'arrived',4,now(),now()+interval '1 hour')`, [reservationId, restaurantId]);
     await setup.query(`INSERT INTO reservation_tables VALUES ($1,$2)`, [reservationId, tableId]);
     const staff = { userId, restaurantId, role: 'admin' } as never;
+    const otherWaiter = { userId: randomUUID(), restaurantId, role: 'waiter' } as never;
+    await setup.query(`UPDATE tables SET assigned_waiter_id = $1 WHERE id = $2`, [userId, tableId]);
+    await setup.query('BEGIN');
+    await expect(seatReservation(setup, otherWaiter, reservationId)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await setup.query('ROLLBACK');
+    await setup.query(`UPDATE table_reservations SET status = 'confirmed' WHERE id = $1`, [reservationId]);
+    await setup.query('BEGIN');
+    await expect(changeReservationStatus(setup, otherWaiter, reservationId, 'arrive')).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await setup.query('ROLLBACK');
+    await setup.query(`UPDATE table_reservations SET status = 'arrived' WHERE id = $1`, [reservationId]);
+    await setup.query('BEGIN');
+    const waiter = { userId, restaurantId, role: 'waiter' } as never;
+    await expect(seatReservation(setup, waiter, reservationId)).resolves.toMatchObject({ session_id: expect.any(String) });
+    await setup.query('ROLLBACK');
     const run = async () => {
       const client = await pool.connect();
       try {

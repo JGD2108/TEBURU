@@ -47,13 +47,12 @@ export async function DELETE(request: Request) {
     const { id } = await request.json();
     if (typeof id !== 'string') return NextResponse.json({ error: 'Reserva inválida' }, { status: 400 });
     client = await getPoolClient(); await client.query('BEGIN');
-    const updated = await client.query(`UPDATE table_reservations SET status = 'cancelled', cancelled_at = now(), cancelled_by = $1, updated_at = now() WHERE id = $2 AND restaurant_id = $3 AND status IN ('pending','confirmed') RETURNING id`, [staff.userId, id, staff.restaurantId]);
-    if (!updated.rowCount) throw new TableOperationError('RESERVATION_NOT_FOUND');
+    await changeReservationStatus(client, staff, id, 'cancel');
     await client.query('COMMIT');
     return NextResponse.json({ success: true });
   } catch (error) {
     if (client) await client.query('ROLLBACK').catch(() => undefined);
-    if (error instanceof TableOperationError) return NextResponse.json({ error: 'Reserva no encontrada', code: error.code }, { status: 404 });
+    if (error instanceof TableOperationError) return NextResponse.json({ error: 'Reserva no encontrada', code: error.code }, { status: error.code === 'FORBIDDEN' ? 403 : 404 });
     return NextResponse.json({ error: 'No se pudo cancelar la reserva' }, { status: 500 });
   } finally { client?.release(); }
 }

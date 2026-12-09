@@ -110,7 +110,7 @@ export default function AdminDashboard() {
               <NavButton id="settings" icon={Settings} label="Ajustes Globales" />
             </>
           )}
-          {staffData?.role === 'waiter' && <NavButton id="tables" icon={Grid} label="Salón y Mesas" />}
+          {staffData?.role === 'waiter' && <><NavButton id="tables" icon={Grid} label="Salón y Mesas" /><NavButton id="reservations" icon={CalendarClock} label="Reservas" /></>}
           {kitchenWorkflowEnabled && staffData?.role === 'kitchen' && <NavButton id="kds" icon={ChefHat} label="Comandas KDS" />}
         </nav>
 
@@ -142,6 +142,7 @@ export default function AdminDashboard() {
 
         {/* Waiter View */}
         {staffData?.role === 'waiter' && activeTab === 'tables' && <WaiterPanel role="waiter" />}
+        {staffData?.role === 'waiter' && activeTab === 'reservations' && <TableOperationsPanel reservationsOnly />}
 
         {/* Kitchen View */}
         {kitchenWorkflowEnabled && staffData?.role === 'kitchen' && activeTab === 'kds' && <KitchenPanel />}

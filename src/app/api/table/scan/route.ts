@@ -1,16 +1,10 @@
 import { NextResponse } from 'next/server';
 import { getPoolClient, query } from '@/lib/db';
-import { createHash } from 'node:crypto';
+import { tableAccessOriginHash } from '@/lib/guest-access-attempts';
 import { enterReservationFromQr, hasActiveReservation, openTables, parseUuid, recordInvalidReservationAttempt, reservationAttemptsBlocked } from '@/lib/table-operations';
 import { TableOperationError } from '@/lib/table-operations-types';
 import { readJsonObject } from '@/lib/api-response';
 import { createGuestAccess, setGuestCookie } from '@/lib/guest-session';
-
-function fingerprint(request: Request) {
-  const forwarded = request.headers.get('x-vercel-forwarded-for') ?? request.headers.get('x-forwarded-for');
-  const ip = forwarded?.split(',')[0]?.trim() || 'unknown';
-  return createHash('sha256').update(`${process.env.TABLE_ACCESS_RATE_LIMIT_SALT ?? 'table-access'}:${ip}`).digest('hex');
-}
 
 export async function GET(request: Request) {
   let client;
@@ -56,7 +50,7 @@ export async function POST(request: Request) {
     client = await getPoolClient();
     await client.query('BEGIN');
     if (typeof reservation_code === 'string') {
-      const attempt = { restaurantId, tableId, origin: fingerprint(request) };
+      const attempt = { restaurantId, tableId, origin: tableAccessOriginHash(request) };
       if (await reservationAttemptsBlocked(client, attempt)) {
         await client.query('ROLLBACK');
         return NextResponse.json({ error: 'Demasiados intentos. Inténtalo más tarde.' }, {

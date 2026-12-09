@@ -23,18 +23,30 @@ describe('order read routes', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     query.mockResolvedValue({ rows: [], rowCount: 0 });
-    requireGuestVisit.mockResolvedValue({ sessionId: 'session-1' });
+    requireGuestVisit.mockResolvedValue({ sessionId: 'session-1', guestId: 'guest-1' });
     requireRole.mockResolvedValue({ userId: 'staff-1', name: 'Staff', role: 'admin', restaurantId: 'restaurant-1' });
   });
 
   it('returns the normalized snapshot name to a table session while retaining a catalog fallback', async () => {
+    query.mockResolvedValueOnce({
+      rows: [
+        { user: 'Ana', item_name: 'Arroz', is_own: true },
+        { user: 'Ana', item_name: 'Sopa', is_own: false },
+      ],
+      rowCount: 2,
+    });
     const response = await getTableOrders(new Request('http://localhost/api/table/orders'));
     expect(response.status).toBe(200);
     const [sql, params] = query.mock.calls[0];
     expect(sql).toContain('AS item_name');
     expect(sql).toContain("NULLIF(oi.item_name, '')");
     expect(sql).toContain('mi.restaurant_id = s.restaurant_id');
-    expect(params).toEqual(['session-1']);
+    expect(sql).toContain('o.user_id = $2 AS is_own');
+    expect(params).toEqual(['session-1', 'guest-1']);
+    expect(await response.json()).toEqual({ data: [
+      { user: 'Ana', item_name: 'Arroz', is_own: true },
+      { user: 'Ana', item_name: 'Sopa', is_own: false },
+    ] });
   });
 
   it.each([

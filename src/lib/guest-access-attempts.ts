@@ -5,16 +5,19 @@ const maxOriginFailures = 5;
 const maxSessionFailures = 20;
 const windowSeconds = 600;
 
+export function tableAccessOriginHash(request: Request) {
+  const forwarded = request.headers.get('x-vercel-forwarded-for') ?? request.headers.get('x-forwarded-for');
+  const ip = forwarded?.split(',')[0]?.trim() || 'unknown';
+  return createHash('sha256').update(`${process.env.TABLE_ACCESS_RATE_LIMIT_SALT ?? 'table-access'}:${ip}`).digest('hex');
+}
+
 /** The caller holds the session lock while reading the limit and recording a failure. */
 export async function guestAccessAttempts(
   client: PoolClient, sessionId: string, request: Request, purpose: 'pin' | 'recovery',
 ) {
-  const forwarded = request.headers.get('x-vercel-forwarded-for') ?? request.headers.get('x-forwarded-for');
-  const ip = forwarded?.split(',')[0]?.trim() || 'unknown';
-  const hash = createHash('sha256').update(`${process.env.TABLE_ACCESS_RATE_LIMIT_SALT ?? 'table-access'}:${ip}`).digest('hex');
   // Preserve existing PIN counters and give recovery its own budget in the same table.
   const prefix = purpose === 'recovery' ? 'recovery:' : '';
-  const origin = prefix + hash;
+  const origin = prefix + tableAccessOriginHash(request);
   const values = [sessionId, [origin, prefix + 'all-origins'], windowSeconds];
   const { rows: failures } = await client.query<{ origin_hash: string; failures: number }>(`
     SELECT origin_hash, failures FROM guest_session_pin_attempts

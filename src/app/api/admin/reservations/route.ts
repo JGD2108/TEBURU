@@ -3,6 +3,7 @@ import { getPoolClient, query } from '@/lib/db';
 import { isAuthorizationFailure, requireRole } from '@/lib/auth';
 import { addReservationSessionTables, changeReservationStatus, correctReservationArrival, createOrUpdateReservation, getReservationSeatingOptions, resizeReservationParty, seatReservation } from '@/lib/table-operations';
 import { TableOperationError } from '@/lib/table-operations-types';
+import { resolveStaffReservationTime } from '@/lib/reservation-time';
 
 export async function POST(request: Request) {
   const staff = await requireRole(request, 'admin', 'waiter');
@@ -12,16 +13,9 @@ export async function POST(request: Request) {
     const body = await request.json();
     client = await getPoolClient(); await client.query('BEGIN');
     const input = { ...body, party_size: Number(body.party_size) };
-    // datetime-local values have no offset: interpret them in the restaurant,
-    // not in the server or the staff member's browser timezone.
-    for (const field of ['starts_at', 'ends_at'] as const) {
-      if (typeof input[field] === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(input[field])) {
-        const converted = await client.query<{ instant: Date; valid: boolean }>(`SELECT ($2::timestamp AT TIME ZONE reservation_timezone) AS instant,
-          (($2::timestamp AT TIME ZONE reservation_timezone) AT TIME ZONE reservation_timezone) = $2::timestamp AS valid
-          FROM restaurant_settings WHERE restaurant_id = $1 FOR SHARE`, [staff.restaurantId, input[field]]);
-        if (!converted.rows[0]?.valid) throw new TableOperationError('INVALID_INPUT', 'La fecha u hora no es válida en la zona del restaurante.');
-        input[field] = converted.rows[0].instant.toISOString();
-      }
+    input.starts_at = (await resolveStaffReservationTime(client, staff.restaurantId, input.starts_at)).toISOString();
+    if (input.ends_at !== undefined) {
+      input.ends_at = (await resolveStaffReservationTime(client, staff.restaurantId, input.ends_at)).toISOString();
     }
     const result = await createOrUpdateReservation(client, staff, input, body.id);
     await client.query('COMMIT');

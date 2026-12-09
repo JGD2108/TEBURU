@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getPoolClient } from '@/lib/db';
-import { createPublicReservation, reservationProposal } from '@/lib/reservation-booking';
+import { createPublicReservation, reservationAlternatives, reservationProposal } from '@/lib/reservation-booking';
 import { managePublicReservation } from '@/lib/reservation-management';
 import { TableOperationError } from '@/lib/table-operations-types';
 
@@ -20,8 +20,9 @@ export async function POST(request: Request) {
     }
     if (body.action === 'preview') {
       const proposal = await reservationProposal(client, body);
+      const alternatives = proposal.tables ? [] : await reservationAlternatives(client, body);
       await client.query('COMMIT');
-      return NextResponse.json({ success: true, data: visible(proposal) });
+      return NextResponse.json({ success: true, data: { ...visible(proposal), alternatives } });
     }
     if (body.action !== 'book') throw new TableOperationError('INVALID_INPUT');
     const result = await createPublicReservation(client, body);

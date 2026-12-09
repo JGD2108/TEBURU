@@ -39,7 +39,7 @@ test('a customer requests a reservation through the booking form', async ({ page
   } finally { await client.query('DELETE FROM table_operation_events WHERE restaurant_id = $1', [restaurant]); await client.query('DELETE FROM table_reservations WHERE restaurant_id = $1', [restaurant]); await client.query('DELETE FROM restaurants WHERE id = $1', [restaurant]); await client.end(); }
 });
 
-test('simultaneous customers cannot both book the last table', async ({ request }) => {
+test('simultaneous customers cannot both book the last table and preview offers alternate times', async ({ page, request }) => {
   const client = new Client({ connectionString: databaseUrl }); await client.connect();
   const restaurant = randomUUID(); const table = randomUUID(); const slug = `reserva-${restaurant}`;
   try {
@@ -53,5 +53,16 @@ test('simultaneous customers cannot both book the last table', async ({ request 
     expect(responses.map(response => response.status()).sort()).toEqual([200, 409]);
     const rejected = responses.find(response => response.status() === 409)!;
     expect((await rejected.json()).data.alternatives.length).toBeGreaterThan(0);
+    await page.goto('/reservar');
+    await page.getByLabel('Restaurante (identificador)').fill(slug);
+    await page.getByLabel('Nombre de contacto').fill('Eva');
+    await page.getByLabel('Teléfono').fill('3001234567');
+    await page.getByLabel('Personas').fill('4');
+    await page.getByLabel('Fecha y hora').fill(booking.starts_at);
+    await page.getByRole('button', { name: 'Consultar disponibilidad' }).click();
+    await expect(page.getByRole('heading', { name: 'Otros horarios disponibles' })).toBeVisible();
+    await page.getByRole('button', { name: '2099-01-01 21:00' }).click();
+    await expect(page.getByLabel('Fecha y hora')).toHaveValue('2099-01-01T21:00');
+    await expect(page.getByText('Mesas propuestas: 999.')).toBeVisible();
   } finally { await client.query('DELETE FROM table_operation_events WHERE restaurant_id = $1', [restaurant]); await client.query('DELETE FROM table_reservations WHERE restaurant_id = $1', [restaurant]); await client.query('DELETE FROM restaurants WHERE id = $1', [restaurant]); await client.end(); }
 });

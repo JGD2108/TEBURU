@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import { reservationBookingConflicts } from './reservation-conflicts';
 
 ﻿export type ReservationTable = { id: string; capacity: number; table_number?: number };
 
@@ -20,15 +21,10 @@ export function chooseReservationTables<T extends ReservationTable>(tables: T[],
 
 // Shared by public proposals and staff confirmation. The caller locks tables
 // before calling this when it will commit a booking.
-export async function reservedTableIds(client: PoolClient, restaurantId: string, ids: string[], startsAt: Date, endsAt: Date, excludeId?: string): Promise<Set<string>> {
+export async function reservedTableIds(client: PoolClient, restaurantId: string, ids: string[], startsAt: Date, endsAt: Date, excludeId?: string, protectsArrival = true): Promise<Set<string>> {
   if (!ids.length) return new Set();
-  const result = await client.query<{ table_id: string }>(`SELECT DISTINCT rt.table_id FROM table_reservations r
-    JOIN reservation_tables rt ON rt.reservation_id = r.id
-    LEFT JOIN restaurant_settings s ON s.restaurant_id = r.restaurant_id
-    WHERE r.restaurant_id = $1 AND rt.table_id = ANY($2::uuid[])
-      AND r.status IN ('pending','confirmed','arrived')
-      AND r.starts_at - COALESCE(s.reservation_early_open_minutes, 15) * interval '1 minute' < $3
-      AND r.ends_at > $4::timestamptz - COALESCE(s.reservation_early_open_minutes, 15) * interval '1 minute'
-      AND ($5::uuid IS NULL OR r.id <> $5::uuid)`, [restaurantId, ids, endsAt, startsAt, excludeId ?? null]);
+  const result = await client.query<{ table_id: string }>(
+    reservationBookingConflicts, [restaurantId, ids, endsAt, startsAt, excludeId ?? null, protectsArrival],
+  );
   return new Set(result.rows.map(row => row.table_id));
 }

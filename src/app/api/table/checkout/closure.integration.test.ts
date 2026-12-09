@@ -414,19 +414,19 @@ describe.skipIf(!databaseUrl)('closing a visit in PostgreSQL', () => {
   it('keeps reservation cancellation separate and validates checkout for reservation visits', async () => {
     const [table_id, companion] = await createTables(31, 32);
     const walkIn = await newVisit([table_id]);
-    const reserveGroup = () => reserve(request({
+    const reserveGroup = (minutesUntilStart: number) => reserve(request({
       table_ids: [table_id, companion], customer_name: 'Ana', customer_contact: '3001234567', party_size: 2,
-      starts_at: new Date(Date.now() + 2 * 60_000).toISOString(),
-      ends_at: new Date(Date.now() + 60 * 60_000).toISOString(),
+      starts_at: new Date(Date.now() + minutesUntilStart * 60_000).toISOString(),
+      ends_at: new Date(Date.now() + (minutesUntilStart + 60) * 60_000).toISOString(),
     }, admin));
-    const reservation = (await expectJson(reserveGroup())).data;
+    const reservation = (await expectJson(reserveGroup(120))).data;
     const scanGroup = (code: string) => scan(request({ table_id, reservation_code: code, name: 'Ana' }));
     await expectJson(cancelReservation(request({ id: reservation.id }, admin, undefined, 'DELETE')));
     await expectJson(scanGroup(reservation.access_code), 403);
     expect((await getGuestSession(table_id, walkIn.cookie)).status).toBe(200);
     await expectJson(close(request({ table_id, session_id: walkIn.session_id, assignment_revision: '0', operation_id: randomUUID() }, waiter)));
 
-    const { data: booked } = await expectJson(reserveGroup());
+    const { data: booked } = await expectJson(reserveGroup(2));
     const arrival = await scanGroup(booked.access_code);
     expect(arrival.status).toBe(200);
     expect(arrival.headers.get('set-cookie')).toBeNull();

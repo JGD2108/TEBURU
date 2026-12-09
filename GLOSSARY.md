@@ -30,7 +30,11 @@ Persona que participa en una **Sesión de mesa** y se identifica por su nombre y
 
 **Código de reserva**
 
-Credencial para acreditar una reserva al llegar y abrir su **Sesión de mesa**.
+Credencial que una persona del grupo puede usar para registrar la **Llegada de reserva** de todo el grupo.
+
+**Llegada de reserva**
+
+Registro de que el grupo se presentó. Puede acreditarse con su **Código de reserva** o registrarse por el personal y puede preceder a la apertura de su **Sesión de mesa**.
 
 **PIN de sesión**
 

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { getPoolClient, query } from '@/lib/db';
 import { isAuthorizationFailure, requireRole } from '@/lib/auth';
 import { recordReservationWarnings } from '@/lib/table-operations';
-import { reservationConflictsJoin } from '@/lib/reservation-conflicts';
+import { protectedReservationStart, reservationConflictsJoin, reservationProtectsAfter } from '@/lib/reservation-conflicts';
 import { getOperationalProjection } from '@/lib/operational-projection';
 import { historicalClosurePendingItemsSql, legacyClosureEvidenceSql } from '@/lib/session-closure-history';
 
@@ -14,14 +14,14 @@ const reservationColumns = `
   to_char(r.starts_at AT TIME ZONE COALESCE(settings.reservation_timezone, 'America/Bogota'), 'YYYY-MM-DD"T"HH24:MI') AS starts_at_local,
   to_char(r.ends_at AT TIME ZONE COALESCE(settings.reservation_timezone, 'America/Bogota'), 'YYYY-MM-DD"T"HH24:MI') AS ends_at_local,
   (
-    r.status IN ('pending','confirmed','arrived') AND r.ends_at > now() AND EXISTS (
+    ${reservationProtectsAfter('r', 'now()')} AND EXISTS (
       SELECT 1 FROM reservation_tables current_rt
       JOIN reservation_tables other_rt ON other_rt.table_id = current_rt.table_id
       JOIN table_reservations other ON other.id = other_rt.reservation_id AND other.restaurant_id = r.restaurant_id
       WHERE current_rt.reservation_id = r.id AND other.id <> r.id
-        AND other.status IN ('pending','confirmed','arrived') AND other.ends_at > now()
-        AND other.starts_at - COALESCE(settings.reservation_early_open_minutes, 15) * interval '1 minute' < r.ends_at
-        AND r.starts_at - COALESCE(settings.reservation_early_open_minutes, 15) * interval '1 minute' < other.ends_at
+        AND ${reservationProtectsAfter('other', 'now()')}
+        AND ${reservationProtectsAfter('r', protectedReservationStart('other.starts_at'))}
+        AND ${reservationProtectsAfter('other', protectedReservationStart('r.starts_at'))}
     )
   ) AS scheduled_conflict,
   COALESCE(conflicts.waiting_conflict, false) AS waiting_conflict,
@@ -53,7 +53,7 @@ const reservationAgenda = `SELECT ${reservationColumns}, planned.table_numbers
     LIMIT 1
   ) opening ON true
   CROSS JOIN LATERAL (
-    SELECT r.starts_at - COALESCE(settings.reservation_early_open_minutes, 15) * interval '1 minute' AS starts_at
+    SELECT ${protectedReservationStart('r.starts_at')} AS starts_at
   ) protected
   ${reservationConflictsJoin}
   WHERE r.restaurant_id = $1
@@ -105,8 +105,8 @@ export async function GET(request: Request) {
             'party_size', r.party_size, 'status', r.status, 'reservation_timezone', COALESCE(settings.reservation_timezone, 'America/Bogota'))
           FROM table_reservations r JOIN reservation_tables rt ON rt.reservation_id = r.id
           LEFT JOIN restaurant_settings settings ON settings.restaurant_id = r.restaurant_id
-          WHERE rt.table_id = t.id AND r.restaurant_id = t.restaurant_id AND r.status IN ('pending','confirmed','arrived')
-            AND (r.ends_at > now() OR r.waiting_since IS NOT NULL) ORDER BY r.starts_at LIMIT 1) AS reservation
+          WHERE rt.table_id = t.id AND r.restaurant_id = t.restaurant_id
+            AND (${reservationProtectsAfter('r', 'now()')} OR (r.status = 'arrived' AND r.waiting_since IS NOT NULL)) ORDER BY r.starts_at LIMIT 1) AS reservation
         FROM tables t
         LEFT JOIN staff w ON w.user_id = t.assigned_waiter_id AND w.restaurant_id = t.restaurant_id
         LEFT JOIN sessions visit ON visit.id = t.current_session_id AND visit.restaurant_id = t.restaurant_id

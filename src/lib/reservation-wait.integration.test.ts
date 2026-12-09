@@ -16,7 +16,9 @@ it.skipIf(!url)('protects an arrived group’s table after its planned end witho
     await client.query(`CREATE TABLE tables (id uuid, restaurant_id uuid, table_number int, status text, current_session_id uuid, assigned_waiter_id uuid);
       CREATE TABLE table_reservations (id uuid, restaurant_id uuid, status text, starts_at timestamptz, ends_at timestamptz, waiting_since timestamptz);
       CREATE TABLE reservation_tables (reservation_id uuid, table_id uuid);
-      CREATE TABLE restaurant_settings (restaurant_id uuid, reservation_early_open_minutes int);`);
+      CREATE TABLE restaurant_settings (restaurant_id uuid, reservation_early_open_minutes int, reservation_duration_minutes int, reservation_no_show_minutes int);
+      CREATE TABLE sessions (id uuid, restaurant_id uuid, started_at timestamptz, status text);
+      CREATE TABLE table_operation_events (id uuid, restaurant_id uuid, session_id uuid, reservation_id uuid, result text, operation text, created_at timestamptz);`);
     await client.query(`INSERT INTO tables VALUES ($1,$2,1,'available',NULL,NULL)`, [table, restaurant]);
     await client.query(`INSERT INTO table_reservations VALUES ($1,$2,'arrived',now()-interval '3 hours',now()-interval '1 hour',now()-interval '2 hours')`, [reservation, restaurant]);
     await client.query(`INSERT INTO reservation_tables VALUES ($1,$2)`, [reservation, table]);
@@ -24,8 +26,8 @@ it.skipIf(!url)('protects an arrived group’s table after its planned end witho
     await expect(openTables(client, { restaurantId: restaurant, role: 'admin', userId: randomUUID() } as never, [table], 'staff')).rejects.toMatchObject({ code: 'RESERVATION_ACTIVE' });
     const future = new Date(Date.now() + 60 * 60_000);
     await expect(reservedTableIds(client, restaurant, [table], future, new Date(future.getTime() + 60 * 60_000))).resolves.toEqual(new Set());
-    await client.query('ROLLBACK');
   } finally {
+    await client.query('ROLLBACK');
     await client.query(`DROP SCHEMA ${schema} CASCADE`);
     client.release();
     await pool.end();

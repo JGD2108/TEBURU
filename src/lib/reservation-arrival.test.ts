@@ -1,10 +1,10 @@
 ﻿import { describe, expect, it, vi } from 'vitest';
-import { openReservationTables, seatReservation } from '@/lib/table-operations';
+import { recordReservationArrivalByCode, seatReservation } from '@/lib/table-operations';
 
 describe('reservation arrival', () => {
   it('records arrival without opening a session', async () => {
     const query = vi.fn().mockResolvedValueOnce({ rowCount: 1, rows: [{ id: 'reservation', status: 'pending' }] }).mockResolvedValueOnce({ rowCount: 1, rows: [{ table_ids: ['table'] }] }).mockResolvedValue({ rowCount: 1, rows: [] });
-    const result = await openReservationTables({ query } as never, 'table', '123456', 'restaurant');
+    const result = await recordReservationArrivalByCode({ query } as never, 'table', '123456', 'restaurant');
     expect(result).toMatchObject({ reservation_id: 'reservation', arrived: true });
     expect(query.mock.calls.some(([sql]) => String(sql).includes('INSERT INTO sessions'))).toBe(false);
   });

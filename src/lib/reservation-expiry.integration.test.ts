@@ -62,6 +62,31 @@ it.skipIf(!url)('expires only unarrived reservations after the inclusive limit a
   });
 });
 
+it.skipIf(!url)('protects a short reservation through the inclusive arrival tolerance', async () => {
+  await withRestaurant(async (client, restaurant, table) => {
+    const staff = { role: 'admin', userId: randomUUID(), restaurantId: restaurant, name: 'Ada', isPlatformAdmin: false } as const;
+    const { rows: [clock] } = await client.query(`
+      SELECT (now() - interval '30 minutes')::text AS starts_at,
+        date_trunc('milliseconds', now() + interval '2 hours') AS future_deadline`);
+    const current = await addReservation(client, restaurant, table, clock.starts_at, 'confirmed');
+    await client.query("UPDATE table_reservations SET ends_at = starts_at + interval '1 minute' WHERE id = $1", [current]);
+    await expect(openTables(client, staff, [table], 'staff')).rejects.toMatchObject({ code: 'RESERVATION_ACTIVE' });
+    await expect(client.query('SELECT expire_reservations(now(), $1) AS expired', [restaurant]))
+      .resolves.toMatchObject({ rows: [{ expired: 0 }] });
+    await expect(client.query("SELECT expire_reservations(now() + interval '1 microsecond', $1) AS expired", [restaurant]))
+      .resolves.toMatchObject({ rows: [{ expired: 1 }] });
+    await expect(openTables(client, staff, [table], 'staff')).resolves.toMatchObject({ reused: false });
+
+    const deadline: Date = clock.future_deadline;
+    const future = await addReservation(client, restaurant, table, new Date(deadline.valueOf() - 30 * 60_000).toISOString(), 'pending');
+    await client.query("UPDATE table_reservations SET ends_at = starts_at + interval '1 minute' WHERE id = $1", [future]);
+    const startsAt = new Date(deadline.valueOf() + 15 * 60_000);
+    const endsAt = new Date(startsAt.valueOf() + 60 * 60_000);
+    await expect(reservedTableIds(client, restaurant, [table], startsAt, endsAt)).resolves.toEqual(new Set([table]));
+    await expect(reservedTableIds(client, restaurant, [table], new Date(startsAt.valueOf() + 1), endsAt)).resolves.toEqual(new Set());
+  });
+});
+
 it.skipIf(!url)('shortening a restaurant tolerance expires old reservations immediately and enlarging it keeps the absence', async () => {
   await withRestaurant(async (client, restaurant, table) => {
     await client.query("INSERT INTO restaurant_settings (restaurant_id, name) VALUES ($1, 'Expiry integration')", [restaurant]);

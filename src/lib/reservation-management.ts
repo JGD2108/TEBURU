@@ -3,6 +3,7 @@ import type { PoolClient } from 'pg';
 import { chooseReservationTables, reservedTableIds, type ReservationTable } from './reservation-availability';
 import { recordTableOperation } from './table-operations';
 import { TableOperationError } from './table-operations-types';
+import { resolveRestaurantLocalTime } from './reservation-time';
 
 export function managementHash(token: string) { return createHash('sha256').update(token).digest('hex'); }
 type Input = { token: string; action: 'view' | 'cancel' | 'change'; starts_at?: string; party_size?: number };
@@ -24,18 +25,23 @@ export async function managePublicReservation(client: PoolClient, input: Input) 
     await recordTableOperation(client, { restaurantId, actorId: null, operation: 'reservation_cancelled', tableIds: current.table_ids, reservationId: id, metadata: { source: 'customer' } });
     return { status: 'cancelled' };
   }
-  if (input.action !== 'change' || !Number.isInteger(input.party_size) || input.party_size! < 1 || input.party_size! > 100 || typeof input.starts_at !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(input.starts_at)) throw new TableOperationError('INVALID_INPUT');
-  const time = await client.query<{ starts_at: Date; ends_at: Date; valid: boolean; permitted: boolean }>(`SELECT ($2::timestamp AT TIME ZONE s.reservation_timezone) AS starts_at, ($2::timestamp AT TIME ZONE s.reservation_timezone) + ($3::timestamptz - $4::timestamptz) AS ends_at, (($2::timestamp AT TIME ZONE s.reservation_timezone) AT TIME ZONE s.reservation_timezone) = $2::timestamp AS valid, ($2::timestamp AT TIME ZONE s.reservation_timezone) >= now() + s.reservation_minimum_notice_minutes * interval '1 minute' AS permitted FROM restaurant_settings s WHERE s.restaurant_id = $1`, [restaurantId, input.starts_at, current.ends_at, current.starts_at]);
-  const when = time.rows[0];
-  if (!when?.valid || (input.starts_at !== current.starts_at_local && !when.permitted)) throw new TableOperationError('INVALID_INPUT', 'La fecha no cumple la anticipación mínima.');
+  if (input.action !== 'change' || !Number.isInteger(input.party_size) || input.party_size! < 1 || input.party_size! > 100 || typeof input.starts_at !== 'string') throw new TableOperationError('INVALID_INPUT');
+  let startsAt = current.starts_at;
+  let endsAt = current.ends_at;
+  if (input.starts_at !== current.starts_at_local) {
+    const time = await resolveRestaurantLocalTime(client, restaurantId, input.starts_at);
+    if (!time.notice_satisfied) throw new TableOperationError('INVALID_INPUT', 'La fecha no cumple la anticipación mínima.');
+    startsAt = time.instant;
+    endsAt = new Date(startsAt.valueOf() + current.ends_at.valueOf() - current.starts_at.valueOf());
+  }
   const tables = await client.query<ReservationTable>('SELECT id, capacity, table_number FROM tables WHERE restaurant_id = $1 ORDER BY id', [restaurantId]);
-  const occupied = await reservedTableIds(client, restaurantId, tables.rows.map(t => t.id), when.starts_at, when.ends_at, id);
+  const occupied = await reservedTableIds(client, restaurantId, tables.rows.map(t => t.id), startsAt, endsAt, id);
   const selected = chooseReservationTables(tables.rows.filter(t => !occupied.has(t.id)), input.party_size!);
   if (!selected) throw new TableOperationError('RESERVATION_CONFLICT', 'No hay disponibilidad para ese cambio. Tu reserva sigue igual.');
   const ids = selected.map(t => t.id);
-  await client.query('UPDATE table_reservations SET party_size = $1, starts_at = $2, ends_at = $3, updated_at = now() WHERE id = $4', [input.party_size, when.starts_at, when.ends_at, id]);
+  await client.query('UPDATE table_reservations SET party_size = $1, starts_at = $2, ends_at = $3, updated_at = now() WHERE id = $4', [input.party_size, startsAt, endsAt, id]);
   await client.query('DELETE FROM reservation_tables WHERE reservation_id = $1', [id]);
   await client.query('INSERT INTO reservation_tables (reservation_id, table_id) SELECT $1, unnest($2::uuid[])', [id, ids]);
-  await recordTableOperation(client, { restaurantId, actorId: null, operation: 'reservation_updated', tableIds: ids, reservationId: id, previous: { party_size: current.party_size, starts_at: current.starts_at, table_ids: current.table_ids }, next: { party_size: input.party_size, starts_at: when.starts_at, table_ids: ids }, metadata: { source: 'customer' } });
+  await recordTableOperation(client, { restaurantId, actorId: null, operation: 'reservation_updated', tableIds: ids, reservationId: id, previous: { party_size: current.party_size, starts_at: current.starts_at, table_ids: current.table_ids }, next: { party_size: input.party_size, starts_at: startsAt, table_ids: ids }, metadata: { source: 'customer' } });
   return { status: current.status, party_size: input.party_size, starts_at: input.starts_at };
 }

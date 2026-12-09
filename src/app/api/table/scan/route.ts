@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getPoolClient, query } from '@/lib/db';
 import { createHash } from 'node:crypto';
-import { openReservationTables, openTables, parseUuid, recordInvalidTableAccessAttempt } from '@/lib/table-operations';
+import { recordReservationArrivalByCode, openTables, parseUuid, recordInvalidTableAccessAttempt } from '@/lib/table-operations';
 import { TableOperationError } from '@/lib/table-operations-types';
 
 /** Public QR entry: it never discloses the staff-only access code. */
@@ -13,15 +13,17 @@ export async function POST(request: Request) {
   let restaurantId: string | null = null;
   let suppliedReservationCode = false;
   try {
-    const { table_id, reservation_code, name } = await request.json(); tableId = parseUuid(table_id);
-    suppliedReservationCode = typeof reservation_code === 'string' && Boolean(reservation_code.trim());
-    if (suppliedReservationCode && (typeof name !== 'string' || !name.trim())) return NextResponse.json({ error: 'Ingresa tu nombre para unirte a la mesa.' }, { status: 400 });
+    const { table_id, reservation_code } = await request.json(); tableId = parseUuid(table_id);
+    suppliedReservationCode = reservation_code !== undefined;
+    if (suppliedReservationCode && (typeof reservation_code !== 'string' || !reservation_code.trim())) {
+      throw new TableOperationError('INVALID_INPUT');
+    }
     const located = await query<{ restaurant_id: string }>(`SELECT t.restaurant_id FROM tables t JOIN restaurants r ON r.id = t.restaurant_id AND r.status = 'active' WHERE t.id = $1`, [tableId]);
     if (!located.rowCount) return NextResponse.json({ error: 'Mesa no disponible', code: 'TABLE_NOT_FOUND' }, { status: 404 });
     restaurantId = located.rows[0].restaurant_id;
     client = await getPoolClient(); await client.query('BEGIN');
     if (suppliedReservationCode) {
-      const arrival = await openReservationTables(client, tableId, reservation_code.trim(), restaurantId);
+      const arrival = await recordReservationArrivalByCode(client, tableId, reservation_code.trim(), restaurantId);
       await client.query('COMMIT');
       return NextResponse.json({ success: true, data: arrival });
     }

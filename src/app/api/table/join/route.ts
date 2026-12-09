@@ -12,14 +12,27 @@ function privateFailure() { return NextResponse.json({ error: 'No se pudo valida
 export async function POST(request: Request) {
   let client;
   try {
-    const { table_id: tableId, code, name } = await request.json();
-    if (!uuid.test(tableId) || typeof code !== 'string' || !/^\d{6}$/.test(code) || typeof name !== 'string' || !name.trim()) {
+    const { table_id: tableId, reservation_id: reservationId, code, name } = await request.json();
+    if (!uuid.test(tableId) || (reservationId !== undefined && !uuid.test(reservationId)) || typeof code !== 'string' || !/^\d{6}$/.test(code) || typeof name !== 'string' || !name.trim()) {
       return NextResponse.json({ error: 'Datos de acceso inválidos' }, { status: 400 });
     }
-    const tableResult = await query<{ id: string; restaurant_id: string; current_session_id: string | null; status: string }>(
-      `SELECT t.id, t.restaurant_id, t.current_session_id, t.status
-       FROM tables t JOIN restaurants r ON r.id = t.restaurant_id WHERE t.id = $1 AND r.status = 'active'`, [tableId]
-    );
+    type JoinTable = { id: string; restaurant_id: string; current_session_id: string | null; status: string };
+    const tableResult = reservationId
+      ? await query<JoinTable>(`
+        SELECT t.id, t.restaurant_id, t.current_session_id, t.status
+        FROM tables scanned
+        JOIN restaurants venue ON venue.id = scanned.restaurant_id AND venue.status = 'active'
+        JOIN table_operation_events event ON event.restaurant_id = scanned.restaurant_id
+          AND event.reservation_id = $2 AND event.result = 'success'
+          AND event.operation IN ('open', 'reservation_arrived')
+        JOIN sessions visit ON visit.id = event.session_id AND visit.restaurant_id = scanned.restaurant_id
+          AND visit.status = 'active'
+        JOIN tables t ON t.id = visit.table_id AND t.restaurant_id = scanned.restaurant_id
+          AND t.current_session_id = visit.id
+        WHERE scanned.id = $1 LIMIT 1`, [tableId, reservationId])
+      : await query<JoinTable>(`
+        SELECT t.id, t.restaurant_id, t.current_session_id, t.status
+        FROM tables t JOIN restaurants r ON r.id = t.restaurant_id WHERE t.id = $1 AND r.status = 'active'`, [tableId]);
     const table = tableResult.rows[0];
     client = await getPoolClient();
     await client.query('BEGIN');
@@ -59,7 +72,7 @@ export async function POST(request: Request) {
       [table.current_session_id, guest.rows[0].id, accessToken, guestTokenLifetimeSeconds()]
     );
     await client.query('COMMIT');
-    const response = NextResponse.json({ success: true });
+    const response = NextResponse.json({ success: true, table_id: table.id });
     setGuestCookie(response, accessToken);
     return response;
   } catch (error) {

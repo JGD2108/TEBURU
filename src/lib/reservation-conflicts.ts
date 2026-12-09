@@ -1,5 +1,58 @@
 import 'server-only';
 
+export function protectedReservationStart(start: string, settings = 'settings') {
+  return `(${start} - COALESCE(${settings}.reservation_early_open_minutes, 15) * interval '1 minute')`;
+}
+
+export function reservationArrivalDeadline(start: string, settings = 'settings') {
+  return `(${start} + COALESCE(${settings}.reservation_no_show_minutes, 30) * interval '1 minute')`;
+}
+
+export function reservationProtectsAfter(reservation: string, instant: string, settings = 'settings') {
+  const deadline = reservationArrivalDeadline(`${reservation}.starts_at`, settings);
+  return `(${reservation}.status IN ('pending', 'confirmed', 'arrived')
+    AND (${reservation}.status = 'arrived' OR now() <= ${deadline})
+    AND (${reservation}.ends_at > ${instant} OR
+      (${reservation}.status IN ('pending', 'confirmed') AND ${deadline} >= ${instant})))`;
+}
+
+const activeSessionProjection = `
+  LEFT JOIN LATERAL (
+    SELECT prior.id, prior.starts_at, prior.ends_at
+    FROM table_operation_events e
+    JOIN table_reservations prior ON prior.id = e.reservation_id AND prior.restaurant_id = e.restaurant_id
+    WHERE e.restaurant_id = s.restaurant_id AND e.session_id = s.id AND e.result = 'success'
+      AND e.operation IN ('open', 'reservation_arrived')
+    ORDER BY e.created_at, e.id LIMIT 1
+  ) origin ON true
+  CROSS JOIN LATERAL (
+    SELECT GREATEST(s.started_at, origin.starts_at) + COALESCE(origin.ends_at - origin.starts_at,
+      COALESCE(settings.reservation_duration_minutes, 90) * interval '1 minute') AS ends_at
+  ) projection`;
+
+export const reservationBookingConflicts = `
+  SELECT rt.table_id FROM table_reservations r
+  JOIN reservation_tables rt ON rt.reservation_id = r.id
+  LEFT JOIN restaurant_settings settings ON settings.restaurant_id = r.restaurant_id
+  WHERE r.restaurant_id = $1 AND rt.table_id = ANY($2::uuid[])
+    AND r.id IS DISTINCT FROM $5::uuid
+    AND (
+      (${reservationProtectsAfter('r', protectedReservationStart('$4::timestamptz'))}
+        AND (${protectedReservationStart('r.starts_at')} < $3::timestamptz OR
+          ($6::boolean AND ${protectedReservationStart('r.starts_at')} <= ${reservationArrivalDeadline('$4::timestamptz')})))
+      OR (r.status = 'arrived' AND r.waiting_since IS NOT NULL AND ${protectedReservationStart('$4::timestamptz')} <= now())
+    )
+  UNION
+  SELECT t.id FROM tables t
+  LEFT JOIN restaurant_settings settings ON settings.restaurant_id = t.restaurant_id
+  JOIN sessions s ON s.id = t.current_session_id AND s.restaurant_id = t.restaurant_id AND s.status IN ('active', 'paying')
+  ${activeSessionProjection}
+  WHERE t.restaurant_id = $1 AND t.id = ANY($2::uuid[])
+    AND ($5::uuid IS NULL OR origin.id IS DISTINCT FROM $5::uuid)
+    AND (${protectedReservationStart('$4::timestamptz')} <= now() OR
+      (${protectedReservationStart('$4::timestamptz')} < projection.ends_at AND s.started_at < $3::timestamptz))
+`;
+
 // The agenda joins each candidate's planned tables to current occupancy and earlier waits.
 // The waiter filter hides source details if any of the group's tables belong to someone else.
 export const reservationConflictsJoin = `
@@ -14,18 +67,7 @@ export const reservationConflictsJoin = `
         projection.ends_at AS projected_until
       FROM assigned a
       JOIN sessions s ON s.id = a.current_session_id AND s.restaurant_id = r.restaurant_id AND s.status IN ('active', 'paying')
-      LEFT JOIN LATERAL (
-        SELECT prior.id, prior.starts_at, prior.ends_at
-        FROM table_operation_events e
-        JOIN table_reservations prior ON prior.id = e.reservation_id AND prior.restaurant_id = e.restaurant_id
-        WHERE e.restaurant_id = s.restaurant_id AND e.session_id = s.id AND e.result = 'success'
-          AND e.operation IN ('open', 'reservation_arrived')
-        ORDER BY e.created_at, e.id LIMIT 1
-      ) origin ON true
-      CROSS JOIN LATERAL (
-        SELECT GREATEST(s.started_at, origin.starts_at) + COALESCE(origin.ends_at - origin.starts_at,
-          COALESCE(settings.reservation_duration_minutes, 90) * interval '1 minute') AS ends_at
-      ) projection
+      ${activeSessionProjection}
       WHERE origin.id IS DISTINCT FROM r.id
         AND (now() >= protected.starts_at OR r.waiting_since IS NOT NULL OR (
           (origin.id IS NULL OR origin.starts_at < r.starts_at) AND protected.starts_at < projection.ends_at
@@ -65,5 +107,4 @@ export const reservationConflictsJoin = `
         )
       ) AS details
     ) visible
-  ) conflicts ON r.status IN ('pending', 'confirmed', 'arrived')
-    AND (r.ends_at > now() OR r.status = 'arrived') AND opening.opened IS NULL`;
+  ) conflicts ON (${reservationProtectsAfter('r', 'now()')} OR r.status = 'arrived') AND opening.opened IS NULL`;

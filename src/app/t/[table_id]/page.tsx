@@ -12,35 +12,25 @@ export default function TableLogin() {
   const router = useRouter();
   const table_id = params.table_id as string;
   
-  const [step, setStep] = useState<'landing' | 'code'>('landing');
+  const [step, setStep] = useState<'landing' | 'reservation' | 'pin'>('landing');
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
+  const [hasGuestVisit, setHasGuestVisit] = useState(false);
   const [error, setError] = useState('');
-  const [reservationRequired, setReservationRequired] = useState(false);
+  const [reservationId, setReservationId] = useState<string | null>(null);
 
   const [restaurantLogo, setRestaurantLogo] = useState<string | null>(null);
   const [restaurantName, setRestaurantName] = useState<string>('Cargando...');
 
-  // Load branding and restore a valid HttpOnly guest session on this device.
+  // Load branding and check whether a visit can be resumed on this device.
   useEffect(() => {
     async function initialize() {
       if (isLocalDemo()) {
         setRestaurantName('Casa Teburu');
         setCheckingSession(false);
         return;
-      }
-      // Escanear el QR abre o recupera la sesión de la mesa de forma idempotente.
-      // El código sigue siendo obligatorio para entrar al menú.
-      const scanResponse = await fetch('/api/table/scan', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ table_id }),
-      }).catch(() => undefined);
-      if (scanResponse?.status === 409) {
-        const scanResult = await scanResponse.json().catch(() => ({}));
-        setReservationRequired(scanResult.code === 'RESERVATION_ACTIVE');
       }
       const [settingsResponse, sessionResponse] = await Promise.all([
         fetch(`/api/public/settings?table_id=${encodeURIComponent(table_id)}`),
@@ -52,20 +42,37 @@ export default function TableLogin() {
         setRestaurantName(settingsResult.data.name);
       } else setRestaurantName('Teburu');
 
-      if (sessionResponse.ok) {
-        router.replace(`/t/${table_id}/menu`);
-        return;
-      }
+      setHasGuestVisit(sessionResponse.ok);
       setCheckingSession(false);
     }
     void initialize();
-  }, [router, table_id]);
+  }, [table_id]);
+
+  const activateTable = async () => {
+    setError('');
+    if (isLocalDemo()) { setStep('pin'); return; }
+    setIsLoading(true);
+    try {
+      const response = await fetch('/api/table/scan', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ table_id }),
+      });
+      const result = await response.json();
+      if (response.status === 409 && result.code === 'RESERVATION_ACTIVE') setStep('reservation');
+      else if (response.ok) setStep('pin');
+      else setError(result.error || 'La mesa no está disponible.');
+    } catch {
+      setError('Error de conexión. Intenta de nuevo.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const handleJoin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     
-    if (!code || !name) {
+    if (!code || (step === 'pin' && !name.trim())) {
       setError('Por favor completa todos los campos.');
       return;
     }
@@ -77,27 +84,27 @@ export default function TableLogin() {
     }
     
     try {
-      if (reservationRequired) {
+      if (step === 'reservation') {
         // A reservation credential validates arrival for this QR/table only.
         // It must never be reused as a session credential at /api/table/join.
-        const scan = await fetch('/api/table/scan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ table_id, reservation_code: code, name }) });
-        if (!scan.ok) {
-          const scanData = await scan.json().catch(() => ({}));
-          throw new Error(scanData.error || 'No se pudo validar la reserva.');
-        }
-        setError('Llegada registrada. El personal confirmará las mesas y te dar? el PIN de sesión.');
+        const scan = await fetch('/api/table/scan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ table_id, reservation_code: code }) });
+        const scanData = await scan.json();
+        if (!scan.ok) throw new Error(scanData.error || 'No se pudo validar la reserva.');
+        setReservationId(scanData.data.reservation_id);
+        setCode('');
+        setStep('pin');
         return;
       }
       const res = await fetch('/api/table/join', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ table_id, code, name })
+        body: JSON.stringify({ table_id, reservation_id: reservationId ?? undefined, code, name })
       });
 
       const data = await res.json();
 
       if (res.ok) {
-        router.push(`/t/${table_id}/menu`);
+        router.push(`/t/${data.table_id ?? table_id}/menu`);
       } else {
         setError(data.error || 'Código incorrecto. Verifica con tu mesero.');
       }
@@ -128,25 +135,30 @@ export default function TableLogin() {
             <p className={styles.subtitle}>Mesa asignada: {table_id.slice(0, 4).toUpperCase()}</p>
             
             <div className={styles.actions}>
-              <button className="btn-primary" style={{ width: '100%', marginBottom: '12px' }} onClick={() => setStep('code')}>
-                Activar Mesa
+              <button className="btn-primary" style={{ width: '100%', marginBottom: '12px' }} disabled={isLoading} onClick={() => hasGuestVisit ? router.push(`/t/${table_id}/menu`) : void activateTable()}>
+                {hasGuestVisit ? 'Volver al menú' : 'Activar Mesa'}
               </button>
+              <button className="btn-secondary" style={{ width: '100%' }} disabled={isLoading} onClick={() => { setError(''); setStep('reservation'); }}>
+                Tengo una reserva
+              </button>
+              {error && <p role="alert" className={styles.errorMessage}>{error}</p>}
             </div>
           </div>
         ) : (
           <div className={`${styles.formContent} animate-fade-up`}>
-            <button className={styles.backBtn} onClick={() => setStep('landing')}>
+            <button className={styles.backBtn} disabled={isLoading} onClick={() => { setCode(''); setError(''); setReservationId(null); setStep('landing'); }}>
               <ChevronLeft size={20} /> Volver
             </button>
             
             <div className={styles.headerForm}>
-              <h2>{reservationRequired ? 'Validar reserva' : 'Unirse a la Mesa'}</h2>
+              <h2>{step === 'reservation' ? 'Validar reserva' : 'Unirse a la Mesa'}</h2>
               <p className={styles.tableRef}>Mesa Ref: <strong>{table_id.slice(0, 4).toUpperCase()}</strong></p>
             </div>
 
+            {reservationId && <p role="status">Llegada registrada. El personal confirmará las mesas y te dará el PIN de sesión.</p>}
             <form onSubmit={handleJoin} className={styles.form}>
               <div className={styles.inputGroup}>
-                <label htmlFor="code">{reservationRequired ? 'Código exclusivo de reserva' : 'Código de acceso'}</label>
+                <label htmlFor="code">{step === 'reservation' ? 'Código de reserva' : 'PIN de sesión'}</label>
                 <input 
                   type="text" 
                   id="code"
@@ -158,10 +170,10 @@ export default function TableLogin() {
                   className={styles.input}
                   autoComplete="off"
                 />
-                <span className={styles.hint}>{reservationRequired ? 'Úsalo solo para validar tu llegada en esta mesa; no es un código de sesión.' : 'Dile a un mesero que te dé el código de sesión de la mesa'}</span>
+                <span className={styles.hint}>{step === 'reservation' ? 'Registra la llegada de todo tu grupo.' : 'Pide al personal el PIN de la sesión.'}</span>
               </div>
 
-              <div className={styles.inputGroup}>
+              {step === 'pin' && <div className={styles.inputGroup}>
                 <label htmlFor="name">Tu nombre</label>
                 <input 
                   type="text" 
@@ -172,14 +184,14 @@ export default function TableLogin() {
                   className={styles.input}
                   autoComplete="off"
                 />
-              </div>
+              </div>}
 
-              {error && <div className={styles.errorMessage}>{error}</div>}
+              {error && <p role="alert" className={styles.errorMessage}>{error}</p>}
 
               <button type="submit" className="btn-primary" disabled={isLoading} style={{ width: '100%', marginTop: '16px' }}>
                 {isLoading ? 'Conectando...' : (
                   <>
-                    Entrar al menú <ArrowRight size={20} />
+                    {step === 'reservation' ? 'Registrar llegada' : 'Entrar al menú'} <ArrowRight size={20} />
                   </>
                 )}
               </button>

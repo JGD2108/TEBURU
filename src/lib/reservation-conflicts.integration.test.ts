@@ -87,6 +87,13 @@ describe.skipIf(!url)('live reservation conflicts against PostgreSQL', () => {
     return new Map<string, Record<string, unknown>>(data.reservations.map((row: { id: string }) => [row.id, row]));
   }
 
+  async function publicBooking(body: Record<string, unknown>) {
+    const api = await import('@/app/api/reservations/route');
+    return api.POST(new Request('http://localhost/api/reservations', {
+      method: 'POST', body: JSON.stringify({ slug: staff.restaurantId, party_size: 2, ...body }),
+    }));
+  }
+
   function write(path: string, body: unknown, method = 'PATCH') {
     return new Request('http://localhost/api/admin/' + path, { method, body: JSON.stringify(body) });
   }
@@ -123,6 +130,82 @@ describe.skipIf(!url)('live reservation conflicts against PostgreSQL', () => {
     const after = await agenda();
     expect(after.get(defaultNext)).toMatchObject({ reservation_conflicts: [] });
     expect(after.get(customNext)).toMatchObject({ reservation_conflicts: [{ projected_until: minute(35) }] });
+  });
+
+  it('checks an active visit at the window and its projection in public and staff booking', async () => {
+    await db.query("UPDATE restaurant_settings SET reservation_timezone = 'UTC' WHERE id = $1", [settingsId]);
+    await db.query("UPDATE tables SET capacity = CASE WHEN id = $1 THEN 9 ELSE 1 END WHERE restaurant_id = $2", [tableIds[0], staff.restaurantId]);
+    await session(null, -25, [tableIds[0]], 'qr_open');
+    const local = (offset: number) => minute(offset).slice(0, 16);
+    const setup = { party_size: 7, customer_name: 'Booking group', customer_contact: '5555', table_ids: [tableIds[0]] };
+
+    const projected = await publicBooking({ ...setup, action: 'preview', starts_at: local(45) });
+    expect(projected.status, await projected.clone().text()).toBe(200);
+    const { data: proposal } = await projected.json();
+    expect(proposal.tables).toBeNull();
+    expect(proposal.alternatives.length).toBeGreaterThan(0);
+    const rejected = await publicBooking({ ...setup, action: 'book', starts_at: local(45) });
+    expect(rejected.status).toBe(409);
+    const staffRejected = await reservationApi.POST(write('reservations', { ...setup, starts_at: local(45) }, 'POST'));
+    expect(staffRejected.status, await staffRejected.clone().text()).toBe(409);
+
+    const booked = await publicBooking({ ...setup, action: 'book', starts_at: local(120) });
+    expect(booked.status, await booked.clone().text()).toBe(200);
+    const { data } = await booked.json();
+    const changed = await publicBooking({ ...setup, action: 'change', token: data.management_token, starts_at: local(45) });
+    expect(changed.status).toBe(409);
+    const staffChanged = await reservationApi.POST(write('reservations', { ...setup, id: data.id, starts_at: local(45) }, 'POST'));
+    expect(staffChanged.status, await staffChanged.clone().text()).toBe(409);
+    await expect((await publicBooking({ action: 'view', token: data.management_token })).json())
+      .resolves.toMatchObject({ data: { starts_at: local(120) } });
+    expect((await publicBooking({ action: 'cancel', token: data.management_token })).status).toBe(200);
+
+    await db.query("UPDATE sessions SET started_at = $1 WHERE restaurant_id = $2", [minute(-150), staff.restaurantId]);
+    const immediate = await publicBooking({ ...setup, action: 'preview', starts_at: local(5) });
+    await expect(immediate.json()).resolves.toMatchObject({ data: { tables: null } });
+    const future = await publicBooking({ ...setup, action: 'preview', starts_at: local(25) });
+    await expect(future.json()).resolves.toMatchObject({ data: { tables: [{ id: tableIds[0] }] } });
+  });
+
+  it('scopes waiter booking and reassignment to their tables and returns only staff action fields', async () => {
+    const input = { customer_name: 'Grupo', customer_contact: '123', party_size: 2, starts_at: minute(300) };
+    const writeBooking = (body: Record<string, unknown>) => reservationApi.POST(write('reservations', { ...input, ...body }, 'POST'));
+    staff.role = 'waiter';
+    staff.userId = waiterId;
+    expect((await writeBooking({ table_ids: [tableIds[1]] })).status).toBe(403);
+    const created = await writeBooking({ table_ids: [tableIds[0]], status: 'pending' });
+    expect(created.status, await created.clone().text()).toBe(200);
+    const { data: { id } } = await created.json();
+    expect((await writeBooking({ id, table_ids: [tableIds[1]] })).status).toBe(403);
+    const moved = await writeBooking({ id, table_ids: [tableIds[2]] });
+    expect(moved.status, await moved.clone().text()).toBe(200);
+    expect((await agenda()).get(id)).toMatchObject({ table_numbers: [3], status: 'pending' });
+
+    const other = await booking('Otro grupo', 300, 390, [tableIds[1]], 'pending');
+    expect((await writeBooking({ id: other, table_ids: [tableIds[0]] })).status).toBe(403);
+    await db.query("UPDATE table_reservations SET management_token_hash = $1 WHERE id = $2", ['f'.repeat(64), id]);
+    const confirmation = await reservationApi.PATCH(write('reservations', { id, action: 'confirm' }));
+    expect(confirmation.status, await confirmation.clone().text()).toBe(200);
+    const { data: confirmed } = await confirmation.json();
+    expect(confirmed).toMatchObject({ id, status: 'confirmed' });
+    expect(confirmed).not.toHaveProperty('management_token_hash');
+  });
+
+  it('rejects invalid calendar dates and daylight-saving gaps and repeats in all booking writes', async () => {
+    await db.query("UPDATE restaurant_settings SET reservation_timezone = 'America/New_York' WHERE id = $1", [settingsId]);
+    await db.query("UPDATE tables SET capacity = CASE WHEN id = $1 THEN 2 ELSE 1 END WHERE restaurant_id = $2", [tableIds[0], staff.restaurantId]);
+    const payload = { customer_name: 'Grupo', customer_contact: '123', table_ids: [tableIds[0]] };
+    const booked = await publicBooking({ ...payload, action: 'book', starts_at: '2099-01-02T10:00' });
+    expect(booked.status, await booked.clone().text()).toBe(200);
+    const { data: { management_token: token } } = await booked.json();
+    for (const starts_at of ['2099-02-30T10:00', '2099-03-08T02:30', '2099-11-01T01:30']) {
+      for (const action of ['preview', 'book', 'change']) {
+        const response = await publicBooking({ ...payload, action, starts_at, token });
+        expect(response.status, await response.clone().text()).toBe(400);
+      }
+      const response = await reservationApi.POST(write('reservations', { ...payload, party_size: 2, starts_at }, 'POST'));
+      expect(response.status, await response.clone().text()).toBe(400);
+    }
   });
 
   it('keeps an overdue session active until explicit close and keeps waits visible until withdrawal', async () => {

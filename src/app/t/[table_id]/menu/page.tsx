@@ -8,6 +8,7 @@ import DemoBar from '@/components/DemoBar';
 import { demoMenu, demoOrders, isLocalDemo } from '@/lib/demo';
 import { customerDishFromCatalog, formatCustomerPrice, type CustomerDish } from '@/lib/customer-menu';
 import SessionPin from './SessionPin';
+import GuestRecoveryDetails from './GuestRecoveryDetails';
 
 type CartItem = {
   cart_id: string; 
@@ -278,7 +279,7 @@ function VisitMenu({ table_id }: { table_id: string }) {
 
   const confirmSendOrder = async () => {
     if (isLocalDemo()) {
-      setTableOrders((orders) => [...orders, ...myCart.map((item) => ({ user: customerName, item: item.name, qty: item.qty, price: item.price, item_status: 'pending', notes: item.notes }))]);
+      setTableOrders((orders) => [...orders, ...myCart.map((item) => ({ user: customerName, is_own: true, item: item.name, qty: item.qty, price: item.price, item_status: 'pending', notes: item.notes }))]);
       setMyCart([]); setIsConfirmModalOpen(false); setToastMessage('¡Pedido demo enviado a cocina!'); setTimeout(() => setToastMessage(''), 2500); return;
     }
     try {
@@ -440,7 +441,7 @@ function VisitMenu({ table_id }: { table_id: string }) {
   };
 
   const renderBillTab = () => {
-    const mySentOrders = tableOrders.filter(o => o.user === customerName);
+    const mySentOrders = tableOrders.filter((order) => order.is_own);
     const myTotal = mySentOrders.reduce((sum, order) => sum + (order.price * order.qty), 0);
     const tableTotal = tableOrders.reduce((sum, order) => sum + (order.price * order.qty), 0);
 
@@ -448,7 +449,8 @@ function VisitMenu({ table_id }: { table_id: string }) {
       <div className={`${styles.cartContainer} animate-fade-up`}>
         <h2 className={styles.sectionTitle}>Mi Cuenta Personal</h2>
         <p className={styles.sectionSubtitle}>Lo que has consumido y enviado a cocina</p>
-        
+        {sessionId && <GuestRecoveryDetails tableId={table_id} sessionId={sessionId} />}
+
         {mySentOrders.length === 0 ? (
           <div className={styles.emptyCart}>
             <Receipt size={48} color="var(--text-muted)" />

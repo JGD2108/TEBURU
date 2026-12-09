@@ -1,21 +1,12 @@
 import { NextResponse } from 'next/server';
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { timingSafeEqual } from 'node:crypto';
 import { getPoolClient, query } from '@/lib/db';
 import { createGuestAccess, setGuestCookie } from '@/lib/guest-session';
 import { readJsonObject } from '@/lib/api-response';
 import { sessionCredentialHash } from '@/lib/table-operations';
+import { guestAccessAttempts } from '@/lib/guest-access-attempts';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const maxOriginFailures = 5;
-const maxSessionFailures = 20;
-const sessionWideBucket = 'all-origins';
-const attemptWindow = '10 minutes';
-
-function fingerprint(request: Request) {
-  const forwarded = request.headers.get('x-vercel-forwarded-for') ?? request.headers.get('x-forwarded-for');
-  const ip = forwarded?.split(',')[0]?.trim() || 'unknown';
-  return createHash('sha256').update(`${process.env.TABLE_ACCESS_RATE_LIMIT_SALT ?? 'table-access'}:${ip}`).digest('hex');
-}
 
 function matchesPin(code: string, hash: string | null) {
   return Boolean(hash && /^[a-f0-9]{64}$/.test(hash) &&
@@ -68,26 +59,13 @@ export async function POST(request: Request) {
       await client.query('ROLLBACK');
       return privateFailure();
     }
-    const origin = fingerprint(request);
-    const buckets = [origin, sessionWideBucket];
-    const { rows: failures } = await client.query<{ origin_hash: string; failures: number }>(`
-      SELECT origin_hash, failures FROM guest_session_pin_attempts
-      WHERE session_id = $1 AND origin_hash = ANY($2::text[]) AND window_started_at > now() - $3::interval`,
-    [sessionId, buckets, attemptWindow]);
-    if (failures.some((bucket) => bucket.failures >= (bucket.origin_hash === origin ? maxOriginFailures : maxSessionFailures))) {
+    const attempts = await guestAccessAttempts(client, sessionId, request, 'pin');
+    if (attempts.limited) {
       await client.query('ROLLBACK');
-      return NextResponse.json({ error: 'Demasiados intentos. Inténtalo más tarde.' }, { status: 429, headers: { 'Retry-After': '600' } });
+      return NextResponse.json({ error: 'Demasiados intentos. Inténtalo más tarde.' }, { status: 429, headers: { 'Retry-After': attempts.retryAfter } });
     }
     if (!matchesPin(code, activeSession.session_credential_hash)) {
-      await client.query(`
-        INSERT INTO guest_session_pin_attempts (session_id, origin_hash)
-        SELECT $1, unnest($2::text[])
-        ON CONFLICT (session_id, origin_hash) DO UPDATE SET
-          failures = CASE WHEN guest_session_pin_attempts.window_started_at > now() - $3::interval
-            THEN guest_session_pin_attempts.failures + 1 ELSE 1 END,
-          window_started_at = CASE WHEN guest_session_pin_attempts.window_started_at > now() - $3::interval
-            THEN guest_session_pin_attempts.window_started_at ELSE now() END`,
-      [sessionId, buckets, attemptWindow]);
+      await attempts.recordFailure();
       await client.query('COMMIT');
       return privateFailure();
     }

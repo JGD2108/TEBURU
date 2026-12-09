@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { ArrowRight, ChevronLeft, Building2 } from 'lucide-react';
 import styles from './table.module.css';
+import GuestRecoveryForm from './GuestRecoveryForm';
 import DemoBar from '@/components/DemoBar';
 import { isLocalDemo } from '@/lib/demo';
 
@@ -24,6 +25,7 @@ function TableEntry({ table_id }: { table_id: string }) {
   const [isLoading, setIsLoading] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
   const [tableState, setTableState] = useState<TableState>('unavailable');
+  const [showRecovery, setShowRecovery] = useState(false);
   const [error, setError] = useState('');
   const [reservationId, setReservationId] = useState<string | null>(null);
 
@@ -142,7 +144,9 @@ function TableEntry({ table_id }: { table_id: string }) {
     <main className="screen-centered"><DemoBar active="guest" />
       <div className={`glass-panel animate-fade-up ${styles.loginCard}`}>
         
-        {step === 'landing' ? (
+        {showRecovery ? (
+          <GuestRecoveryForm tableId={table_id} onBack={() => setShowRecovery(false)} />
+        ) : step === 'landing' ? (
           <div className={styles.landingContent}>
             {restaurantLogo ? (
               <img src={restaurantLogo} alt="Restaurant Logo" className={styles.logoImage} />
@@ -165,6 +169,11 @@ function TableEntry({ table_id }: { table_id: string }) {
               <button className={tableState === 'reserved' ? 'btn-primary' : 'btn-secondary'} style={{ width: '100%' }} onClick={() => { setError(''); setStep('reservation'); }}>
                 Tengo una reserva
               </button>
+              {tableState === 'active' && !isLocalDemo() && (
+                <button type="button" className="btn-secondary" style={{ width: '100%', marginTop: '12px' }} onClick={() => setShowRecovery(true)}>
+                  Recuperar mi acceso
+                </button>
+              )}
               {error && <p role="alert" className={styles.errorMessage}>{error}</p>}
             </div>
           </div>

@@ -7,7 +7,7 @@ export async function GET(request: Request) {
   if (isGuestFailure(guest)) return guest;
 
   const { rows } = await query(
-    `SELECT su.name AS "user", COALESCE(NULLIF(oi.item_name, ''), mi.name) AS item_name,
+    `SELECT su.name AS "user", o.user_id = $2 AS is_own, COALESCE(NULLIF(oi.item_name, ''), mi.name) AS item_name,
             COALESCE(NULLIF(oi.item_name, ''), mi.name) AS item, oi.current_quantity AS qty,
             oi.unit_price::float8 AS price, o.status,
             CASE WHEN oi.pending_quantity = 0 THEN 'delivered' ELSE oi.kitchen_status END AS item_status, oi.notes
@@ -19,7 +19,7 @@ export async function GET(request: Request) {
      WHERE o.session_id = $1 AND o.restaurant_id = s.restaurant_id
        AND o.status <> 'cancelled' AND oi.current_quantity > 0
      ORDER BY o.created_at ASC, oi.id ASC`,
-    [guest.sessionId]
+    [guest.sessionId, guest.guestId]
   );
   return NextResponse.json({ data: rows });
 }

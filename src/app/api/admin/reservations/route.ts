@@ -11,7 +11,19 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
     client = await getPoolClient(); await client.query('BEGIN');
-    const result = await createOrUpdateReservation(client, staff, { ...body, party_size: Number(body.party_size) }, body.id);
+    const input = { ...body, party_size: Number(body.party_size) };
+    // datetime-local values have no offset: interpret them in the restaurant,
+    // not in the server or the staff member's browser timezone.
+    for (const field of ['starts_at', 'ends_at'] as const) {
+      if (typeof input[field] === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(input[field])) {
+        const converted = await client.query<{ instant: Date; valid: boolean }>(`SELECT ($2::timestamp AT TIME ZONE reservation_timezone) AS instant,
+          (($2::timestamp AT TIME ZONE reservation_timezone) AT TIME ZONE reservation_timezone) = $2::timestamp AS valid
+          FROM restaurant_settings WHERE restaurant_id = $1`, [staff.restaurantId, input[field]]);
+        if (!converted.rows[0]?.valid) throw new TableOperationError('INVALID_INPUT', 'La fecha u hora no es v?lida en la zona del restaurante.');
+        input[field] = converted.rows[0].instant.toISOString();
+      }
+    }
+    const result = await createOrUpdateReservation(client, staff, input, body.id);
     await client.query('COMMIT');
     return NextResponse.json({ success: true, data: result });
   } catch (error) {

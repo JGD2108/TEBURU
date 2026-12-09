@@ -32,3 +32,12 @@ describe('admin reservation API', () => {
     expect(await response.json()).toMatchObject({ data: { access_code: 'ABC123' } });
   });
 });
+
+it('interprets staff datetime-local fields using the restaurant timezone', async () => {
+  const { createOrUpdateReservation } = await import('@/lib/table-operations');
+  const client = { query: vi.fn(async (sql: string) => sql.includes('AT TIME ZONE') ? { rows: [{ instant: new Date('2030-01-02T00:00:00Z'), valid: true }] } : {}), release: vi.fn() };
+  getPoolClient.mockResolvedValue(client);
+  const response = await POST(new Request('http://localhost/api/admin/reservations', { method: 'POST', body: JSON.stringify({ customer_name: 'Ana', customer_contact: '123', party_size: 2, starts_at: '2030-01-01T19:00', ends_at: '2030-01-01T20:00', table_ids: ['t1'] }) }));
+  expect(response.status).toBe(200);
+  expect(createOrUpdateReservation).toHaveBeenCalledWith(client, expect.anything(), expect.objectContaining({ starts_at: '2030-01-02T00:00:00.000Z' }), undefined);
+});

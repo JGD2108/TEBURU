@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto';
 import type { PoolClient } from 'pg';
-import { chooseReservationTables, type ReservationTable } from '@/lib/reservation-availability';
+import { chooseReservationTables, reservedTableIds, type ReservationTable } from '@/lib/reservation-availability';
 import { recordTableOperation } from '@/lib/table-operations';
 import { TableOperationError } from '@/lib/table-operations-types';
 
@@ -21,11 +21,9 @@ export async function reservationProposal(client: PoolClient, input: BookingInpu
   // Lock the same table rows, in the same order, as staff booking. This makes
   // the subsequent overlap query see any booking committed while we waited.
   if (lock) await client.query('SELECT id FROM tables WHERE restaurant_id = $1 ORDER BY id FOR UPDATE', [venue.id]);
-  const tables = await client.query<ReservationTable>(`SELECT t.id, t.capacity, t.table_number FROM tables t WHERE t.restaurant_id = $1
-    AND NOT EXISTS (SELECT 1 FROM reservation_tables rt JOIN table_reservations r ON r.id = rt.reservation_id
-      WHERE rt.table_id = t.id AND r.restaurant_id = t.restaurant_id AND r.status IN ('pending','confirmed','arrived')
-      AND r.starts_at < $3 AND r.ends_at > $2) ORDER BY t.id`, [venue.id, venue.starts_at, venue.ends_at]);
-  return { venue, tables: chooseReservationTables(tables.rows, input.party_size) };
+  const tables = await client.query<ReservationTable>(`SELECT t.id, t.capacity, t.table_number FROM tables t WHERE t.restaurant_id = $1 ORDER BY t.id`, [venue.id]);
+  const occupied = await reservedTableIds(client, venue.id, tables.rows.map(table => table.id), venue.starts_at, venue.ends_at);
+  return { venue, tables: chooseReservationTables(tables.rows.filter(table => !occupied.has(table.id)), input.party_size) };
 }
 
 export async function createPublicReservation(client: PoolClient, input: BookingInput) {

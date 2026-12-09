@@ -120,10 +120,10 @@ describe.skipIf(!database)('Service courses against PostgreSQL', () => {
     return (await response.json()).data.id as string;
   }
 
-  async function placeOrder(token: string, menuItems: string[], qty = 1) {
+  async function placeOrder({ token, session }: Pick<Awaited<ReturnType<typeof setup>>, 'token' | 'session'>, menuItems: string[], qty = 1) {
     const response = await order.POST(new Request('http://localhost/api/order/create', {
       method: 'POST', headers: { cookie: `teburu_guest_access=${token}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ items: menuItems.map((menu_item_id, index) => ({ menu_item_id, qty, notes: `Nota ${index}` })) }),
+      body: JSON.stringify({ session_id: session, operation_id: randomUUID(), items: menuItems.map((menu_item_id, index) => ({ menu_item_id, qty, notes: `Nota ${index}` })) }),
     }));
     expect(response.status).toBe(200);
     return (await response.json()).order_id as string;
@@ -141,7 +141,7 @@ describe.skipIf(!database)('Service courses against PostgreSQL', () => {
       t(0);
       const visit = await setup();
       const soup = await addDish(visit, 'Sopa');
-      const orderId = await placeOrder(visit.token, [soup], 3);
+      const orderId = await placeOrder(visit, [soup], 3);
       const { order_item_id } = (await viewSalon(visit.waiter)).data[0].active_orders[0].items[0];
       const work = async (status: string, version: number, quantity?: number) => {
         const res = await kitchen.POST(staffRequest('kds/update', visit.cook, 'POST', {
@@ -235,7 +235,7 @@ describe.skipIf(!database)('Service courses against PostgreSQL', () => {
         await addDish(visit, 'Entrada'), await addDish(visit, 'Arroz', mains),
         await addDish(visit, 'Pescado', mains), await addDish(visit, 'Papa', mains),
       ];
-      const order_id = await placeOrder(visit.token, menuItems);
+      const order_id = await placeOrder(visit, menuItems);
       const session_id = visit.session;
       const context = { order_id, session_id, assignment_revision: '0' };
       const floor = () => viewSalon(visit.waiter);
@@ -322,7 +322,7 @@ describe.skipIf(!database)('Service courses against PostgreSQL', () => {
     const { data: mains } = await added.json();
     const soup = await addDish(visit, 'Sopa');
     const rice = await addDish(visit, 'Arroz', mains.id);
-    const before = await placeOrder(visit.token, [rice, soup, soup]);
+    const before = await placeOrder(visit, [rice, soup, soup]);
     const edited = await courses.PATCH(staffRequest('admin/menu/service-courses', visit.admin, 'PATCH', { id: mains.id, name: 'Principales' }));
     expect(edited.status).toBe(200);
     const reordered = await courses.PATCH(staffRequest('admin/menu/service-courses', visit.admin, 'PATCH', { ids: [mains.id, general.id] }));
@@ -333,7 +333,7 @@ describe.skipIf(!database)('Service courses against PostgreSQL', () => {
     const reassigned = await menu.PATCH(staffRequest('admin/menu', visit.admin, 'PATCH', { id: soup, service_course_id: mains.id }));
     expect(reassigned.status).toBe(200);
     const lemonade = await addDish(visit, 'Limonada');
-    const after = await placeOrder(visit.token, [rice, soup, lemonade]);
+    const after = await placeOrder(visit, [rice, soup, lemonade]);
 
     const { data: [{ active_orders: orders }] } = await viewSalon(visit.waiter);
     expect(orders.find((entry: { order_id: string }) => entry.order_id === before).items.sort((a: { notes: string }, b: { notes: string }) => a.notes.localeCompare(b.notes))).toEqual([
@@ -351,7 +351,7 @@ describe.skipIf(!database)('Service courses against PostgreSQL', () => {
     const visit = await setup();
     const soup = await addDish(visit, 'Sopa');
     const bread = await addDish(visit, 'Pan');
-    const orderId = await placeOrder(visit.token, [soup, bread]);
+    const orderId = await placeOrder(visit, [soup, bread]);
     const initial = (await viewSalon(visit.waiter)).data[0].active_orders[0];
     expect(initial.delivery_mode).toBe('as_ready');
     const target = { session_id: visit.session, order_id: orderId, assignment_revision: '0' };
@@ -409,7 +409,7 @@ describe.skipIf(!database)('Service courses against PostgreSQL', () => {
     const main = await addDish(visit, 'Fuerte', await addCourse('Fuertes'));
     const dessertId = await addDish(visit, 'Postre', await addCourse('Postres'));
     const coffeeId = await addDish(visit, 'Café', await addCourse('Bebidas finales'));
-    const orderId = await placeOrder(visit.token, [entry, main, dessertId, coffeeId]);
+    const orderId = await placeOrder(visit, [entry, main, dessertId, coffeeId]);
     const target = { session_id: visit.session, order_id: orderId, assignment_revision: '0' };
     const getOrder = async () => (await viewSalon(visit.waiter)).data[0].active_orders[0];
     const initial = await getOrder();

@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { query, requireGuestSession, requireRole } = vi.hoisted(() => ({
-  query: vi.fn(), requireGuestSession: vi.fn(), requireRole: vi.fn(),
+const { query, requireGuestVisit, requireRole } = vi.hoisted(() => ({
+  query: vi.fn(), requireGuestVisit: vi.fn(), requireRole: vi.fn(),
 }));
 
 vi.mock('@/lib/db', () => ({ query }));
 vi.mock('@/lib/guest-session', () => ({
-  requireGuestSession,
+  requireGuestVisit,
   isGuestFailure: (value: unknown) => value instanceof Response,
 }));
 vi.mock('@/lib/auth', () => ({
@@ -23,7 +23,7 @@ describe('order read routes', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     query.mockResolvedValue({ rows: [], rowCount: 0 });
-    requireGuestSession.mockResolvedValue({ sessionId: 'session-1' });
+    requireGuestVisit.mockResolvedValue({ sessionId: 'session-1' });
     requireRole.mockResolvedValue({ userId: 'staff-1', name: 'Staff', role: 'admin', restaurantId: 'restaurant-1' });
   });
 

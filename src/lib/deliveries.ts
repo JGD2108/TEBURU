@@ -79,15 +79,6 @@ export function assertSessionCanChange(session: LockedDeliverySession) {
   }
 }
 
-export async function lockGuestServiceSession(
-  client: PoolClient, guest: { restaurantId: string; sessionId: string },
-) {
-  const sessions = await lockDeliverySessions(client, guest.restaurantId, [guest.sessionId]);
-  const session = sessions.get(guest.sessionId);
-  if (!session) throw new ServiceError(409, 'La sesión ya no está activa');
-  assertSessionCanChange(session);
-}
-
 export function staffMayAccessLockedSession(staff: StaffSession, session: LockedDeliverySession) {
   return staff.role === 'admin' || (
     staff.role === 'waiter' && session.waiter_id === staff.userId &&
@@ -115,16 +106,18 @@ export type ServiceReceiptKey = {
   request: unknown;
 };
 
-function serviceReceiptValues(staff: StaffSession, key: ServiceReceiptKey) {
-  return [staff.restaurantId, key.sessionId, staff.userId, key.targetId, key.operationId, key.action, JSON.stringify(key.request)];
+type ServiceReceiptActor = Pick<StaffSession, 'restaurantId' | 'userId'>;
+
+function serviceReceiptValues(actor: ServiceReceiptActor, key: ServiceReceiptKey) {
+  return [actor.restaurantId, key.sessionId, actor.userId, key.targetId, key.operationId, key.action, JSON.stringify(key.request)];
 }
 
-export async function readServiceReceipt<T>(client: PoolClient, staff: StaffSession, key: ServiceReceiptKey) {
+export async function readServiceReceipt<T>(client: PoolClient, actor: ServiceReceiptActor, key: ServiceReceiptKey) {
   const result = await client.query<{ matches: boolean; response: T }>(
     `SELECT action = $6 AND request = $7::jsonb AS matches, response
      FROM service_operation_receipts
      WHERE restaurant_id = $1 AND session_id = $2 AND actor_user_id = $3 AND target_id = $4 AND operation_id = $5`,
-    serviceReceiptValues(staff, key),
+    serviceReceiptValues(actor, key),
   );
   const receipt = result.rows[0];
   if (!receipt) return null;
@@ -132,12 +125,12 @@ export async function readServiceReceipt<T>(client: PoolClient, staff: StaffSess
   return receipt.response;
 }
 
-export async function writeServiceReceipt(client: PoolClient, staff: StaffSession, key: ServiceReceiptKey, response: unknown) {
+export async function writeServiceReceipt(client: PoolClient, actor: ServiceReceiptActor, key: ServiceReceiptKey, response: unknown) {
   await client.query(
     `INSERT INTO service_operation_receipts
        (restaurant_id, session_id, actor_user_id, target_id, operation_id, action, request, response)
      VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb)`,
-    [...serviceReceiptValues(staff, key), JSON.stringify(response)],
+    [...serviceReceiptValues(actor, key), JSON.stringify(response)],
   );
 }
 

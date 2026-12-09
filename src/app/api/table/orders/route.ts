@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
-import { isGuestFailure, requireGuestSession } from '@/lib/guest-session';
+import { isGuestFailure, requireGuestVisit } from '@/lib/guest-session';
 import { query } from '@/lib/db';
 
 export async function GET(request: Request) {
-  const guest = await requireGuestSession(request);
+  const guest = await requireGuestVisit(request);
   if (isGuestFailure(guest)) return guest;
 
   const { rows } = await query(

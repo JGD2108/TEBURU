@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
 import { query } from '@/lib/db';
-import { isGuestFailure, requireGuestSession } from '@/lib/guest-session';
+import { isGuestFailure, requireGuestVisit } from '@/lib/guest-session';
 
 export async function GET(request: Request) {
-  const guest = await requireGuestSession(request);
+  const guest = await requireGuestVisit(request);
   if (isGuestFailure(guest)) return guest;
   const { rows } = await query<{ id: string; name: string; own_total: number }>(
     `SELECT su.id, su.name, COALESCE(SUM(oi.current_quantity * oi.unit_price), 0)::float8 AS own_total

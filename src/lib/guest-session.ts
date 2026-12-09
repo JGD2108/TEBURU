@@ -70,3 +70,14 @@ export async function requireGuestSession(request: Request, expectedTableId?: st
 export function isGuestFailure(value: GuestSession | NextResponse): value is NextResponse {
   return value instanceof NextResponse;
 }
+
+/** Keeps polling tied to the visit rendered in the tab. */
+export async function requireGuestVisit(request: Request, expectedTableId?: string) {
+  const guest = await requireGuestSession(request, expectedTableId);
+  if (isGuestFailure(guest)) return guest;
+  const expected = new URL(request.url).searchParams.get('session_id');
+  if (expected && guest.sessionId !== expected) {
+    return NextResponse.json({ error: 'La visita cambió. Vuelve a ingresar a la mesa' }, { status: 409 });
+  }
+  return guest;
+}

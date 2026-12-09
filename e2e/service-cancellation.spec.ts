@@ -68,7 +68,7 @@ test('admin and kitchen cancel pending units while the ready unit stays in the g
     const { pin, session_id: openedId } = await opened.json();
     sessionId = openedId;
     expect((await guest.post('/api/table/join', { data: { table_id: tableId, code: pin, name: 'Alicia E2E' } })).ok()).toBeTruthy();
-    const order = await guest.post('/api/order/create', { data: { items: [{ menu_item_id: menuItemId, qty: 3, notes: note }] } });
+    const order = await guest.post('/api/order/create', { data: { session_id: sessionId, operation_id: randomUUID(), items: [{ menu_item_id: menuItemId, qty: 3, notes: note }] } });
     expect(order.ok()).toBeTruthy();
     const { order_id: orderId } = await order.json();
 

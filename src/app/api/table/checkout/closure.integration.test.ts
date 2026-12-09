@@ -15,6 +15,7 @@ import { POST as close } from './route';
 import { POST as operate } from '@/app/api/table/operations/route';
 import { GET as overview } from '@/app/api/admin/table-operations/route';
 import { POST as requestSplit } from '@/app/api/table/bill-splits/route';
+import { POST as spin } from '@/app/api/table/payer-roulette/route';
 import { GET as listSplits, PATCH as updateSplit } from '@/app/api/bill-splits/route';
 import { GET as history } from '@/app/api/history/route';
 import { POST as reserve, DELETE as cancelReservation } from '@/app/api/admin/reservations/route';
@@ -122,6 +123,44 @@ describe.skipIf(!databaseUrl)('closing a visit in PostgreSQL', () => {
     const started = await expectJson(change(line.version, 'preparing'));
     return expectJson(change(started.item.version, 'ready'));
   }
+
+  it('keeps diner writes bound to the loaded visit and replays an identified order once', async () => {
+    const [table_id] = await createTables(51);
+    const earlier = await newVisit([table_id]);
+    await expectJson(close(request({ table_id, session_id: earlier.session_id, operation_id: randomUUID() }, admin)));
+    const current = await newVisit([table_id]);
+    const stale = await getGuestSession(table_id, current.cookie, earlier.session_id);
+    expect(stale.status).toBe(409);
+    expect(stale.headers.has('set-cookie')).toBe(false);
+    expect(await expectJson(getGuestSession(table_id, current.cookie))).toMatchObject({ session_id: current.session_id });
+    const placed = { session_id: current.session_id, operation_id: randomUUID(), items: [{ menu_item_id: menuId, qty: 1 }] };
+    const create = (body: typeof placed) => createOrder(request(body, undefined, current.cookie));
+
+    await expectJson(create({ ...placed, session_id: earlier.session_id }), 409);
+    const original = await expectJson(create(placed));
+    expect(await expectJson(create(placed))).toEqual(original);
+    await expectJson(create({ ...placed, items: [{ menu_item_id: menuId, qty: 2 }] }), 409);
+    expect((await getOverview()).data.tables.find((table: { id: string }) => table.id === table_id).pending_order_count).toBe(1);
+  });
+
+  it('keeps bill and roulette writes in the loaded visit and recovers their original results', async () => {
+    const [table_id] = await createTables(52);
+    const earlier = await newVisit([table_id]);
+    await expectJson(close(request({ table_id, session_id: earlier.session_id, operation_id: randomUUID() }, admin)));
+    const current = await newVisit([table_id]);
+    const split = { session_id: current.session_id, operation_id: randomUUID(), mode: 'own_items' };
+    const sendSplit = (body: typeof split) => requestSplit(request(body, undefined, current.cookie));
+    await expectJson(sendSplit({ ...split, session_id: earlier.session_id }), 409);
+    const requested = await expectJson(sendSplit(split), 201);
+    expect(await expectJson(sendSplit(split), 201)).toEqual(requested);
+    await expectJson(sendSplit({ ...split, mode: 'equal' }), 409);
+
+    const roulette = { session_id: current.session_id, operation_id: randomUUID(), participant_ids: [requested.data.participants[0].guestId] };
+    const sendSpin = (body: typeof roulette) => spin(request(body, undefined, current.cookie));
+    await expectJson(sendSpin({ ...roulette, session_id: earlier.session_id }), 409);
+    const result = await expectJson(sendSpin(roulette), 201);
+    expect(await expectJson(sendSpin(roulette), 201)).toEqual(result);
+  });
 
   it('honors the displayed split state and replays a staff receipt after completion', async () => {
     const { session_id, cookie } = await newVisit(await createTables(53));

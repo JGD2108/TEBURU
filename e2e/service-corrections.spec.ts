@@ -85,7 +85,7 @@ test('kitchen and waiter correct individual units while preserving the original 
     const joined = await guest.post('/api/table/join', { data: { table_id: tableId, code: pin, name: 'Cliente de prueba' } });
     expect(joined.ok()).toBeTruthy();
     const ordered = await guest.post('/api/order/create', {
-      data: { items: [{ menu_item_id: process.env.E2E_MENU_ITEM_ID, qty: 2 }] },
+      data: { session_id: sessionId, operation_id: randomUUID(), items: [{ menu_item_id: process.env.E2E_MENU_ITEM_ID, qty: 2 }] },
     });
     expect(ordered.ok()).toBeTruthy();
 

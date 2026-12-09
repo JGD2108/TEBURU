@@ -71,7 +71,7 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ success: true, data });
   } catch (error) {
     if (client) await client.query('ROLLBACK').catch(() => undefined);
-    if (error instanceof TableOperationError) return NextResponse.json({ error: 'No se pudo realizar la acci?n. Comprueba el estado y la disponibilidad de las mesas.', code: error.code }, { status: error.code === 'FORBIDDEN' ? 403 : 409 });
-    return NextResponse.json({ error: 'No se pudo realizar la acci?n.' }, { status: 500 });
+    if (error instanceof TableOperationError) return NextResponse.json({ error: 'No se pudo realizar la acción. Comprueba el estado y la disponibilidad de las mesas.', code: error.code }, { status: error.code === 'FORBIDDEN' ? 403 : 409 });
+    return NextResponse.json({ error: 'No se pudo realizar la acción.' }, { status: 500 });
   } finally { client?.release(); }
 }

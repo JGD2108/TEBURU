@@ -1,0 +1,47 @@
+﻿import { randomUUID } from 'node:crypto';
+import { Pool } from 'pg';
+import { expect, it } from 'vitest';
+import { seatReservation } from './table-operations';
+
+const dbUrl = process.env.RESERVATION_TEST_DATABASE_URL;
+it.skipIf(!dbUrl)('opens only one session when two staff members seat the same reservation concurrently', async () => {
+  const pool = new Pool({ connectionString: dbUrl });
+  const schema = `reservation_test_${randomUUID().replaceAll('-', '')}`;
+  const setup = await pool.connect();
+  try {
+    await setup.query(`CREATE SCHEMA ${schema}`);
+    await setup.query(`SET search_path TO ${schema}`);
+    await setup.query(`CREATE TABLE tables (id uuid PRIMARY KEY, restaurant_id uuid, table_number int, status text, current_session_id uuid, assigned_waiter_id uuid, capacity int, access_code text);
+      CREATE TABLE table_reservations (id uuid PRIMARY KEY, restaurant_id uuid, status text, party_size int, starts_at timestamptz, ends_at timestamptz);
+      CREATE TABLE reservation_tables (reservation_id uuid, table_id uuid);
+      CREATE TABLE restaurant_settings (restaurant_id uuid, reservation_early_open_minutes int);
+      CREATE TABLE sessions (id uuid DEFAULT gen_random_uuid(), restaurant_id uuid, table_id uuid, status text, code text, waiter_id uuid, session_credential_hash text, session_credential_issued_at timestamptz);
+      CREATE TABLE session_tables (session_id uuid, table_id uuid, is_primary boolean);
+      CREATE TABLE staff (user_id uuid, restaurant_id uuid);
+      CREATE TABLE table_operation_events (restaurant_id uuid, actor_staff_id uuid, operation text, result text, table_ids uuid[], session_id uuid, reservation_id uuid, reason text, previous_state jsonb, next_state jsonb, metadata jsonb);`);
+    const restaurantId = randomUUID(), reservationId = randomUUID(), tableId = randomUUID(), userId = randomUUID();
+    await setup.query(`INSERT INTO tables VALUES ($1,$2,1,'available',NULL,NULL,4,NULL)`, [tableId, restaurantId]);
+    await setup.query(`INSERT INTO table_reservations VALUES ($1,$2,'arrived',4,now(),now()+interval '1 hour')`, [reservationId, restaurantId]);
+    await setup.query(`INSERT INTO reservation_tables VALUES ($1,$2)`, [reservationId, tableId]);
+    const staff = { userId, restaurantId, role: 'admin' } as never;
+    const run = async () => {
+      const client = await pool.connect();
+      try {
+        await client.query(`SET search_path TO ${schema}`);
+        await client.query('BEGIN');
+        const result = await seatReservation(client, staff, reservationId);
+        await client.query('COMMIT');
+        return result;
+      } catch (error) { await client.query('ROLLBACK'); throw error; }
+      finally { client.release(); }
+    };
+    const results = await Promise.allSettled([run(), run()]);
+    expect(results.filter(r => r.status === 'fulfilled')).toHaveLength(1);
+    expect(results.filter(r => r.status === 'rejected')).toHaveLength(1);
+    expect((await setup.query('SELECT count(*)::int AS count FROM sessions')).rows[0].count).toBe(1);
+  } finally {
+    await setup.query(`DROP SCHEMA ${schema} CASCADE`);
+    setup.release();
+    await pool.end();
+  }
+});

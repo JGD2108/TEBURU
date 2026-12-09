@@ -15,12 +15,12 @@ const reservationId = '44444444-4444-4444-8444-444444444444';
 
 describe('staff seats a reservation', () => {
   it('rejects an insufficient set of tables before creating a session', async () => {
-    const query = vi.fn().mockResolvedValueOnce({ rowCount: 1, rows: [{ id: reservationId, status: 'arrived', party_size: 5 }] }).mockResolvedValueOnce({ rowCount: 0, rows: [] }).mockResolvedValueOnce({ rowCount: 1, rows: [{ id: 'table', capacity: 4, status: 'available', current_session_id: null }] });
+    const query = vi.fn().mockResolvedValueOnce({ rowCount: 1, rows: [{ id: 'table', capacity: 4, status: 'available', current_session_id: null }] }).mockResolvedValueOnce({ rowCount: 1, rows: [{ id: reservationId, status: 'arrived', party_size: 5, table_ids: ['table'] }] }).mockResolvedValueOnce({ rowCount: 0, rows: [] });
     await expect(seatReservation({ query } as never, admin, reservationId)).rejects.toMatchObject({ code: 'TABLE_UNAVAILABLE' });
     expect(query.mock.calls.some(([sql]) => String(sql).includes('INSERT INTO sessions'))).toBe(false);
   });
   it('rejects a second opening for the same reservation', async () => {
-    const query = vi.fn().mockResolvedValueOnce({ rowCount: 1, rows: [{ id: reservationId, status: 'arrived', party_size: 2 }] }).mockResolvedValueOnce({ rowCount: 1, rows: [{}] });
+    const query = vi.fn().mockResolvedValueOnce({ rowCount: 1, rows: [{ id: 'table' }] }).mockResolvedValueOnce({ rowCount: 1, rows: [{ id: reservationId, status: 'arrived', party_size: 2, table_ids: ['table'] }] }).mockResolvedValueOnce({ rowCount: 1, rows: [{}] });
     await expect(seatReservation({ query } as never, admin, reservationId)).rejects.toMatchObject({ code: 'RESERVATION_STATE_INVALID' });
   });
 });

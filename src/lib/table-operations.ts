@@ -219,12 +219,14 @@ export async function openReservationTables(client: PoolClient, tableId: string,
 export async function seatReservation(client: PoolClient, staff: StaffSession, reservationId: string) {
   parseUuid(reservationId, 'reservation_id');
   if (staff.role === 'kitchen') throw new TableOperationError('FORBIDDEN');
-  const reservation = await client.query<{ id: string; status: string; party_size: number; starts_at: string }>(`SELECT id, status, party_size, starts_at FROM table_reservations WHERE id = $1 AND restaurant_id = $2 FOR UPDATE`, [reservationId, staff.restaurantId]);
+  // Match the table-first lock order used by table and reservation mutations.
+  const locked = await client.query<LockedTable & { capacity: number }>(`SELECT t.id, t.table_number, t.status, t.current_session_id, t.assigned_waiter_id, t.capacity FROM reservation_tables rt JOIN tables t ON t.id = rt.table_id WHERE rt.reservation_id = $1 AND t.restaurant_id = $2 ORDER BY t.id FOR UPDATE OF t`, [reservationId, staff.restaurantId]);
+  const reservation = await client.query<{ id: string; status: string; party_size: number; starts_at: string; table_ids: string[] }>(`SELECT r.id, r.status, r.party_size, r.starts_at, ARRAY(SELECT rt.table_id FROM reservation_tables rt WHERE rt.reservation_id = r.id ORDER BY rt.table_id) AS table_ids FROM table_reservations r WHERE r.id = $1 AND r.restaurant_id = $2 FOR UPDATE OF r`, [reservationId, staff.restaurantId]);
   if (!reservation.rowCount) throw new TableOperationError('RESERVATION_NOT_FOUND');
   if (reservation.rows[0].status !== 'arrived') throw new TableOperationError('RESERVATION_STATE_INVALID');
-  const previous = await client.query(`SELECT 1 FROM table_operation_events WHERE reservation_id = $1 AND restaurant_id = $2 AND operation = 'open' LIMIT 1`, [reservationId, staff.restaurantId]);
+  if (reservation.rows[0].table_ids.length !== locked.rows.length || reservation.rows[0].table_ids.some((id, index) => id !== locked.rows[index].id)) throw new TableOperationError('TABLE_UNAVAILABLE');
+  const previous = await client.query(`SELECT 1 FROM table_operation_events WHERE reservation_id = $1 AND restaurant_id = $2 AND (operation = 'open' OR (operation = 'reservation_arrived' AND session_id IS NOT NULL)) LIMIT 1`, [reservationId, staff.restaurantId]);
   if (previous.rowCount) throw new TableOperationError('RESERVATION_STATE_INVALID');
-  const locked = await client.query<LockedTable & { capacity: number }>(`SELECT t.id, t.table_number, t.status, t.current_session_id, t.assigned_waiter_id, t.capacity FROM reservation_tables rt JOIN tables t ON t.id = rt.table_id WHERE rt.reservation_id = $1 AND t.restaurant_id = $2 ORDER BY t.id FOR UPDATE OF t`, [reservationId, staff.restaurantId]);
   const tables = locked.rows;
   if (!tables.length || tables.some(t => t.status !== 'available' || t.current_session_id) || tables.reduce((sum, t) => sum + t.capacity, 0) < reservation.rows[0].party_size) throw new TableOperationError('TABLE_UNAVAILABLE');
   if (staff.role === 'waiter' && tables.some(t => t.assigned_waiter_id !== staff.userId)) throw new TableOperationError('FORBIDDEN');

@@ -85,7 +85,7 @@ export default function TableLogin() {
           const scanData = await scan.json().catch(() => ({}));
           throw new Error(scanData.error || 'No se pudo validar la reserva.');
         }
-        router.push(`/t/${table_id}/menu`);
+        setError('Llegada registrada. El personal confirmar? las mesas y te dar? el PIN de sesi?n.');
         return;
       }
       const res = await fetch('/api/table/join', {

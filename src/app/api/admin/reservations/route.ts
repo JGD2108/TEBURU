@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getPoolClient, query } from '@/lib/db';
 import { isAuthorizationFailure, requireRole } from '@/lib/auth';
-import { createOrUpdateReservation } from '@/lib/table-operations';
+import { changeReservationStatus, createOrUpdateReservation, seatReservation } from '@/lib/table-operations';
 import { TableOperationError } from '@/lib/table-operations-types';
 
 export async function POST(request: Request) {
@@ -55,5 +55,23 @@ export async function DELETE(request: Request) {
     if (client) await client.query('ROLLBACK').catch(() => undefined);
     if (error instanceof TableOperationError) return NextResponse.json({ error: 'Reserva no encontrada', code: error.code }, { status: 404 });
     return NextResponse.json({ error: 'No se pudo cancelar la reserva' }, { status: 500 });
+  } finally { client?.release(); }
+}
+
+export async function PATCH(request: Request) {
+  const staff = await requireRole(request, 'admin', 'waiter');
+  if (isAuthorizationFailure(staff)) return staff;
+  let client;
+  try {
+    const { id, action } = await request.json();
+    client = await getPoolClient(); await client.query('BEGIN');
+    const data = action === 'arrive' ? await changeReservationStatus(client, staff, id, 'arrive') : action === 'seat' ? await seatReservation(client, staff, id) : null;
+    if (!data) throw new TableOperationError('INVALID_INPUT');
+    await client.query('COMMIT');
+    return NextResponse.json({ success: true, data });
+  } catch (error) {
+    if (client) await client.query('ROLLBACK').catch(() => undefined);
+    if (error instanceof TableOperationError) return NextResponse.json({ error: 'No se pudo realizar la acci?n. Comprueba el estado y la disponibilidad de las mesas.', code: error.code }, { status: error.code === 'FORBIDDEN' ? 403 : 409 });
+    return NextResponse.json({ error: 'No se pudo realizar la acci?n.' }, { status: 500 });
   } finally { client?.release(); }
 }

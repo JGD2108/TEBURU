@@ -48,6 +48,12 @@ type OperationalTable = {
 };
 
 type Waiter = { user_id: string; name: string };
+type ReservationConflict = {
+  kind: 'projected_session' | 'occupied_at_window' | 'earlier_wait';
+  table_numbers: number[];
+  source_reservation: { id: string; customer_name: string } | null;
+  projected_until: string | null;
+};
 type Reservation = {
   id: string; customer_name: string; party_size: number; starts_at: string; ends_at: string; starts_at_local?: string;
   status: 'pending' | 'confirmed' | 'arrived' | 'cancelled' | 'completed' | 'no_show' | string;
@@ -55,6 +61,7 @@ type Reservation = {
   reservation_timezone?: string | null;
   uses_default_duration?: boolean;
   scheduled_conflict?: boolean;
+  reservation_conflicts?: ReservationConflict[];
   waiting_since?: string | null; waiting_conflict?: boolean; session_opened?: boolean; table_numbers?: number[]; notes?: string | null; customer_contact?: string | null; access_code?: string | null;
 };
 type AuditEvent = { source?: string; actual_arrival_at?: string | null; reservation_timezone?: string | null; pending_items?: ClosureBalance['pending_items'] | null; id: string; created_at: string; action: string; actor_name?: string | null; scope?: string | null; reason?: string | null };
@@ -81,6 +88,17 @@ function formatWhen(value?: string, timeZone?: string) {
   if (!value) return 'Sin horario';
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeStyle: 'short', timeZone }).format(date);
+}
+
+function describeReservationConflict(conflict: ReservationConflict) {
+  const name = conflict.source_reservation?.customer_name;
+  const tables = `${conflict.table_numbers.length === 1 ? 'la mesa' : 'las mesas'} ${conflict.table_numbers.join(', ')}`;
+  if (conflict.kind === 'earlier_wait') {
+    return `${name ?? 'Un grupo anterior'} está en espera por ${tables}. Decide cómo atender ambas reservas.`;
+  }
+  const session = name ? `La sesión de ${name}` : 'Una sesión activa';
+  if (conflict.kind === 'occupied_at_window') return `${session} sigue ocupando ${tables}.`;
+  return `${session} podría cruzarse con esta reserva en ${tables}.`;
 }
 
 function tableStatus(table: OperationalTable) {
@@ -403,7 +421,21 @@ export default function TableOperationsPanel({ reservationsOnly = false }: { res
     </>}
     {view === 'reservations' && <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1.35fr) minmax(290px,.65fr)', gap: 16, alignItems: 'start' }}><section className="glass-panel" style={{ padding: 20 }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center' }}><div><h2 style={{ margin: 0 }}>Agenda y reservas</h2><p style={{ color: 'var(--text-muted)' }}>Crea, ajusta o cancela reservas desde esta agenda. Las mesas se eligen dentro del formulario.</p></div>{!reservationsOnly && <button className="btn-primary" onClick={() => startReservation()} disabled={compatibilityMode}><CalendarClock size={17}/> Nueva reserva</button>}</div><input aria-label="Buscar reserva por código, nombre o teléfono" placeholder="Buscar por código, nombre o teléfono" value={reservationSearch} onChange={e => setReservationSearch(e.target.value)} style={inputStyle}/><div style={{ display: 'grid', gap: 10, marginTop: 16 }}>{reservations.length ? reservations.filter(r => [r.customer_name, r.customer_contact, r.access_code].some(v => v?.toLowerCase().includes(reservationSearch.toLowerCase()))).map((reservation) => <article key={reservation.id} style={{ padding: 14, background: 'var(--bg-base)', borderRadius: 12, borderLeft: `3px solid ${reservation.status === 'no_show' || reservation.status === 'cancelled' ? 'var(--border-color)' : 'var(--sun)'}` }}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}><strong>{reservation.customer_name} · {reservation.party_size} personas</strong><span style={{ color: reservation.status === 'arrived' ? '#8ff2b2' : '#ffd278' }}>{reservation.session_opened && reservation.status === 'arrived' ? 'Sesión abierta' : reservation.status === 'no_show' ? 'No presentada' : reservation.status.replace('_', ' ')}</span></div><p style={{ margin: '7px 0', color: 'var(--text-muted)' }}>{formatWhen(reservation.starts_at, reservation.reservation_timezone ?? 'America/Bogota')} — {formatWhen(reservation.ends_at, reservation.reservation_timezone ?? 'America/Bogota')}</p>
     {reservation.scheduled_conflict && <p role="alert">Cruce de horarios con otra reserva en estas mesas.</p>}
-    {reservation.waiting_conflict && !reservation.session_opened && ['pending', 'confirmed', 'arrived'].includes(reservation.status) && <div role="alert"><p>Posible conflicto: un grupo anterior espera estas mesas. Decide cómo atender ambas reservas.</p>{reservation.status === 'arrived' && <button onClick={() => { if (window.confirm('Hay un grupo esperando estas mesas. ¿Confirmas atender esta reserva?')) void reservationAction(reservation, 'seat', undefined, true); }}>Atender esta reserva pese al conflicto</button>}</div>}<small style={{ color: 'var(--text-muted)' }}>Mesas: {reservation.table_numbers?.join(', ') ?? '—'}{reservation.notes ? ` · ${reservation.notes}` : ''}</small>{reservationCodes[reservation.id] && <p style={{ margin: '10px 0 0', color: '#8ff2b2' }}><KeyRound size={15}/> Código exclusivo: <strong style={{ letterSpacing: 2 }}>{reservationCodes[reservation.id]}</strong></p>}{reservation.status === 'pending' && <><button className="btn-secondary" onClick={() => void reservationAction(reservation, 'confirm')}>Confirmar reserva</button><button className="btn-secondary" onClick={() => void reservationAction(reservation, 'reject')}>Rechazar reserva</button></>}{['pending', 'confirmed'].includes(reservation.status) && <button className="btn-secondary" onClick={() => void reservationAction(reservation, 'arrive')}>Registrar llegada</button>}
+    {!!reservation.reservation_conflicts?.length && <div role="alert" style={{ color: '#ffd278', marginBlock: 8 }}>
+      {reservation.reservation_conflicts.map((conflict, index) => (
+        <p key={index} style={{ margin: '4px 0' }}>
+          {describeReservationConflict(conflict)}
+          {conflict.projected_until && <> Fin estimado {formatWhen(conflict.projected_until, reservation.reservation_timezone ?? 'America/Bogota')}.</>}
+        </p>
+      ))}
+    </div>}
+    {reservation.waiting_conflict && reservation.status === 'arrived' && !reservation.session_opened &&
+      <button className="btn-secondary" onClick={() => {
+        if (window.confirm('Hay un grupo esperando estas mesas. ¿Confirmas atender esta reserva?')) {
+          void reservationAction(reservation, 'seat', undefined, true);
+        }
+      }}>Atender esta reserva pese al conflicto</button>}
+    <small style={{ color: 'var(--text-muted)' }}>Mesas: {reservation.table_numbers?.join(', ') ?? '—'}{reservation.notes ? ` · ${reservation.notes}` : ''}</small>{reservationCodes[reservation.id] && <p style={{ margin: '10px 0 0', color: '#8ff2b2' }}><KeyRound size={15}/> Código exclusivo: <strong style={{ letterSpacing: 2 }}>{reservationCodes[reservation.id]}</strong></p>}{reservation.status === 'pending' && <><button className="btn-secondary" onClick={() => void reservationAction(reservation, 'confirm')}>Confirmar reserva</button><button className="btn-secondary" onClick={() => void reservationAction(reservation, 'reject')}>Rechazar reserva</button></>}{['pending', 'confirmed'].includes(reservation.status) && <button className="btn-secondary" onClick={() => void reservationAction(reservation, 'arrive')}>Registrar llegada</button>}
     {['pending', 'confirmed', 'no_show'].includes(reservation.status) && (arrivalCorrectionId === reservation.id
       ? <form onSubmit={event => void submitArrivalCorrection(event, reservation)} style={{ display: 'grid', gap: 8, marginTop: 12 }}>
           <label>Hora real de llegada ({reservation.reservation_timezone ?? 'America/Bogota'})

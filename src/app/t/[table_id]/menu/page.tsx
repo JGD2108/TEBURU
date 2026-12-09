@@ -7,6 +7,7 @@ import styles from './menu.module.css';
 import DemoBar from '@/components/DemoBar';
 import { demoMenu, demoOrders, isLocalDemo } from '@/lib/demo';
 import { customerDishFromCatalog, formatCustomerPrice, type CustomerDish } from '@/lib/customer-menu';
+import SessionPin from './SessionPin';
 
 type CartItem = {
   cart_id: string; 
@@ -643,6 +644,7 @@ function VisitMenu({ table_id }: { table_id: string }) {
           <div className={`${styles.cartContainer} animate-fade-up`}>
             <h2 className={styles.sectionTitle}>Tu mesa</h2>
             <p className={styles.sectionSubtitle}>Revisa lo pedido por el grupo o solicita ayuda.</p>
+            {sessionId && <SessionPin tableId={table_id} sessionId={sessionId} />}
             <div className={styles.tableOrdersList}>{tableOrders.map((order, index) => <div key={index} className={styles.tableOrderCard}><div className={styles.tableOrderHeader}><UserCircle2 size={18}/><strong>{order.user}</strong><span className={styles.statusBadge}>{{ pending: 'Recibido', preparing: 'En preparación', ready: 'Listo', delivered: 'Entregado', cancelled: 'Cancelado' }[order.item_status as string] ?? order.status}</span></div><div>{order.qty}x {order.item_name ?? order.item ?? 'Platillo sin nombre'}</div></div>)}</div>
             <button className="btn-primary" style={{ width: '100%', marginTop: '24px' }} disabled={isCallingWaiter || attentionCooldownSeconds > 0} onClick={() => void callWaiter()}><Bell size={18}/>{attentionCooldownSeconds > 0 ? `Llamado enviado · ${attentionCooldownSeconds}s` : isCallingWaiter ? 'Enviando llamado…' : 'Llamar al mesero'}</button>
             {attentionMessage && <p className={styles.sectionSubtitle} style={{ marginTop: '12px' }}>{attentionMessage}</p>}

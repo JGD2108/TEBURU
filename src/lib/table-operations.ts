@@ -56,7 +56,7 @@ function staffMayOperate(staff: StaffSession, tables: LockedTable[], session: Ac
   return staff.role === 'admin' || (tables.every((table) => table.assigned_waiter_id === staff.userId) && (!session || session.waiter_id === staff.userId));
 }
 
-async function hasActiveReservation(client: PoolClient, restaurantId: string, ids: string[], excludeReservationId?: string) {
+export async function hasActiveReservation(client: PoolClient, restaurantId: string, ids: string[], excludeReservationId?: string) {
   const result = await client.query(
     `SELECT 1 FROM table_reservations r JOIN reservation_tables rt ON rt.reservation_id = r.id
      LEFT JOIN restaurant_settings settings ON settings.restaurant_id = r.restaurant_id

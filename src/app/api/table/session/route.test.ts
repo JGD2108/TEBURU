@@ -1,12 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { requireGuestVisit, setGuestCookie, clearGuestCookie } = vi.hoisted(() => ({
-  requireGuestVisit: vi.fn(), setGuestCookie: vi.fn(), clearGuestCookie: vi.fn(),
+const { requireGuestVisit, setGuestCookie } = vi.hoisted(() => ({
+  requireGuestVisit: vi.fn(), setGuestCookie: vi.fn(),
 }));
 vi.mock('@/lib/guest-session', () => ({
   requireGuestVisit,
   setGuestCookie,
-  clearGuestCookie,
   isGuestFailure: (value: unknown) => value instanceof Response,
 }));
 
@@ -24,10 +23,10 @@ describe('GET /api/table/session', () => {
     expect(setGuestCookie).toHaveBeenCalledWith(expect.any(Response), 'secret-token');
   });
 
-  it('returns 401 after expiration or checkout', async () => {
+  it('returns 401 and preserves a cookie that may belong to a different table', async () => {
     requireGuestVisit.mockResolvedValue(new Response(null, { status: 401 }));
     const response = await GET(new Request('http://localhost/api/table/session?table_id=table-1'));
     expect(response.status).toBe(401);
-    expect(clearGuestCookie).toHaveBeenCalledWith(response);
+    expect(response.headers.has('set-cookie')).toBe(false);
   });
 });

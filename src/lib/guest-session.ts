@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { NextResponse } from 'next/server';
+import type { PoolClient } from 'pg';
 import { query } from '@/lib/db';
 
 export const guestCookieName = 'teburu_guest_access';
@@ -20,6 +21,20 @@ export function newGuestToken() {
   return randomBytes(32).toString('base64url');
 }
 
+export async function createGuestAccess(client: PoolClient, input: { restaurantId: string; sessionId: string; name: string }) {
+  const { rows: [guest] } = await client.query<{ id: string }>(
+    'INSERT INTO session_users (restaurant_id, session_id, name) VALUES ($1, $2, $3) RETURNING id',
+    [input.restaurantId, input.sessionId, input.name.trim().slice(0, 100)],
+  );
+  const accessToken = newGuestToken();
+  await client.query(
+    `INSERT INTO guest_access_tokens (session_id, session_user_id, token_hash, expires_at)
+     VALUES ($1, $2, encode(digest($3, 'sha256'), 'hex'), now() + ($4::integer * interval '1 second'))`,
+    [input.sessionId, guest.id, accessToken, guestTokenLifetimeSeconds()],
+  );
+  return accessToken;
+}
+
 export function setGuestCookie(response: NextResponse, token: string) {
   response.cookies.set(guestCookieName, token, {
     httpOnly: true,
@@ -27,16 +42,6 @@ export function setGuestCookie(response: NextResponse, token: string) {
     sameSite: 'lax',
     path: '/',
     maxAge: guestTokenLifetimeSeconds(),
-  });
-}
-
-export function clearGuestCookie(response: NextResponse) {
-  response.cookies.set(guestCookieName, '', {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    path: '/',
-    maxAge: 0,
   });
 }
 
@@ -49,7 +54,7 @@ export async function requireGuestSession(request: Request, expectedTableId?: st
     ? [token, expectedTableId, guestTokenLifetimeSeconds()]
     : [token, guestTokenLifetimeSeconds()];
   const expectedTableCheck = expectedTableId
-    ? 'AND EXISTS (SELECT 1 FROM tables requested_table WHERE requested_table.id = $2 AND requested_table.current_session_id = gat.session_id)'
+    ? 'AND EXISTS (SELECT 1 FROM tables requested_table WHERE requested_table.id = $2 AND requested_table.restaurant_id = s.restaurant_id AND requested_table.current_session_id = gat.session_id)'
     : '';
   const tableIdField = expectedTableId ? '$2::uuid' : 's.table_id';
   const { rows } = await query<Omit<GuestSession, 'rawToken'>>(`
@@ -58,7 +63,8 @@ export async function requireGuestSession(request: Request, expectedTableId?: st
     FROM sessions s, session_users su, restaurants r
     WHERE gat.token_hash = encode(digest($1, 'sha256'), 'hex')
       AND gat.revoked_at IS NULL AND gat.expires_at > now()
-      AND s.id = gat.session_id AND su.id = gat.session_user_id AND s.status = 'active'
+      AND s.id = gat.session_id AND su.id = gat.session_user_id AND su.session_id = s.id
+      AND su.restaurant_id = s.restaurant_id AND s.status = 'active'
       AND r.id = s.restaurant_id AND r.status = 'active'
       ${expectedTableCheck}
     RETURNING gat.id AS "tokenId", s.restaurant_id AS "restaurantId", gat.session_id AS "sessionId", gat.session_user_id AS "guestId",

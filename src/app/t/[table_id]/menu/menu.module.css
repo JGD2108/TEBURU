@@ -716,3 +716,14 @@
   .itemsGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
   .itemName { font-size: 1.1rem; }
 }
+.sessionPin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.sessionPin p {
+  flex-basis: 100%;
+}

@@ -9,15 +9,21 @@ import { isLocalDemo } from '@/lib/demo';
 
 export default function TableLogin() {
   const params = useParams();
+  const tableId = params.table_id as string;
+  return <TableEntry key={tableId} table_id={tableId} />;
+}
+
+type TableState = 'available' | 'active' | 'reserved' | 'unavailable';
+
+function TableEntry({ table_id }: { table_id: string }) {
   const router = useRouter();
-  const table_id = params.table_id as string;
   
-  const [step, setStep] = useState<'landing' | 'reservation' | 'pin'>('landing');
+  const [step, setStep] = useState<'landing' | 'open' | 'reservation' | 'pin'>('landing');
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
-  const [hasGuestVisit, setHasGuestVisit] = useState(false);
+  const [tableState, setTableState] = useState<TableState>('unavailable');
   const [error, setError] = useState('');
   const [reservationId, setReservationId] = useState<string | null>(null);
 
@@ -26,53 +32,50 @@ export default function TableLogin() {
 
   // Load branding and check whether a visit can be resumed on this device.
   useEffect(() => {
+    const controller = new AbortController();
     async function initialize() {
       if (isLocalDemo()) {
         setRestaurantName('Casa Teburu');
+        setTableState('active');
         setCheckingSession(false);
         return;
       }
-      const [settingsResponse, sessionResponse] = await Promise.all([
-        fetch(`/api/public/settings?table_id=${encodeURIComponent(table_id)}`),
-        fetch(`/api/table/session?table_id=${encodeURIComponent(table_id)}`),
-      ]);
-      const settingsResult = await settingsResponse.json();
-      if (settingsResponse.ok && settingsResult.data) {
-        setRestaurantLogo(settingsResult.data.logo_url);
-        setRestaurantName(settingsResult.data.name);
-      } else setRestaurantName('Teburu');
-
-      setHasGuestVisit(sessionResponse.ok);
-      setCheckingSession(false);
+      const query = new URLSearchParams({ table_id });
+      const options = { signal: controller.signal };
+      try {
+        const session = await fetch('/api/table/session?' + query, options);
+        if (session.ok) {
+          router.replace(`/t/${table_id}/menu`);
+          return;
+        }
+        const [settingsResponse, scanResponse] = await Promise.all([
+          fetch('/api/public/settings?' + query, options),
+          fetch('/api/table/scan?' + query, options),
+        ]);
+        const settings = await settingsResponse.json();
+        const scan = await scanResponse.json();
+        if (controller.signal.aborted) return;
+        setRestaurantLogo(settingsResponse.ok ? settings.data?.logo_url ?? null : null);
+        setRestaurantName(settingsResponse.ok ? settings.data?.name ?? 'Teburu' : 'Teburu');
+        if (scanResponse.ok) setTableState(scan.data.state);
+        else setError(scan.error || 'La mesa no está disponible.');
+        setCheckingSession(false);
+      } catch {
+        if (controller.signal.aborted) return;
+        setRestaurantName('Teburu');
+        setError('No pudimos consultar la mesa. Recarga la página.');
+        setCheckingSession(false);
+      }
     }
     void initialize();
-  }, [table_id]);
+    return () => controller.abort();
+  }, [router, table_id]);
 
-  const activateTable = async () => {
-    setError('');
-    if (isLocalDemo()) { setStep('pin'); return; }
-    setIsLoading(true);
-    try {
-      const response = await fetch('/api/table/scan', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ table_id }),
-      });
-      const result = await response.json();
-      if (response.status === 409 && result.code === 'RESERVATION_ACTIVE') setStep('reservation');
-      else if (response.ok) setStep('pin');
-      else setError(result.error || 'La mesa no está disponible.');
-    } catch {
-      setError('Error de conexión. Intenta de nuevo.');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const handleJoin = async (e: React.FormEvent) => {
+  const submitEntry = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     
-    if (!code || (step === 'pin' && !name.trim())) {
+    if ((step !== 'open' && !code) || (step !== 'reservation' && !name.trim())) {
       setError('Por favor completa todos los campos.');
       return;
     }
@@ -84,6 +87,24 @@ export default function TableLogin() {
     }
     
     try {
+      if (step === 'open') {
+        const response = await fetch('/api/table/scan', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ table_id, name }),
+        });
+        const result = await response.json();
+        if (response.ok) router.replace(`/t/${table_id}/menu`);
+        else if (result.code === 'SESSION_ACTIVE') {
+          setTableState('active');
+          setStep('pin');
+          setError('La mesa se acaba de abrir. Pide el PIN a alguien de tu grupo.');
+        } else if (result.code === 'RESERVATION_ACTIVE') {
+          setTableState('reserved');
+          setStep('reservation');
+          setError('La mesa está reservada.');
+        } else setError(result.error || 'La mesa no está disponible.');
+        return;
+      }
       if (step === 'reservation') {
         // A reservation credential validates arrival for this QR/table only.
         // It must never be reused as a session credential at /api/table/join.
@@ -104,7 +125,7 @@ export default function TableLogin() {
       const data = await res.json();
 
       if (res.ok) {
-        router.push(`/t/${data.table_id ?? table_id}/menu`);
+        router.replace(`/t/${data.table_id ?? table_id}/menu`);
       } else {
         setError(data.error || 'Código incorrecto. Verifica con tu mesero.');
       }
@@ -135,10 +156,13 @@ export default function TableLogin() {
             <p className={styles.subtitle}>Mesa asignada: {table_id.slice(0, 4).toUpperCase()}</p>
             
             <div className={styles.actions}>
-              <button className="btn-primary" style={{ width: '100%', marginBottom: '12px' }} disabled={isLoading} onClick={() => hasGuestVisit ? router.push(`/t/${table_id}/menu`) : void activateTable()}>
-                {hasGuestVisit ? 'Volver al menú' : 'Activar Mesa'}
-              </button>
-              <button className="btn-secondary" style={{ width: '100%' }} disabled={isLoading} onClick={() => { setError(''); setStep('reservation'); }}>
+              {(tableState === 'available' || tableState === 'active') && (
+                <button className="btn-primary" style={{ width: '100%', marginBottom: '12px' }} onClick={() => { setError(''); setStep(tableState === 'active' ? 'pin' : 'open'); }}>
+                  {tableState === 'active' ? 'Unirme' : 'Abrir mesa'}
+                </button>
+              )}
+              {tableState === 'unavailable' && !error && <p className={styles.subtitle}>Esta mesa no está disponible.</p>}
+              <button className={tableState === 'reserved' ? 'btn-primary' : 'btn-secondary'} style={{ width: '100%' }} onClick={() => { setError(''); setStep('reservation'); }}>
                 Tengo una reserva
               </button>
               {error && <p role="alert" className={styles.errorMessage}>{error}</p>}
@@ -151,13 +175,13 @@ export default function TableLogin() {
             </button>
             
             <div className={styles.headerForm}>
-              <h2>{step === 'reservation' ? 'Validar reserva' : 'Unirse a la Mesa'}</h2>
+              <h2>{step === 'reservation' ? 'Validar reserva' : step === 'open' ? 'Abrir mesa' : 'Unirse a la mesa'}</h2>
               <p className={styles.tableRef}>Mesa Ref: <strong>{table_id.slice(0, 4).toUpperCase()}</strong></p>
             </div>
 
             {reservationId && <p role="status">Llegada registrada. El personal confirmará las mesas y te dará el PIN de sesión.</p>}
-            <form onSubmit={handleJoin} className={styles.form}>
-              <div className={styles.inputGroup}>
+            <form onSubmit={submitEntry} className={styles.form}>
+              {step !== 'open' && <div className={styles.inputGroup}>
                 <label htmlFor="code">{step === 'reservation' ? 'Código de reserva' : 'PIN de sesión'}</label>
                 <input 
                   type="text" 
@@ -170,10 +194,10 @@ export default function TableLogin() {
                   className={styles.input}
                   autoComplete="off"
                 />
-                <span className={styles.hint}>{step === 'reservation' ? 'Registra la llegada de todo tu grupo.' : 'Pide al personal el PIN de la sesión.'}</span>
-              </div>
+                <span className={styles.hint}>{step === 'reservation' ? 'Registra la llegada de todo tu grupo.' : 'Pide el PIN a alguien de tu grupo o al personal.'}</span>
+              </div>}
 
-              {step === 'pin' && <div className={styles.inputGroup}>
+              {step !== 'reservation' && <div className={styles.inputGroup}>
                 <label htmlFor="name">Tu nombre</label>
                 <input 
                   type="text" 
@@ -182,7 +206,8 @@ export default function TableLogin() {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   className={styles.input}
-                  autoComplete="off"
+                  autoComplete="given-name"
+                  maxLength={100}
                 />
               </div>}
 

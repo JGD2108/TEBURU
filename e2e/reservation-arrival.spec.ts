@@ -5,7 +5,7 @@ import { Client } from 'pg';
 const databaseUrl = process.env.RESERVATION_TEST_DATABASE_URL;
 
 for (const scenario of ['early', 'occupied']) {
-  test(`a reserved guest scanning an ${scenario} table records arrival and uses the PIN on the same page`, async ({ page }) => {
+  test(`a reserved guest scanning an ${scenario} table records arrival and uses the PIN on the same page`, async ({ page, request }) => {
     test.skip(!databaseUrl, 'Requires a dedicated migrated PostgreSQL database.');
     const database = new Client({ connectionString: databaseUrl });
     await database.connect();
@@ -33,14 +33,13 @@ for (const scenario of ['early', 'occupied']) {
       await database.query('INSERT INTO reservation_tables (reservation_id, table_id) VALUES ($1,$2)', [reservation, scannedTable]);
       const earlierSession = scenario === 'occupied' ? await startSession(scannedTable, earlierPin) : null;
       if (earlierSession) {
-        const previousGuest = await page.request.post('/api/table/join', {
+        const previousGuest = await request.post('/api/table/join', {
           data: { table_id: scannedTable, code: earlierPin, name: 'Comensal anterior' },
         });
         expect(previousGuest.ok(), await previousGuest.text()).toBe(true);
       }
 
       await page.goto(`/t/${scannedTable}`);
-      if (earlierSession) await expect(page.getByRole('button', { name: 'Volver al menú' })).toBeVisible();
       await page.getByRole('button', { name: 'Tengo una reserva' }).click();
       await page.getByLabel('Código de reserva').fill(arrivalCode);
       await page.getByRole('button', { name: 'Registrar llegada' }).click();
@@ -73,9 +72,13 @@ for (const scenario of ['early', 'occupied']) {
       expect(diners).toHaveLength(expected.length);
       expect(diners).toEqual(expect.arrayContaining(expected));
     } finally {
-      await database.query('DELETE FROM table_reservations WHERE restaurant_id = $1', [restaurant]);
-      await database.query('DELETE FROM restaurants WHERE id = $1', [restaurant]);
-      await database.end();
+      try {
+        await database.query('DELETE FROM table_reservations WHERE restaurant_id = $1', [restaurant]);
+        await database.query('DELETE FROM sessions WHERE restaurant_id = $1', [restaurant]);
+        await database.query('DELETE FROM restaurants WHERE id = $1', [restaurant]);
+      } finally {
+        await database.end();
+      }
     }
   });
 }

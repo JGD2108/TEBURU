@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getPoolClient, query } from '@/lib/db';
 import { isAuthorizationFailure, requireRole } from '@/lib/auth';
-import { changeReservationStatus, createOrUpdateReservation, seatReservation } from '@/lib/table-operations';
+import { changeReservationStatus, correctReservationArrival, createOrUpdateReservation, seatReservation } from '@/lib/table-operations';
 import { TableOperationError } from '@/lib/table-operations-types';
 
 export async function POST(request: Request) {
@@ -74,16 +74,19 @@ export async function PATCH(request: Request) {
   if (isAuthorizationFailure(staff)) return staff;
   let client;
   try {
-    const { id, action, table_ids, accept_waiting_conflict } = await request.json();
+    const { id, action, table_ids, accept_waiting_conflict, actual_arrival_at } = await request.json();
     client = await getPoolClient(); await client.query('BEGIN');
-    if (action !== 'arrive' && action !== 'seat' && action !== 'wait' && action !== 'withdraw' && action !== 'confirm' && action !== 'reject') throw new TableOperationError('INVALID_INPUT');
+    if (action !== 'correct_arrival' && action !== 'arrive' && action !== 'seat' && action !== 'wait' && action !== 'withdraw' && action !== 'confirm' && action !== 'reject') throw new TableOperationError('INVALID_INPUT');
     const data = action === 'seat'
       ? await seatReservation(client, staff, id, table_ids, accept_waiting_conflict === true)
-      : await changeReservationStatus(client, staff, id, action);
+      : action === 'correct_arrival'
+        ? await correctReservationArrival(client, staff, id, actual_arrival_at)
+        : await changeReservationStatus(client, staff, id, action);
     await client.query('COMMIT');
     return NextResponse.json({ success: true, data });
   } catch (error) {
     if (client) await client.query('ROLLBACK').catch(() => undefined);
+    if (error instanceof TableOperationError && error.code === 'INVALID_INPUT') return NextResponse.json({ error: error.message, code: error.code }, { status: 400 });
     if (error instanceof TableOperationError) return NextResponse.json({ error: 'No se pudo realizar la acción. Comprueba el estado y la disponibilidad de las mesas.', code: error.code }, { status: error.code === 'FORBIDDEN' ? 403 : 409 });
     return NextResponse.json({ error: 'No se pudo realizar la acción.' }, { status: 500 });
   } finally { client?.release(); }

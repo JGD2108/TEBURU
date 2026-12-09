@@ -4,6 +4,7 @@ const { requireRole, getPoolClient, query } = vi.hoisted(() => ({ requireRole: v
 vi.mock('@/lib/auth', () => ({ requireRole, isAuthorizationFailure: (value: unknown) => value instanceof Response }));
 vi.mock('@/lib/db', () => ({ getPoolClient, query }));
 vi.mock('@/lib/table-operations', () => ({
+  correctReservationArrival: vi.fn().mockResolvedValue({ status: 'arrived' }),
   changeReservationStatus: vi.fn().mockResolvedValue({ status: 'confirmed' }),
   createOrUpdateReservation: vi.fn().mockResolvedValue({ id: 'res-1', access_code: 'ABC123' }),
 }));
@@ -50,4 +51,16 @@ it('allows staff to confirm a pending reservation', async () => {
   const response = await PATCH(new Request('http://localhost/api/admin/reservations', { method: 'PATCH', body: JSON.stringify({ id: 'reservation', action: 'confirm' }) }));
   expect(response.status).toBe(200);
   expect(client.query).toHaveBeenCalledWith('COMMIT');
+});
+
+it('records a missed arrival through the staff reservation action', async () => {
+  const { correctReservationArrival } = await import('@/lib/table-operations');
+  const client = { query: vi.fn().mockResolvedValue({}), release: vi.fn() };
+  getPoolClient.mockResolvedValue(client);
+  const correction = { id: 'reservation', action: 'correct_arrival', actual_arrival_at: '2020-01-01T13:30' };
+  const response = await PATCH(new Request('http://localhost/api/admin/reservations', { method: 'PATCH', body: JSON.stringify(correction) }));
+  expect(response.status).toBe(200);
+  expect(correctReservationArrival).toHaveBeenCalledWith(client, expect.objectContaining({ restaurantId: 'r1' }), correction.id, correction.actual_arrival_at);
+  expect(client.query).toHaveBeenCalledWith('COMMIT');
+  expect(await response.json()).toMatchObject({ data: { status: 'arrived' } });
 });

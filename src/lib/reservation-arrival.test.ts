@@ -1,11 +1,15 @@
 ﻿import { describe, expect, it, vi } from 'vitest';
-import { recordReservationArrivalByCode, seatReservation } from '@/lib/table-operations';
+import { enterReservationFromQr, seatReservation } from '@/lib/table-operations';
 
 describe('reservation arrival', () => {
-  it('records arrival without opening a session', async () => {
-    const query = vi.fn().mockResolvedValueOnce({ rowCount: 1, rows: [{ id: 'reservation', status: 'pending' }] }).mockResolvedValueOnce({ rowCount: 1, rows: [{ table_ids: ['table'] }] }).mockResolvedValue({ rowCount: 1, rows: [] });
-    const result = await recordReservationArrivalByCode({ query } as never, 'table', '123456', 'restaurant');
-    expect(result).toMatchObject({ reservation_id: 'reservation', arrived: true });
+  it('keeps recording arrival without opening a session for a code-only submission', async () => {
+    const query = vi.fn()
+      .mockResolvedValueOnce({ rows: [{ id: 'reservation' }] })
+      .mockResolvedValueOnce({ rows: [{ id: 'table' }] })
+      .mockResolvedValueOnce({ rows: [{ status: 'pending', table_ids: ['table'], may_arrive: true, may_open: true }] })
+      .mockResolvedValue({ rowCount: 1, rows: [] });
+    const result = await enterReservationFromQr({ query } as never, 'table', '123456', 'restaurant', false);
+    expect(result).toEqual({ arrival: { reservation_id: 'reservation', arrived: true } });
     expect(query.mock.calls.some(([sql]) => String(sql).includes('INSERT INTO sessions'))).toBe(false);
   });
 });

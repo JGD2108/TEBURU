@@ -42,7 +42,8 @@ for (const scenario of ['early', 'occupied']) {
       await page.goto(`/t/${scannedTable}`);
       await page.getByRole('button', { name: 'Tengo una reserva' }).click();
       await page.getByLabel('Código de reserva').fill(arrivalCode);
-      await page.getByRole('button', { name: 'Registrar llegada' }).click();
+      await page.getByLabel('Tu nombre').fill('Ana');
+      await page.getByRole('button', { name: 'Entrar con mi reserva' }).click();
       await expect(page.getByRole('status')).toContainText('Llegada registrada');
       const { rows: [arrival] } = await database.query(`SELECT r.status,
         ARRAY(SELECT id FROM sessions WHERE restaurant_id = r.restaurant_id) AS sessions
@@ -61,7 +62,6 @@ for (const scenario of ['early', 'occupied']) {
       const seatedSession = await startSession(assignedTable, reservedPin);
       await database.query(`INSERT INTO table_operation_events (restaurant_id, operation, result, table_ids, session_id, reservation_id)
         VALUES ($1,'open','success',ARRAY[$2::uuid],$3,$4)`, [restaurant, assignedTable, seatedSession, reservation]);
-      await page.route(`**/t/${assignedTable}/menu`, route => route.fulfill({ body: 'Mesa' }));
       await page.getByLabel('PIN de sesión').fill(reservedPin);
       await page.getByLabel('Tu nombre').fill('Ana');
       await page.getByRole('button', { name: 'Entrar al menú' }).click();

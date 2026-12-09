@@ -75,7 +75,7 @@ function TableEntry({ table_id }: { table_id: string }) {
     e.preventDefault();
     setError('');
     
-    if ((step !== 'open' && !code) || (step !== 'reservation' && !name.trim())) {
+    if ((step !== 'open' && !code) || !name.trim()) {
       setError('Por favor completa todos los campos.');
       return;
     }
@@ -106,11 +106,17 @@ function TableEntry({ table_id }: { table_id: string }) {
         return;
       }
       if (step === 'reservation') {
-        // A reservation credential validates arrival for this QR/table only.
-        // It must never be reused as a session credential at /api/table/join.
-        const scan = await fetch('/api/table/scan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ table_id, reservation_code: code }) });
+        const scan = await fetch('/api/table/scan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ table_id, reservation_code: code, name }),
+        });
         const scanData = await scan.json();
         if (!scan.ok) throw new Error(scanData.error || 'No se pudo validar la reserva.');
+        if (scanData.table_id) {
+          router.replace('/t/' + scanData.table_id + '/menu');
+          return;
+        }
         setReservationId(scanData.data.reservation_id);
         setCode('');
         setStep('pin');
@@ -179,7 +185,7 @@ function TableEntry({ table_id }: { table_id: string }) {
               <p className={styles.tableRef}>Mesa Ref: <strong>{table_id.slice(0, 4).toUpperCase()}</strong></p>
             </div>
 
-            {reservationId && <p role="status">Llegada registrada. El personal confirmará las mesas y te dará el PIN de sesión.</p>}
+            {reservationId && <p role="status">Llegada registrada. Cuando la mesa esté lista, pide el PIN de sesión a tu grupo o al personal.</p>}
             <form onSubmit={submitEntry} className={styles.form}>
               {step !== 'open' && <div className={styles.inputGroup}>
                 <label htmlFor="code">{step === 'reservation' ? 'Código de reserva' : 'PIN de sesión'}</label>
@@ -194,10 +200,10 @@ function TableEntry({ table_id }: { table_id: string }) {
                   className={styles.input}
                   autoComplete="off"
                 />
-                <span className={styles.hint}>{step === 'reservation' ? 'Registra la llegada de todo tu grupo.' : 'Pide el PIN a alguien de tu grupo o al personal.'}</span>
+                <span className={styles.hint}>{step === 'reservation' ? 'Usa el código que recibiste al reservar.' : 'Pide el PIN a alguien de tu grupo o al personal.'}</span>
               </div>}
 
-              {step !== 'reservation' && <div className={styles.inputGroup}>
+              <div className={styles.inputGroup}>
                 <label htmlFor="name">Tu nombre</label>
                 <input 
                   type="text" 
@@ -209,14 +215,14 @@ function TableEntry({ table_id }: { table_id: string }) {
                   autoComplete="given-name"
                   maxLength={100}
                 />
-              </div>}
+              </div>
 
               {error && <p role="alert" className={styles.errorMessage}>{error}</p>}
 
               <button type="submit" className="btn-primary" disabled={isLoading} style={{ width: '100%', marginTop: '16px' }}>
                 {isLoading ? 'Conectando...' : (
                   <>
-                    {step === 'reservation' ? 'Registrar llegada' : 'Entrar al menú'} <ArrowRight size={20} />
+                    {step === 'reservation' ? 'Entrar con mi reserva' : 'Entrar al menú'} <ArrowRight size={20} />
                   </>
                 )}
               </button>

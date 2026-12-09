@@ -8,10 +8,10 @@ export function reservationArrivalDeadline(start: string, settings = 'settings')
   return `(${start} + COALESCE(${settings}.reservation_no_show_minutes, 30) * interval '1 minute')`;
 }
 
-export function reservationProtectsAfter(reservation: string, instant: string, settings = 'settings') {
+export function reservationProtectsAfter(reservation: string, instant: string, settings = 'settings', evaluatedAt = 'now()') {
   const deadline = reservationArrivalDeadline(`${reservation}.starts_at`, settings);
   return `(${reservation}.status IN ('pending', 'confirmed', 'arrived')
-    AND (${reservation}.status = 'arrived' OR now() <= ${deadline})
+    AND (${reservation}.status = 'arrived' OR ${evaluatedAt} <= ${deadline})
     AND (${reservation}.ends_at > ${instant} OR
       (${reservation}.status IN ('pending', 'confirmed') AND ${deadline} >= ${instant})))`;
 }

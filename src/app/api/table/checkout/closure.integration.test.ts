@@ -427,15 +427,12 @@ describe.skipIf(!databaseUrl)('closing a visit in PostgreSQL', () => {
     await expectJson(close(request({ table_id, session_id: walkIn.session_id, assignment_revision: '0', operation_id: randomUUID() }, waiter)));
 
     const { data: booked } = await expectJson(reserveGroup(2));
-    const arrival = await scanGroup(booked.access_code);
-    expect(arrival.status).toBe(200);
-    expect(arrival.headers.get('set-cookie')).toBeNull();
-    expect((await arrival.json()).data).toEqual({ reservation_id: booked.id, arrived: true });
-    const { data: { session_id, session_access_code } } = await expectJson(updateReservation(request({ id: booked.id, action: 'seat' }, waiter, undefined, 'PATCH')));
-    expect(session_access_code).not.toBe(booked.access_code);
-    const access = await join(request({ table_id, code: session_access_code, name: 'Ana' }));
+    const access = await scanGroup(booked.access_code);
     expect(access.status).toBe(200);
+    expect(await access.json()).toEqual({ success: true, table_id });
     const cookie = access.headers.get('set-cookie')!.split(';')[0];
+    const { session_id } = await expectJson(getGuestSession(table_id, cookie));
+    await expectJson(updateReservation(request({ id: booked.id, action: 'seat' }, waiter, undefined, 'PATCH')), 409);
     await expectJson(newOrder(session_id, cookie, 1));
     const attempt = { table_id, session_id, assignment_revision: '0', operation_id: randomUUID() };
     const pending = await expectJson(close(request(attempt, waiter)), 409);

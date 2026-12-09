@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { recordReservationArrivalByCode } from '@/lib/table-operations';
+import { enterReservationFromQr } from '@/lib/table-operations';
 
 const restaurantId = '11111111-1111-4111-8111-111111111111';
 const tableId = '22222222-2222-4222-8222-222222222222';
@@ -18,10 +18,11 @@ describe('reservation/session credential separation', () => {
       expect(params).not.toEqual([restaurantId, tableId, reservationCode]);
       return { rowCount: 0, rows: [] };
     });
-    await expect(recordReservationArrivalByCode({ query } as never,
+    await expect(enterReservationFromQr({ query } as never,
       scope === 'another table' ? value : tableId,
       scope === 'another reservation' ? value : reservationCode,
       scope === 'another restaurant' ? value : restaurantId,
+      true,
     )).rejects.toMatchObject({ code: 'RESERVATION_NOT_FOUND' });
     expect(query).toHaveBeenCalledTimes(1);
   });

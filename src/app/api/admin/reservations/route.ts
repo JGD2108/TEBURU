@@ -76,7 +76,7 @@ export async function PATCH(request: Request) {
   try {
     const { id, action } = await request.json();
     client = await getPoolClient(); await client.query('BEGIN');
-    const data = action === 'arrive' ? await changeReservationStatus(client, staff, id, 'arrive') : action === 'seat' ? await seatReservation(client, staff, id) : null;
+    const data = ['arrive', 'confirm', 'reject'].includes(action) ? await changeReservationStatus(client, staff, id, action) : action === 'seat' ? await seatReservation(client, staff, id) : null;
     if (!data) throw new TableOperationError('INVALID_INPUT');
     await client.query('COMMIT');
     return NextResponse.json({ success: true, data });

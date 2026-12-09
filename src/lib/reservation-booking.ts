@@ -1,4 +1,5 @@
-import { randomInt } from 'node:crypto';
+import { randomBytes, randomInt } from 'node:crypto';
+import { managementHash } from './reservation-management';
 import type { PoolClient } from 'pg';
 import { chooseReservationTables, reservedTableIds, type ReservationTable } from '@/lib/reservation-availability';
 import { recordTableOperation } from '@/lib/table-operations';
@@ -43,11 +44,12 @@ export async function createPublicReservation(client: PoolClient, input: Booking
     }
     return { conflict: true as const, proposal, alternatives };
   }
+  const managementToken = randomBytes(32).toString('hex');
   const accessCode = randomInt(0, 1_000_000).toString().padStart(6, '0');
-  const result = await client.query<{ id: string }>(`INSERT INTO table_reservations (restaurant_id, customer_name, customer_contact, party_size, starts_at, ends_at, status, access_code)
-    VALUES ($1,$2,$3,$4,$5,$6,'pending',$7) RETURNING id`, [proposal.venue.id, input.customer_name.trim(), input.customer_contact.trim(), input.party_size, proposal.venue.starts_at, proposal.venue.ends_at, accessCode]);
+  const result = await client.query<{ id: string }>(`INSERT INTO table_reservations (restaurant_id, customer_name, customer_contact, party_size, starts_at, ends_at, status, access_code, management_token_hash)
+    VALUES ($1,$2,$3,$4,$5,$6,'pending',$7,$8) RETURNING id`, [proposal.venue.id, input.customer_name.trim(), input.customer_contact.trim(), input.party_size, proposal.venue.starts_at, proposal.venue.ends_at, accessCode, managementHash(managementToken)]);
   const id = result.rows[0].id;
   await client.query('INSERT INTO reservation_tables (reservation_id, table_id) SELECT $1, unnest($2::uuid[])', [id, current]);
   await recordTableOperation(client, { restaurantId: proposal.venue.id, actorId: null, operation: 'reservation_created', tableIds: current, reservationId: id, metadata: { source: 'customer' } });
-  return { conflict: false as const, id, access_code: accessCode, proposal };
+  return { conflict: false as const, id, access_code: accessCode, management_token: managementToken, proposal };
 }

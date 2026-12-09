@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { isAuthorizationFailure, requireRole } from '@/lib/auth';
 import { query } from '@/lib/db';
+import { isServiceQuantity } from '@/lib/deliveries';
 
 export async function GET(request: Request) {
   const staff = await requireRole(request, 'admin');
@@ -12,14 +13,18 @@ export async function GET(request: Request) {
 export async function PATCH(request: Request) {
   const staff = await requireRole(request, 'admin');
   if (isAuthorizationFailure(staff)) return staff;
-  const body = await request.json();
+  const body = await request.json().catch(() => null);
+  if (!body || (body.service_delay_minutes !== undefined && !isServiceQuantity(body.service_delay_minutes))) {
+    return NextResponse.json({ error: 'Ajustes inválidos' }, { status: 400 });
+  }
   if (typeof body.id !== 'string' || typeof body.name !== 'string' || !body.name.trim() || !Number.isInteger(body.reservation_early_open_minutes) || body.reservation_early_open_minutes < 0 || body.reservation_early_open_minutes > 180 || !Number.isInteger(body.reservation_no_show_minutes) || body.reservation_no_show_minutes < 1 || body.reservation_no_show_minutes > 360) {
     return NextResponse.json({ error: 'Ajustes inválidos' }, { status: 400 });
   }
   const { rows } = await query(
-    `UPDATE restaurant_settings SET name = $1, logo_url = $2, primary_color = $3, reservation_early_open_minutes = $4, reservation_no_show_minutes = $5, updated_at = now()
+    `UPDATE restaurant_settings SET name = $1, logo_url = $2, primary_color = $3, reservation_early_open_minutes = $4, reservation_no_show_minutes = $5,
+       service_delay_minutes = COALESCE($8, service_delay_minutes), updated_at = now()
      WHERE id = $6 AND restaurant_id = $7 RETURNING *`,
-    [body.name.trim(), body.logo_url || null, body.primary_color || null, body.reservation_early_open_minutes, body.reservation_no_show_minutes, body.id, staff.restaurantId]
+    [body.name.trim(), body.logo_url || null, body.primary_color || null, body.reservation_early_open_minutes, body.reservation_no_show_minutes, body.id, staff.restaurantId, body.service_delay_minutes ?? null]
   );
   return rows[0]
     ? NextResponse.json({ data: rows[0] })

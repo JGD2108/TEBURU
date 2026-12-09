@@ -3,11 +3,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle, Check, ChefHat, Clock3, RefreshCw, UtensilsCrossed,
-  Volume2, VolumeX, Wifi, WifiOff, X, Zap,
+  Volume2, VolumeX, Wifi, WifiOff, Zap,
 } from 'lucide-react';
 import { staffFetch } from '@/lib/api-client';
 import { supabase } from '@/lib/supabase';
 import styles from './KitchenPanel.module.css';
+import ServiceCancellation from './ServiceCancellation';
+import ServiceCorrectionControl from './ServiceCorrectionControl';
 
 type Station = {
   id: string; name: string; color: string;
@@ -16,7 +18,9 @@ type Station = {
 type KitchenStatus = 'pending' | 'preparing' | 'ready';
 type Priority = 'normal' | 'high' | 'urgent';
 type KitchenItem = {
-  item_id: string; order_id: string; quantity: number; notes: string | null;
+  item_id: string; order_id: string; session_id: string; quantity: number; notes: string | null;
+  ready_quantity: number; served_quantity: number; cancelled_quantity: number;
+  preparing_quantity: number; servable_quantity: number; pending_quantity: number;
   status: KitchenStatus; priority: Priority; version: number; created_at: string;
   table_number: number; customer_name: string; item_name: string; stations: Station[];
 };
@@ -36,6 +40,7 @@ export default function KitchenPanel() {
   const [station, setStation] = useState('all');
   const [tableFilter, setTableFilter] = useState('all');
   const [loading, setLoading] = useState(true);
+  const [readyQuantities, setReadyQuantities] = useState<Record<string, number>>({});
   const [updating, setUpdating] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -133,24 +138,26 @@ export default function KitchenPanel() {
     };
   }, [loadItems, loadStations]);
 
-  const transition = async (item: KitchenItem, status: 'preparing' | 'ready' | 'cancelled') => {
-    const reason = status === 'cancelled' ? window.prompt('Motivo de cancelación')?.trim() : undefined;
-    if (status === 'cancelled' && (!reason || reason.length < 3)) return;
+  const transition = async (item: KitchenItem, status: 'preparing' | 'ready', quantity?: number) => {
     setUpdating(item.item_id);
     setError(null);
-    const previous = items;
-    setItems((current) => status === 'cancelled'
-      ? current.filter((entry) => entry.item_id !== item.item_id)
-      : current.map((entry) => entry.item_id === item.item_id ? { ...entry, status, version: entry.version + 1 } : entry));
     try {
       const response = await staffFetch('/api/kds/update', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ item_id: item.item_id, status, version: item.version, reason }),
+        body: JSON.stringify({
+          item_id: item.item_id, session_id: item.session_id, operation_id: crypto.randomUUID(),
+          status, version: item.version, quantity,
+        }),
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || 'No se pudo actualizar');
+      setReadyQuantities((current) => {
+        const next = { ...current };
+        delete next[item.item_id];
+        return next;
+      });
+      await loadItems();
     } catch (transitionError) {
-      setItems(previous);
       setError(transitionError instanceof Error ? transitionError.message : 'Acción fallida');
       await loadItems().catch(() => undefined);
     } finally {
@@ -165,7 +172,7 @@ export default function KitchenPanel() {
     try {
       const response = await staffFetch('/api/kds/update', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ item_id: item.item_id, priority, version: item.version }),
+        body: JSON.stringify({ item_id: item.item_id, session_id: item.session_id, operation_id: crypto.randomUUID(), priority, version: item.version }),
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || 'No se pudo cambiar la prioridad');
@@ -182,7 +189,7 @@ export default function KitchenPanel() {
     try {
       const response = await staffFetch('/api/kds/bulk', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: next, items: laneItems.map(({ item_id, version }) => ({ item_id, version })) }),
+        body: JSON.stringify({ status: next, operation_id: crypto.randomUUID(), items: laneItems.map(({ item_id, session_id, version }) => ({ item_id, session_id, version })) }),
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || 'No se pudo actualizar el lote');
@@ -246,6 +253,8 @@ export default function KitchenPanel() {
               </header>
               <div className={styles.stack}>
                 {items.filter((item) => item.status === lane.status && (tableFilter === 'all' || item.table_number === Number(tableFilter))).sort((a, b) => ({ urgent: 0, high: 1, normal: 2 }[a.priority] - { urgent: 0, high: 1, normal: 2 }[b.priority]) || new Date(a.created_at).getTime() - new Date(b.created_at).getTime()).map((item) => {
+                  const toPrepare = item.preparing_quantity ?? item.quantity;
+                  const quantityToReady = Math.min(readyQuantities[item.item_id] ?? toPrepare, toPrepare);
                   const minutes = elapsed(item.created_at);
                   const sla = thresholds(item);
                   const slaClass = minutes >= sla.critical ? styles.ticketLate : minutes >= sla.warning ? styles.ticketWarning : '';
@@ -253,16 +262,39 @@ export default function KitchenPanel() {
                     <article key={item.item_id} className={`${styles.ticket} ${slaClass}`}>
                       <div className={styles.ticketTop}><div><span>Mesa {item.table_number}</span><small>{item.customer_name}</small></div><span className={styles.timer}><Clock3 size={14} />{minutes} min</span></div>
                       <div className={styles.dish}><b>{item.quantity}×</b><h4>{item.item_name || 'Platillo sin nombre'}</h4></div>
-                      <button className={styles.priority} data-priority={item.priority} disabled={updating === item.item_id} onClick={() => void changePriority(item)}><Zap size={13} />{priorityLabels[item.priority]}</button>
+                      <button className={styles.priority} data-priority={item.priority} disabled={updating !== null} onClick={() => void changePriority(item)}><Zap size={13} />{priorityLabels[item.priority]}</button>
                       <div className={styles.stationTags}>{item.stations.length ? item.stations.map((entry) => <span key={entry.id} style={{ borderColor: entry.color }}><i style={{ background: entry.color }} />{entry.name}</span>) : <span className={styles.unassigned}>Sin estación asignada</span>}</div>
-                      <small>Estado: {lane.label}</small>
+                      <small>Listas {item.ready_quantity ?? 0} · Por preparar {toPrepare} · Servidas {item.served_quantity ?? 0}{item.cancelled_quantity > 0 && ` · Canceladas ${item.cancelled_quantity}`}</small>
                       {item.notes && <p className={styles.notes}><AlertTriangle size={15} />{item.notes}</p>}
                       <div className={styles.actions}>
-                        {item.status === 'pending' && <button disabled={updating === item.item_id} onClick={() => void transition(item, 'preparing')}><ChefHat size={18} />Iniciar</button>}
-                        {item.status === 'preparing' && <button disabled={updating === item.item_id} onClick={() => void transition(item, 'ready')}><Check size={18} />Marcar listo</button>}
-                        {item.status !== 'ready' && <button className={styles.cancel} disabled={updating === item.item_id} onClick={() => void transition(item, 'cancelled')} aria-label="Cancelar platillo"><X size={17} /></button>}
+                        {item.status === 'pending' && <button disabled={updating !== null} onClick={() => void transition(item, 'preparing')}><ChefHat size={18} />Iniciar</button>}
+                        {item.status === 'preparing' && <>
+                          {toPrepare > 1 && <input
+                            type="number" min={1} max={toPrepare} value={quantityToReady || ''}
+                            aria-label={`Unidades listas de ${item.item_name}`}
+                            disabled={updating !== null}
+                            onChange={(event) => setReadyQuantities((current) => ({ ...current, [item.item_id]: Number(event.target.value) }))}
+                            style={{ width: '4rem' }}
+                          />}
+                          <button
+                            disabled={updating !== null || !Number.isInteger(quantityToReady) || quantityToReady < 1}
+                            onClick={() => void transition(item, 'ready', quantityToReady)}
+                          ><Check size={18} />Marcar listo</button>
+                        </>}
                         {item.status === 'ready' && <span className={styles.readyLabel}><Check size={17} />Listo para retirar</span>}
                       </div>
+                      {item.pending_quantity > 0 && <ServiceCancellation
+                        itemId={item.item_id} sessionId={item.session_id} itemName={item.item_name}
+                        version={item.version} pending={item.pending_quantity} disabled={updating !== null} onChanged={loadItems}
+                      />}
+                      {item.servable_quantity > 0 && <ServiceCorrectionControl
+                        label="Devolver a preparación" maxQuantity={item.servable_quantity} disabled={updating !== null}
+                        correction={{
+                          kind: 'preparation', session_id: item.session_id, order_id: item.order_id,
+                          order_item_id: item.item_id, version: item.version,
+                        }}
+                        onChanged={loadItems}
+                      />}
                     </article>
                   );
                 })}

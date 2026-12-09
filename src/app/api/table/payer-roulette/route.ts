@@ -1,7 +1,9 @@
 import { randomInt } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { getPoolClient } from '@/lib/db';
-import { isGuestFailure, requireGuestSession } from '@/lib/guest-session';
+import { isServiceId, ServiceError } from '@/lib/deliveries';
+import { runGuestServiceOperation } from '@/lib/guest-service-operation';
+import { isGuestFailure, requireGuestSession, requireGuestVisit } from '@/lib/guest-session';
 
 type RouletteRow = { id: string; total: number; created_at: string; winner_id: string; winner_name: string; participants: unknown };
 
@@ -20,7 +22,7 @@ async function resultFor(client: Awaited<ReturnType<typeof getPoolClient>>, sess
 }
 
 export async function GET(request: Request) {
-  const guest = await requireGuestSession(request);
+  const guest = await requireGuestVisit(request);
   if (isGuestFailure(guest)) return guest;
   const client = await getPoolClient();
   try { return NextResponse.json({ data: await resultFor(client, guest.sessionId) }); }
@@ -30,25 +32,47 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const guest = await requireGuestSession(request);
   if (isGuestFailure(guest)) return guest;
-  let client: Awaited<ReturnType<typeof getPoolClient>> | undefined;
   try {
-    const body = await request.json();
-    const participantIds = Array.isArray(body.participant_ids) ? [...new Set((body.participant_ids as unknown[]).filter((id): id is string => typeof id === 'string'))] : [];
-    if (!participantIds.length) return NextResponse.json({ error: 'Selecciona al menos un participante.' }, { status: 400 });
-    client = await getPoolClient(); await client.query('BEGIN');
-    const session = await client.query<{ restaurant_id: string }>(`SELECT restaurant_id FROM sessions WHERE id = $1 AND status = 'active' FOR UPDATE`, [guest.sessionId]);
-    if (!session.rowCount) { await client.query('ROLLBACK'); return NextResponse.json({ error: 'La sesión de mesa ya no está activa.' }, { status: 409 }); }
-    const existing = await resultFor(client, guest.sessionId);
-    if (existing) { await client.query('COMMIT'); return NextResponse.json({ data: existing, existing: true }); }
-    const participants = await client.query<{ id: string; name: string }>(`SELECT id, name FROM session_users WHERE session_id = $1 AND restaurant_id = $2 AND id = ANY($3::uuid[]) AND length(trim(name)) > 0 FOR UPDATE`, [guest.sessionId, session.rows[0].restaurant_id, participantIds]);
-    if (participants.rowCount !== participantIds.length) { await client.query('ROLLBACK'); return NextResponse.json({ error: 'Los participantes deben pertenecer a esta mesa y tener nombre.' }, { status: 400 }); }
-    const totalResult = await client.query<{ total: number }>(`SELECT COALESCE(SUM(oi.quantity * oi.unit_price), 0)::float8 AS total FROM orders o JOIN order_items oi ON oi.order_id = o.id AND oi.restaurant_id = o.restaurant_id WHERE o.session_id = $1 AND o.restaurant_id = $2 AND o.status <> 'cancelled'`, [guest.sessionId, session.rows[0].restaurant_id]);
-    const winner = participants.rows[randomInt(participants.rows.length)];
-    const inserted = await client.query<{ id: string }>(`INSERT INTO table_payer_roulette_results (restaurant_id, session_id, initiated_by, winner_session_user_id, total) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (session_id) DO NOTHING RETURNING id`, [session.rows[0].restaurant_id, guest.sessionId, guest.guestId, winner.id, totalResult.rows[0].total]);
-    if (!inserted.rowCount) { const saved = await resultFor(client, guest.sessionId); await client.query('COMMIT'); return NextResponse.json({ data: saved, existing: true }); }
-    for (const participant of participants.rows) await client.query('INSERT INTO table_payer_roulette_participants (roulette_result_id, session_user_id) VALUES ($1,$2)', [inserted.rows[0].id, participant.id]);
-    const result = await resultFor(client, guest.sessionId); await client.query('COMMIT');
-    return NextResponse.json({ data: result }, { status: 201 });
-  } catch (error) { if (client) await client.query('ROLLBACK').catch(() => undefined); console.error('Payer roulette failed', error); return NextResponse.json({ error: 'No se pudo girar la ruleta.' }, { status: 500 }); }
-  finally { client?.release(); }
+    const body = await request.json().catch(() => null);
+    if (!Array.isArray(body?.participant_ids) || !body.participant_ids.length ||
+        !(body.participant_ids as unknown[]).every(isServiceId)) {
+      throw new ServiceError(400, 'Selecciona participantes válidos.');
+    }
+    const participantIds = [...new Set((body.participant_ids as string[]).map((id) => id.toLowerCase()))].sort();
+    return await runGuestServiceOperation(guest, body, 'guest_spin_roulette', participantIds, async (client) => {
+      const existing = await resultFor(client, guest.sessionId);
+      if (existing) return { body: { data: existing, existing: true } };
+      const participants = await client.query<{ id: string; name: string }>(
+        `SELECT id, name FROM session_users
+         WHERE session_id = $1 AND restaurant_id = $2 AND id = ANY($3::uuid[]) AND length(trim(name)) > 0`,
+        [guest.sessionId, guest.restaurantId, participantIds],
+      );
+      if (participants.rowCount !== participantIds.length) {
+        throw new ServiceError(400, 'Los participantes deben pertenecer a esta mesa y tener nombre.');
+      }
+      const totalResult = await client.query<{ total: number }>(
+        `SELECT COALESCE(SUM(oi.current_quantity * oi.unit_price), 0)::float8 AS total
+         FROM orders o JOIN order_items oi ON oi.order_id = o.id AND oi.restaurant_id = o.restaurant_id
+         WHERE o.session_id = $1 AND o.restaurant_id = $2 AND o.status <> 'cancelled'`,
+        [guest.sessionId, guest.restaurantId],
+      );
+      const winner = participants.rows[randomInt(participants.rows.length)];
+      const inserted = await client.query<{ id: string }>(
+        `INSERT INTO table_payer_roulette_results (restaurant_id, session_id, initiated_by, winner_session_user_id, total)
+         VALUES ($1,$2,$3,$4,$5) RETURNING id`,
+        [guest.restaurantId, guest.sessionId, guest.guestId, winner.id, totalResult.rows[0].total],
+      );
+      for (const participant of participants.rows) {
+        await client.query(
+          'INSERT INTO table_payer_roulette_participants (roulette_result_id, session_user_id) VALUES ($1,$2)',
+          [inserted.rows[0].id, participant.id],
+        );
+      }
+      return { body: { data: await resultFor(client, guest.sessionId) }, status: 201 };
+    });
+  } catch (error) {
+    if (error instanceof ServiceError) return NextResponse.json({ error: error.message }, { status: error.status });
+    console.error('Payer roulette failed', error);
+    return NextResponse.json({ error: 'No se pudo girar la ruleta.' }, { status: 500 });
+  }
 }

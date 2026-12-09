@@ -51,7 +51,6 @@
 .actions { display:flex; gap:7px; margin-top:13px; }
 .actions button { flex:1; display:flex; justify-content:center; align-items:center; gap:7px; min-height:42px; border:0; border-radius:9px; background:#f4eee2; color:#171a17; font-weight:850; cursor:pointer; }
 .actions button:disabled { opacity:.45; cursor:wait; }
-.actions .cancel { flex:0 0 42px; background:#38201e; color:#ff8c80; }
 .readyLabel { display:flex; align-items:center; gap:7px; color:#65e3a3; font-weight:800; font-size:.82rem; }
 .empty { display:grid; place-items:center; min-height:160px; border:1px dashed #303630; border-radius:11px; color:#6f776f; font-size:.82rem; }
 @media (max-width:1100px) { .board { grid-template-columns:1fr; } .lane { min-height:auto; } .stack { max-height:none; } }

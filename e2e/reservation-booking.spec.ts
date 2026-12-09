@@ -55,4 +55,3 @@ test('simultaneous customers cannot both book the last table', async ({ request 
     expect((await rejected.json()).data.alternatives.length).toBeGreaterThan(0);
   } finally { await client.query('DELETE FROM table_operation_events WHERE restaurant_id = $1', [restaurant]); await client.query('DELETE FROM table_reservations WHERE restaurant_id = $1', [restaurant]); await client.query('DELETE FROM restaurants WHERE id = $1', [restaurant]); await client.end(); }
 });
-

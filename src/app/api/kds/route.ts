@@ -26,7 +26,9 @@ export async function GET(request: Request) {
 
   try {
     const { rows } = await query(
-      `SELECT oi.id AS item_id, oi.order_id, oi.quantity, oi.notes,
+      `SELECT oi.id AS item_id, oi.order_id, o.session_id, oi.quantity, oi.notes,
+              oi.ready_quantity, oi.served_quantity, oi.cancelled_quantity,
+              oi.preparing_quantity, oi.servable_quantity, oi.pending_quantity, oi.service_course_name,
               oi.kitchen_status AS status, oi.priority, oi.version,
               oi.started_at, oi.ready_at, o.created_at,
               t.table_number, su.name AS customer_name,
@@ -51,7 +53,7 @@ export async function GET(request: Request) {
        LEFT JOIN menu_items mi ON mi.id = oi.menu_item_id AND mi.restaurant_id = oi.restaurant_id
        LEFT JOIN order_item_stations ois ON ois.order_item_id = oi.id
        WHERE oi.kitchen_status IN ('pending', 'preparing', 'ready')
-         AND o.status NOT IN ('delivered', 'cancelled')
+         AND oi.pending_quantity > 0 AND s.status = 'active'
          AND oi.restaurant_id = $1 AND o.restaurant_id = $1
          ${stationFilter}
        GROUP BY oi.id, o.id, t.table_number, su.name, oi.item_name, mi.name

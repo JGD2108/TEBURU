@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { staffFetch } from '@/lib/api-client';
 import { Trash2, Plus } from 'lucide-react';
 import MenuImportPanel from '@/components/admin/MenuImportPanel';
+import ServiceCourses, { type MenuServiceCourse } from './ServiceCourses';
 
 function formatMenuPrice(value: unknown) {
   const amount = typeof value === 'number' ? value : Number(value);
@@ -11,6 +12,8 @@ function formatMenuPrice(value: unknown) {
 export default function MenuPanel({ canManageImports = true }: { canManageImports?: boolean }) {
   const [items, setItems] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
+  const [courses, setCourses] = useState<MenuServiceCourse[]>([]);
+  const [assigningCourse, setAssigningCourse] = useState(false);
   const [loading, setLoading] = useState(true);
   const [newCategoryName, setNewCategoryName] = useState('');
   const [savingCategory, setSavingCategory] = useState(false);
@@ -25,17 +28,18 @@ export default function MenuPanel({ canManageImports = true }: { canManageImport
     description: '',
     price: '',
     category_id: '',
+    service_course_id: '',
     image_url: '',
     modifiable_ingredients: ''
   });
 
   const loadData = async () => {
-    setLoading(true);
     const response = await staffFetch('/api/admin/menu');
     const payload = await response.json();
     if (response.ok) {
       setCategories(payload.categories);
       setItems(payload.items);
+      setCourses(payload.service_courses);
     }
     setLoading(false);
   };
@@ -64,6 +68,7 @@ export default function MenuPanel({ canManageImports = true }: { canManageImport
 
     const payload = {
       ...formData,
+      service_course_id: formData.service_course_id || null,
       image_url: imageUrl,
       price: parseFloat(formData.price),
       modifiable_ingredients: formData.modifiable_ingredients || null
@@ -78,7 +83,7 @@ export default function MenuPanel({ canManageImports = true }: { canManageImport
       setSavingItem(false);
     } else {
       setShowForm(false);
-      setFormData({ name: '', description: '', price: '', category_id: categories[0]?.id || '', image_url: '', modifiable_ingredients: '' });
+      setFormData({ name: '', description: '', price: '', category_id: categories[0]?.id || '', service_course_id: '', image_url: '', modifiable_ingredients: '' });
       setImageFile(null);
       setImagePreview('');
       setSavingItem(false);
@@ -133,6 +138,22 @@ export default function MenuPanel({ canManageImports = true }: { canManageImport
     setSavingCategory(false);
   };
 
+  const assignCourse = async (id: string, service_course_id: string) => {
+    setAssigningCourse(true);
+    try {
+      const response = await staffFetch('/api/admin/menu', {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, service_course_id }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'No se pudo asignar el tiempo de servicio');
+      setItems((current) => current.map((item) => item.id === id ? { ...item, service_course_id: result.data.service_course_id } : item));
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : 'No se pudo asignar el tiempo de servicio');
+    } finally {
+      setAssigningCourse(false);
+    }
+  };
+
   if (loading) return <div>Cargando menú...</div>;
 
   return (
@@ -171,6 +192,7 @@ export default function MenuPanel({ canManageImports = true }: { canManageImport
         )}
       </section>
 
+      <ServiceCourses courses={courses} onChanged={loadData} />
       <div style={{ marginBottom: '24px' }}>
         <MenuImportPanel onPublished={loadData} canManageImports={canManageImports} />
       </div>
@@ -192,6 +214,14 @@ export default function MenuPanel({ canManageImports = true }: { canManageImport
               {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </div>
+          <label style={{ display: 'grid', gap: 8, fontSize: '0.9rem' }}>
+            Tiempo de servicio
+            <select value={formData.service_course_id} onChange={(event) => setFormData({ ...formData, service_course_id: event.target.value })}
+              style={{ width: '100%', padding: '10px', borderRadius: '4px', background: 'var(--bg-surface-elevated)', border: '1px solid var(--border-color)', color: 'var(--text-main)' }}>
+              <option value="">General</option>
+              {courses.filter((course) => !course.is_default).map((course) => <option key={course.id} value={course.id}>{course.name}</option>)}
+            </select>
+          </label>
           <div>
             <label style={{ display: 'block', marginBottom: '8px', fontSize: '0.9rem' }}>URL de la imagen (opcional)</label>
             <input type="url" value={formData.image_url} onChange={e => setFormData({...formData, image_url: e.target.value})} placeholder="https://..." style={{ width: '100%', padding: '10px', borderRadius: '4px', background: 'var(--bg-surface-elevated)', border: '1px solid var(--border-color)', color: 'var(--text-main)' }} />
@@ -222,6 +252,7 @@ export default function MenuPanel({ canManageImports = true }: { canManageImport
             <tr style={{ background: 'var(--paper-deep)', color: 'var(--text-main)' }}>
               <th style={{ padding: '16px' }}>Platillo</th>
               <th style={{ padding: '16px' }}>Categoría</th>
+              <th style={{ padding: '16px' }}>Tiempo de servicio</th>
               <th style={{ padding: '16px' }}>Precio</th>
               <th style={{ padding: '16px', textAlign: 'right' }}>Acciones</th>
             </tr>
@@ -244,6 +275,13 @@ export default function MenuPanel({ canManageImports = true }: { canManageImport
                   <span style={{ background: 'var(--bg-base)', padding: '4px 8px', borderRadius: '4px', fontSize: '0.8rem' }}>
                     {item.category?.name}
                   </span>
+                </td>
+                <td style={{ padding: '16px' }}>
+                  <select aria-label={`Tiempo de servicio de ${item.name}`} value={item.service_course_id} disabled={assigningCourse}
+                    onChange={(event) => void assignCourse(item.id, event.target.value)}
+                    style={{ background: 'var(--bg-surface-elevated)', color: 'var(--text-main)', border: '1px solid var(--border-color)', borderRadius: 4, padding: 6 }}>
+                    {courses.map((course) => <option key={course.id} value={course.id}>{course.name}</option>)}
+                  </select>
                 </td>
                 <td style={{ padding: '16px', fontWeight: 600 }}>{formatMenuPrice(item.price)}</td>
                 <td style={{ padding: '16px', textAlign: 'right' }}>

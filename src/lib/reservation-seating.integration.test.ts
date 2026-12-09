@@ -12,7 +12,7 @@ it.skipIf(!dbUrl)('opens only one session when two staff members seat the same r
     await setup.query(`CREATE SCHEMA ${schema}`);
     await setup.query(`SET search_path TO ${schema}`);
     await setup.query(`CREATE TABLE tables (id uuid PRIMARY KEY, restaurant_id uuid, table_number int, status text, current_session_id uuid, assigned_waiter_id uuid, capacity int, access_code text);
-      CREATE TABLE table_reservations (id uuid PRIMARY KEY, restaurant_id uuid, status text, party_size int, starts_at timestamptz, ends_at timestamptz);
+      CREATE TABLE table_reservations (id uuid PRIMARY KEY, restaurant_id uuid, status text, party_size int, starts_at timestamptz, ends_at timestamptz, access_code text);
       CREATE TABLE reservation_tables (reservation_id uuid, table_id uuid);
       CREATE TABLE restaurant_settings (restaurant_id uuid, reservation_early_open_minutes int);
       CREATE TABLE sessions (id uuid DEFAULT gen_random_uuid(), restaurant_id uuid, table_id uuid, status text, code text, waiter_id uuid, session_credential_hash text, session_credential_issued_at timestamptz);
@@ -21,7 +21,7 @@ it.skipIf(!dbUrl)('opens only one session when two staff members seat the same r
       CREATE TABLE table_operation_events (restaurant_id uuid, actor_staff_id uuid, operation text, result text, table_ids uuid[], session_id uuid, reservation_id uuid, reason text, previous_state jsonb, next_state jsonb, metadata jsonb);`);
     const restaurantId = randomUUID(), reservationId = randomUUID(), tableId = randomUUID(), userId = randomUUID();
     await setup.query(`INSERT INTO tables VALUES ($1,$2,1,'available',NULL,NULL,4,NULL)`, [tableId, restaurantId]);
-    await setup.query(`INSERT INTO table_reservations VALUES ($1,$2,'arrived',4,now(),now()+interval '1 hour')`, [reservationId, restaurantId]);
+    await setup.query(`INSERT INTO table_reservations VALUES ($1,$2,'arrived',4,now(),now()+interval '1 hour','123456')`, [reservationId, restaurantId]);
     await setup.query(`INSERT INTO reservation_tables VALUES ($1,$2)`, [reservationId, tableId]);
     const staff = { userId, restaurantId, role: 'admin' } as never;
     const otherWaiter = { userId: randomUUID(), restaurantId, role: 'waiter' } as never;

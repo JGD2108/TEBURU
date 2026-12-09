@@ -1,13 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 
-const { getPoolClient, requireRole, closeGroup } = vi.hoisted(() => ({ getPoolClient: vi.fn(), requireRole: vi.fn(), closeGroup: vi.fn() }));
+const { getPoolClient, requireRole, closeGroups } = vi.hoisted(() => ({ getPoolClient: vi.fn(), requireRole: vi.fn(), closeGroups: vi.fn() }));
 vi.mock('@/lib/db', () => ({ getPoolClient }));
 vi.mock('@/lib/auth', () => ({ requireRole, isAuthorizationFailure: (value: unknown) => value instanceof Response }));
-vi.mock('@/lib/table-operations', () => ({
-  assignGroup: vi.fn(), closeGroup, openTables: vi.fn(), parseUuid: vi.fn((value) => value), parseUuidList: vi.fn((value) => value), regenerateCode: vi.fn(),
+vi.mock('@/lib/session-closure', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/lib/session-closure')>(), closeGroups,
 }));
 
-import { POST, runOncePerTableGroup } from './route';
+import { POST } from './route';
+import { runOncePerTableGroup } from '@/lib/table-operations';
 
 describe('table operation group execution', () => {
   it('runs a grouped-table operation only once for the shared session', async () => {
@@ -35,10 +36,15 @@ describe('table operation group execution', () => {
     const query = vi.fn().mockResolvedValue({ rows: [], rowCount: 0 });
     getPoolClient.mockResolvedValue({ query, release: vi.fn() });
     requireRole.mockResolvedValue({ userId: 'admin-1', restaurantId: 'restaurant-1', role: 'admin' });
-    closeGroup.mockRejectedValueOnce(new Error('injected persistence failure'));
+    closeGroups.mockRejectedValueOnce(new Error('injected persistence failure'));
 
     const response = await POST(new Request('http://localhost/api/table/operations', {
-      method: 'POST', body: JSON.stringify({ action: 'force_close', table_ids: ['table-a'], reason: 'Cierre administrativo', approved_order_item_ids: ['item-a'] }),
+      method: 'POST', body: JSON.stringify({ action: 'force_close',
+        table_id: '00000000-0000-4000-8000-000000000001',
+        session_id: '00000000-0000-4000-8000-000000000002',
+        operation_id: '00000000-0000-4000-8000-000000000003',
+        reason: 'Cierre administrativo',
+        pending_revision: '1', }),
     }));
 
     expect(response.status).toBe(500);

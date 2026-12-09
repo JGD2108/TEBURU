@@ -2,6 +2,7 @@
 import type { PoolClient } from 'pg';
 import type { StaffSession } from '@/lib/auth';
 import { TableOperationError, type ReservationInput } from '@/lib/table-operations-types';
+import { reservedTableIds } from '@/lib/reservation-availability';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type LockedTable = { id: string; table_number: number; status: string; current_session_id: string | null; assigned_waiter_id: string | null };
@@ -181,15 +182,16 @@ export async function createOrUpdateReservation(client: PoolClient, staff: Staff
   if (staff.role === 'kitchen') throw new TableOperationError('FORBIDDEN');
   const ids = parseUuidList(input.table_ids);
   const startsAt = new Date(input.starts_at); const endsAt = new Date(input.ends_at);
-  if (!input.customer_name?.trim() || !Number.isInteger(input.party_size) || input.party_size < 1 || Number.isNaN(startsAt.valueOf()) || Number.isNaN(endsAt.valueOf()) || endsAt <= startsAt) throw new TableOperationError('INVALID_INPUT');
-  const tables = await client.query<{ id: string }>('SELECT id FROM tables WHERE restaurant_id = $1 AND id = ANY($2::uuid[]) ORDER BY id FOR UPDATE', [staff.restaurantId, ids]);
+  if (!input.customer_name?.trim() || (!reservationId && !input.customer_contact?.trim()) || !Number.isInteger(input.party_size) || input.party_size < 1 || Number.isNaN(startsAt.valueOf()) || Number.isNaN(endsAt.valueOf()) || endsAt <= startsAt) throw new TableOperationError('INVALID_INPUT');
+  const tables = await client.query<{ id: string; capacity: number }>('SELECT id, capacity FROM tables WHERE restaurant_id = $1 AND id = ANY($2::uuid[]) ORDER BY id FOR UPDATE', [staff.restaurantId, ids]);
   if (tables.rowCount !== ids.length) throw new TableOperationError('TABLE_NOT_FOUND');
+  if (tables.rows.reduce((sum, table) => sum + table.capacity, 0) < input.party_size) throw new TableOperationError('INVALID_INPUT', 'Las mesas no tienen capacidad suficiente.');
   if (staff.role === 'waiter') {
     const authorized = await client.query(`SELECT 1 FROM tables WHERE restaurant_id = $1 AND id = ANY($2::uuid[]) AND assigned_waiter_id = $3 HAVING count(*) = $4`, [staff.restaurantId, ids, staff.userId, ids.length]);
     if (!authorized.rowCount) throw new TableOperationError('FORBIDDEN');
   }
-  const overlap = await client.query(`SELECT 1 FROM table_reservations r JOIN reservation_tables rt ON rt.reservation_id = r.id WHERE r.restaurant_id = $1 AND rt.table_id = ANY($2::uuid[]) AND r.status IN ('pending', 'confirmed', 'arrived') AND r.starts_at < $3 AND r.ends_at > $4 ${reservationId ? 'AND r.id <> $5' : ''} LIMIT 1`, reservationId ? [staff.restaurantId, ids, endsAt, startsAt, reservationId] : [staff.restaurantId, ids, endsAt, startsAt]);
-  if (overlap.rowCount) throw new TableOperationError('RESERVATION_CONFLICT');
+  const overlap = await reservedTableIds(client, staff.restaurantId, ids, startsAt, endsAt, reservationId);
+  if (overlap.size) throw new TableOperationError('RESERVATION_CONFLICT');
   let id = reservationId;
   const reservationCode = reservationId ? null : code();
   if (id) {

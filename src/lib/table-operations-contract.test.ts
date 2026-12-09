@@ -79,3 +79,9 @@ describe('table operations contracts', () => {
     await expect(openTables(client as never, admin, ['table-a'], 'staff')).rejects.toMatchObject({ code: 'RESERVATION_ACTIVE' });
   });
 });
+
+it('rejects a staff reservation when the selected tables do not fit the group', async () => {
+  const { createOrUpdateReservation } = await import('@/lib/table-operations');
+  const client = clientWith([[{ id: '11111111-1111-1111-1111-111111111111', capacity: 2 }]]);
+  await expect(createOrUpdateReservation(client as never, admin, { customer_name: 'Ana', customer_contact: '123', party_size: 3, starts_at: '2030-01-01T18:00:00Z', ends_at: '2030-01-01T19:00:00Z', table_ids: ['11111111-1111-1111-1111-111111111111'] })).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+});
